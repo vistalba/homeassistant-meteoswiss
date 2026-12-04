@@ -17,5 +17,5 @@
     "requirements": [
         "hamsclientfork@https://github.com/vistalba/hamsclientfork/archive/180ef52b6c0ed782e40d8beed6898724625665be.zip"
     ],
-    "version": "1.5.0b7"
+    "version": "1.5.0b8"
 }
