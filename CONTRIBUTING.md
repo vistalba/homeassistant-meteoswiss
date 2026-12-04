@@ -46,7 +46,8 @@ pytest -m live --live tests/test_live.py
    it in the commit message.
 4. Keep one change per commit, with a message that says what was wrong
    and why the change is right.
-5. Update translations (all languages), README, CHANGELOG.md and
+5. Update translations (English and German required; French, Italian
+   and Romansh preferred; see AGENTS.md), README, CHANGELOG.md and
    `quality_scale.yaml` in the same change where they are affected.
 
 ## Check against the newest Home Assistant

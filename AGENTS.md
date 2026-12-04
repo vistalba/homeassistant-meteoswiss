@@ -28,7 +28,7 @@ waits until that library version is on PyPI.
 | `sensor.py`, `weather.py`, `entity.py` | entities, their devices and identifiers |
 | `diagnostics.py` | diagnostics with the postal code and names redacted |
 | `quality_scale.yaml` | the status of every rule of the integration quality scale |
-| `translations/*.json` | 7 languages; `en.json` is the source |
+| `translations/*.json` | `en.json` is the source; see rule 6 for the languages |
 
 ## Rules
 
@@ -68,9 +68,17 @@ waits until that library version is on PyPI.
    - other unit systems and languages.
 6. **English only** in code, comments, docstrings, commit messages, the
    README and other documents.  User-facing texts go into
-   `translations/en.json` and are translated into all languages of
-   `translations/`; `tests/test_translations.py` checks keys and
-   placeholders.
+   `translations/en.json`.  Languages:
+   - **required**: English (`en`) and German (`de`); a missing text
+     fails the tests;
+   - **preferred**: French (`fr`), Italian (`it`) and Romansh (`rm`);
+     translate every new text, a missing one only warns;
+   - **optional**: any other language, such as Spanish (`es`) and
+     Norwegian (`nb`); kept when contributed, not required.  Home
+     Assistant shows the English text where one is missing.
+
+   `tests/test_translations.py` checks this, and that every language
+   only has texts English has, with the same placeholders.
 7. **Spare MeteoSwiss.**  Download what entries can share once
    (`downloads.py`); keep the minimum update interval of five minutes;
    download extra data only when it is shown.

@@ -24,8 +24,8 @@ or languages. -->
       (`pytest -m live --live tests/test_live.py`).
 - [ ] Works on the oldest supported Home Assistant (`hacs.json`) and the
       newest release.
-- [ ] User-facing texts are in `translations/en.json` and translated
-      into all languages.
+- [ ] User-facing texts are in `translations/en.json` and `de.json`, and
+      preferably in `fr.json`, `it.json` and `rm.json`.
 - [ ] README, CHANGELOG.md and `quality_scale.yaml` are updated where
       affected.
 - [ ] Code, comments and documents are in English.
