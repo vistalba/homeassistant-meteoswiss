@@ -449,23 +449,12 @@ Marketplace (or HACS), and installing the integration from it.
 
 ## Development
 
-The tests use
-[pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component)
-and answers of the MeteoSwiss services recorded in `tests/fixtures`, so
-they run offline.  With Python 3.14:
-
-```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements_test.txt mypy ruff
-pip install hamsclientfork==0.3.0           # the requirement of manifest.json
-pytest --cov=custom_components.meteoswiss   # CI requires 95% coverage
-pytest -m live --live tests/test_live.py    # against the real services
-ruff check . && ruff format --check . && mypy
-```
-
-`tests/test_compat.py` holds the entity IDs, names, units and states of
-the released version, and upgrades a recorded installation of it; a
-change that fails it would break existing installations.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up, test and
+release; [AGENTS.md](AGENTS.md) holds the rules of the project and what
+to know about the MeteoSwiss services, for people and coding agents.
+The tests run offline against recorded answers of MeteoSwiss
+(`pytest`), and against the real services with
+`pytest -m live --live tests/test_live.py`.
 
 Changes are listed in [CHANGELOG.md](CHANGELOG.md).  To release, set
 `version` in `custom_components/meteoswiss/manifest.json`, add the
