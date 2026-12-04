@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -32,17 +33,45 @@ def _load(language: str) -> dict[str, str]:
 ENGLISH = _load("en")
 
 
+# English is the source; German is required as well.  French, Italian and
+# Romansh are preferred: every change should translate them, but a missing
+# text only warns, and Home Assistant shows the English one.  Other
+# languages are optional: kept when contributed, not required.
+REQUIRED = ["en", "de"]
+PREFERRED = ["fr", "it", "rm"]
+
+
+def test_required_and_preferred_languages_exist() -> None:
+    assert set(REQUIRED + PREFERRED) <= set(LANGUAGES)
+
+
+@pytest.mark.parametrize("language", REQUIRED)
+def test_required_languages_are_complete(language: str) -> None:
+    missing = sorted(set(ENGLISH) - set(_load(language)))
+    assert missing == [], f"{language} lacks translations"
+
+
+@pytest.mark.parametrize("language", PREFERRED)
+def test_preferred_languages_are_complete(language: str) -> None:
+    missing = sorted(set(ENGLISH) - set(_load(language)))
+    if missing:
+        warnings.warn(
+            f"{language} lacks {len(missing)} translations: {', '.join(missing)}",
+            stacklevel=1,
+        )
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
-def test_same_keys_as_english(language: str) -> None:
-    keys = set(_load(language))
-    assert sorted(set(ENGLISH) - keys) == [], "missing translations"
-    assert sorted(keys - set(ENGLISH)) == [], "translations not in English"
+def test_no_texts_missing_in_english(language: str) -> None:
+    """Every language only translates texts that English has."""
+    extra = sorted(set(_load(language)) - set(ENGLISH))
+    assert extra == [], f"{language} has texts English lacks"
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_same_placeholders_as_english(language: str) -> None:
     for key, text in _load(language).items():
-        expected = set(re.findall(r"{(\w+)}", ENGLISH[key]))
+        expected = set(re.findall(r"{(\w+)}", ENGLISH.get(key, "")))
         assert set(re.findall(r"{(\w+)}", text)) == expected, key
 
 
