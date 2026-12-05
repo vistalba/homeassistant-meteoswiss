@@ -23,8 +23,12 @@ waits until that library version is on PyPI.
 |---|---|
 | `__init__.py` | setup, unload, migration of config entries, removal of stale devices and repair issues |
 | `coordinator.py` | one update per entry: forecast and measurements, kept separately when one part fails; repair issues |
-| `downloads.py` | downloads shared by all entries (measurement files, forecasts, station list), with time-to-live and no cached errors |
-| `config_flow.py` | setup (3 steps), reconfiguration, options, YAML import |
+| `downloads.py` | downloads shared by all entries (measurement files, forecasts, station list, local forecast points, runs and rows), with time-to-live and no cached errors |
+| `config_flow.py` | setup (3 steps), reconfiguration, options, YAML import; subentry flows of the solar forecast and the PV planes |
+| `solar.py` | position of the sun and PV yield of an hour; pure functions, no Home Assistant |
+| `solar_coordinator.py` | solar forecast of an entry: new runs, checksums, stored forecast with 30 days of history, energy of the planes, repair issues |
+| `solar_sensor.py` | sensors of the solar forecast device and of each PV plane |
+| `energy.py` | forecast production of the energy dashboard |
 | `sensor.py`, `weather.py`, `entity.py` | entities, their devices and identifiers |
 | `diagnostics.py` | diagnostics with the postal code and names redacted |
 | `quality_scale.yaml` | the status of every rule of the integration quality scale |
@@ -113,6 +117,17 @@ waits until that library version is on PyPI.
 - **Station list** (`ch.meteoschweiz.messnetz-automatisch_fr.csv`):
   column names in French; station types decide which list a station is
   offered in.
+- **Local forecasts** (`ch.meteoschweiz.ogd-local-forecasting`, used by
+  the solar forecast): one catalogue item per UTC day with an hourly run,
+  published some minutes after the hour, often with the same files as the
+  run before (same `file:checksum`: nothing to download).  Each file
+  holds one parameter for all points (up to 33 MB); the library reads the
+  rows of one point with range requests.  Times are UTC at the **end** of
+  the hour: the value of 11:00 is the mean of 10:00 to 11:00, stored by
+  the integration under its start.  Postal code points have the ID postal
+  code × 100 plus a counter; not every postal code has one.  The
+  temperature file is not sorted by point, so the temperature correction
+  uses the hourly forecast of the app instead.
 - Record new test data from the real services into `tests/fixtures`
   (with the time of recording); do not invent answers.  To compare two
   formats, record them at the same time, with a different URL each.
@@ -120,7 +135,10 @@ waits until that library version is on PyPI.
 ## Testing
 
 - `pytest` runs offline against recorded answers (`tests/conftest.py`,
-  fixture `meteoswiss_api`).  Coverage must stay above 95 %.
+  fixture `meteoswiss_api`).  Coverage must stay above 95 %.  The
+  recorded local forecasts are reduced to the weather stations and the
+  postal codes of the test places; keep new recordings reduced the same
+  way, never commit a whole file.
 - `pytest -m live --live tests/test_live.py` runs the setup flow against
   the real services for five places.  Run it after changes to downloads
   or parsing.

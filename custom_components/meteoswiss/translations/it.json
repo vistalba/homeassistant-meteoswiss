@@ -15,6 +15,14 @@
         "improperly_configured": {
             "title": "L'integrazione di MeteoSvizzera non è configurata correttamente",
             "description": "L'integrazione MeteoSvizzera con ID voce {entry_id} non è configurata correttamente: non ha un nome.\n\nPer risolvere, apri l'integrazione MeteoSvizzera, scegli **Riconfigura** nel menu della voce e inserisci un nome per la previsione."
+        },
+        "solar_forecast_outdated": {
+            "title": "La previsione solare di MeteoSvizzera è scaduta",
+            "description": "L'ultima previsione solare pubblicata da MeteoSvizzera è del {run}. Le previsioni più vecchie di sei ore non sono mostrate, e la dashboard energia non ha previsioni finché MeteoSvizzera ne pubblica una nuova.\n\nSi risolve da sé; se dura, MeteoSvizzera potrebbe aver cambiato il servizio: cerca un aggiornamento dell'integrazione."
+        },
+        "solar_point_missing": {
+            "title": "Il punto della previsione solare di MeteoSvizzera non esiste più",
+            "description": "MeteoSvizzera non prevede più il punto scelto per la previsione solare. Finché non ne scegli un altro, si usa il punto del numero postale.\n\nPer riparare, apri l'integrazione MeteoSwiss, scegli **Riconfigura** nel menu della previsione solare e seleziona un altro punto di previsione."
         }
     },
     "config": {
@@ -84,6 +92,18 @@
         },
         "update_failed": {
             "message": "Errore durante il recupero dei dati da MeteoSvizzera: {error}"
+        },
+        "solar_update_failed": {
+            "message": "Errore nel recupero della previsione solare di MeteoSvizzera: {error}"
+        },
+        "solar_no_point": {
+            "message": "MeteoSvizzera non ha un punto di previsione per questa voce"
+        },
+        "solar_no_run": {
+            "message": "MeteoSvizzera non ha pubblicato alcuna previsione dell'irraggiamento oggi né ieri"
+        },
+        "solar_point_without_data": {
+            "message": "MeteoSvizzera non ha previsioni per il punto {point}"
         }
     },
     "entity": {
@@ -123,6 +143,39 @@
             },
             "pressure_qnh": {
                 "name": "pressione QNH"
+            },
+            "global_radiation": {
+                "name": "irraggiamento globale"
+            },
+            "diffuse_radiation": {
+                "name": "irraggiamento diffuso"
+            },
+            "sunshine_duration": {
+                "name": "durata del soleggiamento"
+            },
+            "irradiation_today": {
+                "name": "irradiazione oggi"
+            },
+            "irradiation_tomorrow": {
+                "name": "irradiazione domani"
+            },
+            "energy_today": {
+                "name": "produzione di energia oggi"
+            },
+            "energy_tomorrow": {
+                "name": "produzione di energia domani"
+            },
+            "energy_remaining_today": {
+                "name": "produzione di energia restante oggi"
+            },
+            "energy_current_hour": {
+                "name": "produzione di energia quest'ora"
+            },
+            "energy_next_hour": {
+                "name": "produzione di energia ora successiva"
+            },
+            "forecast_run": {
+                "name": "calcolo della previsione"
             }
         }
     },
@@ -140,6 +193,99 @@
         "error": {
             "update_interval_too_low": "L'intervallo di aggiornamento è troppo breve; deve essere di almeno 5 minuti",
             "max_age_out_of_range": "L'età massima deve essere compresa tra {min_max_age} e {max_max_age} minuti"
+        }
+    },
+    "config_subentries": {
+        "solar_forecast": {
+            "entry_type": "Previsione solare",
+            "initiate_flow": {
+                "user": "Aggiungi previsione solare"
+            },
+            "step": {
+                "user": {
+                    "title": "Previsione solare",
+                    "description": "Previsione oraria dell'irraggiamento di MeteoSvizzera per i prossimi nove giorni.\n\n**Auto** usa il punto di previsione del numero postale di questa voce ({automatic}) e lo segue quando il numero postale cambia. Un punto più in alto o una stazione meteo vicina può corrispondere meglio al tuo tetto, per esempio sopra la nebbia.",
+                    "data": {
+                        "name": "Nome",
+                        "point": "Punto di previsione"
+                    },
+                    "data_description": {
+                        "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
+                        "point": "Punto della previsione di MeteoSvizzera: numeri postali, stazioni meteo e punti di montagna vicini."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifica la previsione solare",
+                    "description": "Previsione oraria dell'irraggiamento di MeteoSvizzera per i prossimi nove giorni.\n\n**Auto** usa il punto di previsione del numero postale di questa voce ({automatic}) e lo segue quando il numero postale cambia. Un punto più in alto o una stazione meteo vicina può corrispondere meglio al tuo tetto, per esempio sopra la nebbia.",
+                    "data": {
+                        "name": "Nome",
+                        "point": "Punto di previsione"
+                    },
+                    "data_description": {
+                        "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
+                        "point": "Punto della previsione di MeteoSvizzera: numeri postali, stazioni meteo e punti di montagna vicini."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il nome è vuoto"
+            },
+            "abort": {
+                "already_configured": "Questa voce ha già una previsione solare",
+                "cannot_connect": "Connessione a MeteoSvizzera non riuscita; riprova più tardi",
+                "invalid_data": "MeteoSvizzera ha cambiato il formato dei suoi dati, e questa versione dell'integrazione non li può leggere; cerca un aggiornamento dell'integrazione",
+                "reconfigure_successful": "Le impostazioni sono state modificate"
+            }
+        },
+        "pv_plane": {
+            "entry_type": "Superficie FV",
+            "initiate_flow": {
+                "user": "Aggiungi superficie FV"
+            },
+            "step": {
+                "user": {
+                    "title": "Superficie FV",
+                    "description": "Moduli con lo stesso orientamento. Aggiungi una superficie per orientamento, al massimo {max_planes}; la dashboard energia le mostra insieme.\n\nPotenza di picco: da {min_peak_power} a {max_peak_power} kWp. Inclinazione: da 0° orizzontale a 90° verticale. Azimut: 0° nord, 90° est, 180° sud, 270° ovest. Performance ratio: da {min_performance_ratio} a {max_performance_ratio}, la parte di energia che resta dopo le perdite di inverter, cavi, calore e sporco.",
+                    "data": {
+                        "name": "Nome",
+                        "peak_power": "Potenza di picco",
+                        "tilt": "Inclinazione",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Performance ratio",
+                        "temperature_correction": "Considera la temperatura delle celle"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Riduce la resa nelle ore calde con la previsione della temperatura del numero postale. Usa allora un performance ratio più alto, circa da 0,85 a 0,9."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifica la superficie FV",
+                    "description": "Moduli con lo stesso orientamento. Aggiungi una superficie per orientamento, al massimo {max_planes}; la dashboard energia le mostra insieme.\n\nPotenza di picco: da {min_peak_power} a {max_peak_power} kWp. Inclinazione: da 0° orizzontale a 90° verticale. Azimut: 0° nord, 90° est, 180° sud, 270° ovest. Performance ratio: da {min_performance_ratio} a {max_performance_ratio}, la parte di energia che resta dopo le perdite di inverter, cavi, calore e sporco.",
+                    "data": {
+                        "name": "Nome",
+                        "peak_power": "Potenza di picco",
+                        "tilt": "Inclinazione",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Performance ratio",
+                        "temperature_correction": "Considera la temperatura delle celle"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Riduce la resa nelle ore calde con la previsione della temperatura del numero postale. Usa allora un performance ratio più alto, circa da 0,85 a 0,9."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il nome è vuoto",
+                "name_taken": "Un'altra superficie FV ha questo nome",
+                "peak_power_out_of_range": "La potenza di picco deve essere tra {min_peak_power} e {max_peak_power} kWp",
+                "tilt_out_of_range": "L'inclinazione deve essere tra 0 e 90 gradi",
+                "azimuth_out_of_range": "L'azimut deve essere tra 0 e 359 gradi",
+                "performance_ratio_out_of_range": "Il performance ratio deve essere tra {min_performance_ratio} e {max_performance_ratio}"
+            },
+            "abort": {
+                "too_many_planes": "Una voce può avere al massimo {max_planes} superfici FV",
+                "reconfigure_successful": "Le impostazioni sono state modificate"
+            }
         }
     }
 }

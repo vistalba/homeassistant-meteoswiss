@@ -4,7 +4,7 @@ import asyncio
 import datetime
 import logging
 from collections.abc import Awaitable
-from typing import TypeVar, cast
+from typing import TYPE_CHECKING, TypeVar, cast
 
 from hamsclientfork.aio import parse_conditions, parse_forecast
 from hamsclientfork.client import (
@@ -34,6 +34,9 @@ from .const import (
     DOMAIN,
 )
 from .downloads import async_get_downloads
+
+if TYPE_CHECKING:
+    from .solar_coordinator import SolarForecastCoordinator
 
 _LOGGER = logging.getLogger(__package__)
 _T = TypeVar("_T")
@@ -130,6 +133,8 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[MeteoSwissClientResu
         )
         self._stations = [s for s in (weather_station, precipitation_station) if s]
         self._downloads = async_get_downloads(hass)
+        # The solar forecast, if the entry has a solar or PV plane subentry.
+        self.solar: SolarForecastCoordinator | None = None
         _LOGGER.debug("Client obtained")
 
         super().__init__(
@@ -176,6 +181,8 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[MeteoSwissClientResu
                     self.precipitation_station, CONF_REAL_TIME_PRECIPITATION_NAME
                 )
             )
+        if self.solar is not None:
+            ids |= self.solar.issue_ids()
         return ids
 
     def _check_stations(

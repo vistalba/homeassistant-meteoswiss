@@ -61,10 +61,10 @@ rules:
   docs-use-cases: done
   dynamic-devices:
     status: exempt
-    comment: The devices are the stations the user configures.
-  entity-category:
-    status: exempt
-    comment: All entities are primary measurements or the forecast.
+    comment: >-
+      The devices are the stations, the solar forecast and the PV planes the
+      user configures; the service has no devices of its own to discover.
+  entity-category: done
   entity-device-class: done
   entity-disabled-by-default: done
   entity-translations: done

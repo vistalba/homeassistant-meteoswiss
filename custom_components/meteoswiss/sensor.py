@@ -46,13 +46,14 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from .const import DOMAIN
 from .coordinator import MeteoSwissConfigEntry, MeteoSwissDataUpdateCoordinator
 from .downloads import async_get_downloads
 from .entity import MeteoSwissEntity, station_device
+from .solar_sensor import async_add_solar_entities
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -180,10 +181,12 @@ SENSOR_DESCRIPTIONS: tuple[MeteoSwissSensorEntityDescription, ...] = (
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: MeteoSwissConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the sensors of the weather and the precipitation station."""
+    """Set up the sensors of the stations, the solar forecast and PV planes."""
     coordinator = entry.runtime_data
+    if coordinator.solar is not None:
+        async_add_solar_entities(hass, entry, coordinator.solar, async_add_entities)
     for station_type, station in (
         (StationType.WEATHER, coordinator.weather_station),
         (StationType.PRECIPITATION, coordinator.precipitation_station),

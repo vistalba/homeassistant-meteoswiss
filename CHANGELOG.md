@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+Requires hamsclientfork 0.4.0, with the local forecasts of MeteoSwiss.
+Existing entries are unchanged and download nothing more until a solar
+forecast or a PV plane is added.
+
+### New
+- Solar forecast, added to an entry with *Add solar forecast*: the
+  hourly global and diffuse radiation and sunshine duration of the
+  MeteoSwiss local forecasts for nine days, for the point of the postal
+  code or a point chosen nearby, with the irradiation of today and
+  tomorrow.
+- PV planes, added with *Add PV plane* (up to four per entry): the
+  expected energy per hour, today, tomorrow and for the rest of today,
+  computed from the radiation forecast, the position of the sun and the
+  orientation of the modules, optionally corrected for cell temperature.
+- Forecast production in the energy dashboard.
+- The forecast is stored and shown right after a restart; the hours of
+  the last 30 days are kept for a future calibration.
+- Repair issues when the solar forecast is outdated or the chosen point
+  no longer exists.
+
+### Changed
+- Only the rows of the forecast point are read from the files of the
+  local forecasts (range requests), and only when MeteoSwiss published
+  a run with new files.
+- Downloads kept for all entries are forgotten once expired.
+
 ## 1.5.0
 
 Existing installations keep their entity IDs, unique IDs, units and

@@ -15,6 +15,14 @@
         "improperly_configured": {
             "title": "L'intégration de MétéoSuisse est mal configurée",
             "description": "L'intégration MétéoSuisse avec l'ID d'entrée {entry_id} n'est pas correctement configurée : elle n'a pas de nom.\n\nPour corriger cela, ouvrez l'intégration MétéoSuisse, choisissez **Reconfigurer** dans le menu de l'entrée et saisissez un nom pour les prévisions."
+        },
+        "solar_forecast_outdated": {
+            "title": "La prévision solaire de MétéoSuisse est périmée",
+            "description": "La dernière prévision solaire publiée par MétéoSuisse date de {run}. Les prévisions de plus de six heures ne sont pas affichées, et le tableau de bord énergie n'a pas de prévision jusqu'à ce que MétéoSuisse en publie une nouvelle.\n\nCela se règle tout seul ; si cela dure, MétéoSuisse a peut-être changé son service : cherchez une mise à jour de l'intégration."
+        },
+        "solar_point_missing": {
+            "title": "Le point de prévision de la prévision solaire de MétéoSuisse a disparu",
+            "description": "MétéoSuisse ne prévoit plus le point choisi pour la prévision solaire. Jusqu'à ce que vous en choisissiez un autre, le point du code postal est utilisé.\n\nPour réparer, ouvrez l'intégration MeteoSwiss, choisissez **Reconfigurer** dans le menu de la prévision solaire et sélectionnez un autre point de prévision."
         }
     },
     "config": {
@@ -84,6 +92,18 @@
         },
         "update_failed": {
             "message": "Erreur lors de la récupération des données de MétéoSuisse : {error}"
+        },
+        "solar_update_failed": {
+            "message": "Erreur lors de la récupération de la prévision solaire de MétéoSuisse : {error}"
+        },
+        "solar_no_point": {
+            "message": "MétéoSuisse n'a pas de point de prévision pour cette entrée"
+        },
+        "solar_no_run": {
+            "message": "MétéoSuisse n'a publié aucune prévision du rayonnement aujourd'hui ni hier"
+        },
+        "solar_point_without_data": {
+            "message": "MétéoSuisse n'a pas de prévision pour le point {point}"
         }
     },
     "entity": {
@@ -123,6 +143,39 @@
             },
             "pressure_qnh": {
                 "name": "pression QNH"
+            },
+            "global_radiation": {
+                "name": "rayonnement global"
+            },
+            "diffuse_radiation": {
+                "name": "rayonnement diffus"
+            },
+            "sunshine_duration": {
+                "name": "durée d'ensoleillement"
+            },
+            "irradiation_today": {
+                "name": "irradiation aujourd'hui"
+            },
+            "irradiation_tomorrow": {
+                "name": "irradiation demain"
+            },
+            "energy_today": {
+                "name": "production d'énergie aujourd'hui"
+            },
+            "energy_tomorrow": {
+                "name": "production d'énergie demain"
+            },
+            "energy_remaining_today": {
+                "name": "production d'énergie restante aujourd'hui"
+            },
+            "energy_current_hour": {
+                "name": "production d'énergie cette heure"
+            },
+            "energy_next_hour": {
+                "name": "production d'énergie heure suivante"
+            },
+            "forecast_run": {
+                "name": "calcul de la prévision"
             }
         }
     },
@@ -140,6 +193,99 @@
         "error": {
             "update_interval_too_low": "L'intervalle de mise à jour est trop court ; il doit être d'au moins 5 minutes",
             "max_age_out_of_range": "L'âge maximal doit être compris entre {min_max_age} et {max_max_age} minutes"
+        }
+    },
+    "config_subentries": {
+        "solar_forecast": {
+            "entry_type": "Prévision solaire",
+            "initiate_flow": {
+                "user": "Ajouter une prévision solaire"
+            },
+            "step": {
+                "user": {
+                    "title": "Prévision solaire",
+                    "description": "Prévision horaire du rayonnement de MétéoSuisse pour les neuf prochains jours.\n\n**Auto** utilise le point de prévision du code postal de cette entrée ({automatic}) et le suit quand le code postal change. Un point plus élevé ou une station météo voisine peut mieux correspondre à votre toit, par exemple au-dessus du brouillard.",
+                    "data": {
+                        "name": "Nom",
+                        "point": "Point de prévision"
+                    },
+                    "data_description": {
+                        "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
+                        "point": "Point de la prévision de MétéoSuisse : codes postaux, stations météo et points de montagne proches."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifier la prévision solaire",
+                    "description": "Prévision horaire du rayonnement de MétéoSuisse pour les neuf prochains jours.\n\n**Auto** utilise le point de prévision du code postal de cette entrée ({automatic}) et le suit quand le code postal change. Un point plus élevé ou une station météo voisine peut mieux correspondre à votre toit, par exemple au-dessus du brouillard.",
+                    "data": {
+                        "name": "Nom",
+                        "point": "Point de prévision"
+                    },
+                    "data_description": {
+                        "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
+                        "point": "Point de la prévision de MétéoSuisse : codes postaux, stations météo et points de montagne proches."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Le nom est vide"
+            },
+            "abort": {
+                "already_configured": "Cette entrée a déjà une prévision solaire",
+                "cannot_connect": "Échec de la connexion à MétéoSuisse ; veuillez réessayer plus tard",
+                "invalid_data": "MétéoSuisse a changé le format de ses données, et cette version de l'intégration ne peut pas les lire ; veuillez chercher une mise à jour de l'intégration",
+                "reconfigure_successful": "Les paramètres ont été modifiés"
+            }
+        },
+        "pv_plane": {
+            "entry_type": "Surface PV",
+            "initiate_flow": {
+                "user": "Ajouter une surface PV"
+            },
+            "step": {
+                "user": {
+                    "title": "Surface PV",
+                    "description": "Modules de même orientation. Ajoutez une surface par orientation, au plus {max_planes} ; le tableau de bord énergie les montre ensemble.\n\nPuissance crête : {min_peak_power} à {max_peak_power} kWc. Inclinaison : 0° à plat à 90° vertical. Azimut : 0° nord, 90° est, 180° sud, 270° ouest. Ratio de performance : {min_performance_ratio} à {max_performance_ratio}, la part de l'énergie qui reste après les pertes de l'onduleur, des câbles, de la chaleur et de la saleté.",
+                    "data": {
+                        "name": "Nom",
+                        "peak_power": "Puissance crête",
+                        "tilt": "Inclinaison",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Ratio de performance",
+                        "temperature_correction": "Tenir compte de la température des cellules"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Réduit le rendement aux heures chaudes avec la prévision de température du code postal. Utilisez alors un ratio de performance plus élevé, environ 0,85 à 0,9."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifier la surface PV",
+                    "description": "Modules de même orientation. Ajoutez une surface par orientation, au plus {max_planes} ; le tableau de bord énergie les montre ensemble.\n\nPuissance crête : {min_peak_power} à {max_peak_power} kWc. Inclinaison : 0° à plat à 90° vertical. Azimut : 0° nord, 90° est, 180° sud, 270° ouest. Ratio de performance : {min_performance_ratio} à {max_performance_ratio}, la part de l'énergie qui reste après les pertes de l'onduleur, des câbles, de la chaleur et de la saleté.",
+                    "data": {
+                        "name": "Nom",
+                        "peak_power": "Puissance crête",
+                        "tilt": "Inclinaison",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Ratio de performance",
+                        "temperature_correction": "Tenir compte de la température des cellules"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Réduit le rendement aux heures chaudes avec la prévision de température du code postal. Utilisez alors un ratio de performance plus élevé, environ 0,85 à 0,9."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Le nom est vide",
+                "name_taken": "Une autre surface PV porte ce nom",
+                "peak_power_out_of_range": "La puissance crête doit être comprise entre {min_peak_power} et {max_peak_power} kWc",
+                "tilt_out_of_range": "L'inclinaison doit être comprise entre 0 et 90 degrés",
+                "azimuth_out_of_range": "L'azimut doit être compris entre 0 et 359 degrés",
+                "performance_ratio_out_of_range": "Le ratio de performance doit être compris entre {min_performance_ratio} et {max_performance_ratio}"
+            },
+            "abort": {
+                "too_many_planes": "Une entrée peut avoir au plus {max_planes} surfaces PV",
+                "reconfigure_successful": "Les paramètres ont été modifiés"
+            }
         }
     }
 }

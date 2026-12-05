@@ -15,6 +15,14 @@
         "improperly_configured": {
             "title": "MeteoSwiss integration improperly configured",
             "description": "The MeteoSwiss integration with entry ID {entry_id} is improperly configured: it has no name.\n\nTo repair this, open the MeteoSwiss integration, choose **Reconfigure** in the menu of the entry and enter a forecast name."
+        },
+        "solar_forecast_outdated": {
+            "title": "The MeteoSwiss solar forecast is outdated",
+            "description": "The latest solar forecast MeteoSwiss published is from {run}. Forecasts older than six hours are not shown, and the energy dashboard has no forecast until MeteoSwiss publishes a new one.\n\nThis fixes itself; if it lasts, MeteoSwiss may have changed its service: look for an update of the integration."
+        },
+        "solar_point_missing": {
+            "title": "The forecast point of the MeteoSwiss solar forecast is gone",
+            "description": "MeteoSwiss no longer forecasts the point chosen for the solar forecast. Until you choose another one, the point of the postal code is used.\n\nTo repair this, open the MeteoSwiss integration, choose **Reconfigure** in the menu of the solar forecast and select another forecast point."
         }
     },
     "config": {
@@ -84,6 +92,18 @@
         },
         "update_failed": {
             "message": "Error fetching data from MeteoSwiss: {error}"
+        },
+        "solar_update_failed": {
+            "message": "Error fetching the solar forecast from MeteoSwiss: {error}"
+        },
+        "solar_no_point": {
+            "message": "MeteoSwiss has no forecast point for this entry"
+        },
+        "solar_no_run": {
+            "message": "MeteoSwiss has published no radiation forecast today or yesterday"
+        },
+        "solar_point_without_data": {
+            "message": "MeteoSwiss has no forecast for the point {point}"
         }
     },
     "entity": {
@@ -123,6 +143,39 @@
             },
             "pressure_qnh": {
                 "name": "pressure QNH"
+            },
+            "global_radiation": {
+                "name": "global radiation"
+            },
+            "diffuse_radiation": {
+                "name": "diffuse radiation"
+            },
+            "sunshine_duration": {
+                "name": "sunshine duration"
+            },
+            "irradiation_today": {
+                "name": "irradiation today"
+            },
+            "irradiation_tomorrow": {
+                "name": "irradiation tomorrow"
+            },
+            "energy_today": {
+                "name": "energy production today"
+            },
+            "energy_tomorrow": {
+                "name": "energy production tomorrow"
+            },
+            "energy_remaining_today": {
+                "name": "energy production remaining today"
+            },
+            "energy_current_hour": {
+                "name": "energy production this hour"
+            },
+            "energy_next_hour": {
+                "name": "energy production next hour"
+            },
+            "forecast_run": {
+                "name": "forecast run"
             }
         }
     },
@@ -140,6 +193,99 @@
         "error": {
             "update_interval_too_low": "The update interval is too low; must be at least 5 minutes",
             "max_age_out_of_range": "The maximum age must be between {min_max_age} and {max_max_age} minutes"
+        }
+    },
+    "config_subentries": {
+        "solar_forecast": {
+            "entry_type": "Solar forecast",
+            "initiate_flow": {
+                "user": "Add solar forecast"
+            },
+            "step": {
+                "user": {
+                    "title": "Solar forecast",
+                    "description": "Hourly radiation forecast of MeteoSwiss for the next nine days.\n\n**Auto** uses the forecast point of the postal code of this entry ({automatic}) and follows it when the postal code changes. A point higher up, or a weather station nearby, can match your roof better, for instance above the fog.",
+                    "data": {
+                        "name": "Name",
+                        "point": "Forecast point"
+                    },
+                    "data_description": {
+                        "name": "Name of the device; the entity IDs are made from it.",
+                        "point": "Point of the MeteoSwiss forecast: postal codes, weather stations and mountain points nearby."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Change the solar forecast",
+                    "description": "Hourly radiation forecast of MeteoSwiss for the next nine days.\n\n**Auto** uses the forecast point of the postal code of this entry ({automatic}) and follows it when the postal code changes. A point higher up, or a weather station nearby, can match your roof better, for instance above the fog.",
+                    "data": {
+                        "name": "Name",
+                        "point": "Forecast point"
+                    },
+                    "data_description": {
+                        "name": "Name of the device; the entity IDs are made from it.",
+                        "point": "Point of the MeteoSwiss forecast: postal codes, weather stations and mountain points nearby."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "The name is empty"
+            },
+            "abort": {
+                "already_configured": "This entry already has a solar forecast",
+                "cannot_connect": "Failed to connect to MeteoSwiss; please try again later",
+                "invalid_data": "MeteoSwiss changed the format of its data, and this version of the integration cannot read it; please look for an update of the integration",
+                "reconfigure_successful": "The settings were changed"
+            }
+        },
+        "pv_plane": {
+            "entry_type": "PV plane",
+            "initiate_flow": {
+                "user": "Add PV plane"
+            },
+            "step": {
+                "user": {
+                    "title": "PV plane",
+                    "description": "Modules with the same orientation. Add one plane per orientation, at most {max_planes}; the energy dashboard shows them together.\n\nPeak power: {min_peak_power} to {max_peak_power} kWp. Tilt: 0° flat to 90° vertical. Azimuth: 0° north, 90° east, 180° south, 270° west. Performance ratio: {min_performance_ratio} to {max_performance_ratio}, the share of the energy left after the losses of inverter, cables, heat and dirt.",
+                    "data": {
+                        "name": "Name",
+                        "peak_power": "Peak power",
+                        "tilt": "Tilt",
+                        "azimuth": "Azimuth",
+                        "performance_ratio": "Performance ratio",
+                        "temperature_correction": "Correct for cell temperature"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Reduce the yield on hot hours with the temperature forecast of the postal code. Then use a higher performance ratio, about 0.85 to 0.9."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Change the PV plane",
+                    "description": "Modules with the same orientation. Add one plane per orientation, at most {max_planes}; the energy dashboard shows them together.\n\nPeak power: {min_peak_power} to {max_peak_power} kWp. Tilt: 0° flat to 90° vertical. Azimuth: 0° north, 90° east, 180° south, 270° west. Performance ratio: {min_performance_ratio} to {max_performance_ratio}, the share of the energy left after the losses of inverter, cables, heat and dirt.",
+                    "data": {
+                        "name": "Name",
+                        "peak_power": "Peak power",
+                        "tilt": "Tilt",
+                        "azimuth": "Azimuth",
+                        "performance_ratio": "Performance ratio",
+                        "temperature_correction": "Correct for cell temperature"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Reduce the yield on hot hours with the temperature forecast of the postal code. Then use a higher performance ratio, about 0.85 to 0.9."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "The name is empty",
+                "name_taken": "Another PV plane has this name",
+                "peak_power_out_of_range": "The peak power must be between {min_peak_power} and {max_peak_power} kWp",
+                "tilt_out_of_range": "The tilt must be between 0 and 90 degrees",
+                "azimuth_out_of_range": "The azimuth must be between 0 and 359 degrees",
+                "performance_ratio_out_of_range": "The performance ratio must be between {min_performance_ratio} and {max_performance_ratio}"
+            },
+            "abort": {
+                "too_many_planes": "An entry can have at most {max_planes} PV planes",
+                "reconfigure_successful": "The settings were changed"
+            }
         }
     }
 }

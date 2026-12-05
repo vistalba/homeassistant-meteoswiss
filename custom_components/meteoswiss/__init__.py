@@ -35,6 +35,7 @@ from .coordinator import (
     MeteoSwissDataUpdateCoordinator,
 )
 from .entity import current_identifiers
+from .solar_coordinator import SolarForecastCoordinator, pv_subentries, solar_subentry
 
 __all__ = [
     "MeteoSwissClientResult",
@@ -131,6 +132,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
         max_age=datetime.timedelta(minutes=max_age(entry)),
     )
     await coordinator.async_config_entry_first_refresh()
+
+    if solar_subentry(entry) or pv_subentries(entry):
+        # The solar forecast does not keep the weather and the stations from
+        # working: its entities are unavailable until it has data.
+        # Downloads may take a while: the first update runs in the background.
+        solar = SolarForecastCoordinator(hass, entry, coordinator)
+        await solar.async_load()
+        entry.async_on_unload(solar.async_start_hourly_updates())
+        coordinator.solar = solar
+        entry.async_create_background_task(
+            hass, solar.async_refresh(), f"{DOMAIN} first solar forecast"
+        )
 
     entry.async_on_unload(entry.add_update_listener(update_listener))
 

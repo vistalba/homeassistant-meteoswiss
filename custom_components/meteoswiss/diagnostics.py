@@ -8,12 +8,15 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from .const import (
+    AUTOMATIC_POINT,
     CONF_FORECAST_NAME,
     CONF_POSTCODE,
     CONF_REAL_TIME_NAME,
     CONF_REAL_TIME_PRECIPITATION_NAME,
+    CONF_SOLAR_POINT,
 )
 from .coordinator import MeteoSwissConfigEntry
+from .solar_coordinator import SolarForecastCoordinator
 
 # The postal code and the names users give may tell where they live.  The
 # station codes stay: stations are public and needed to reproduce problems.
@@ -27,6 +30,15 @@ TO_REDACT = {
     "title",
     "unique_id",
 }
+# A forecast point may be the postal code, or the place, of the user.
+POINT_TO_REDACT = {
+    "point_id",
+    "postcode",
+    "name",
+    "latitude",
+    "longitude",
+    "elevation",
+}
 
 
 async def async_get_config_entry_diagnostics(
@@ -34,7 +46,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return the settings, the update state and the last data of an entry."""
     coordinator = entry.runtime_data
-    return {
+    diagnostics = {
         "entry": async_redact_data(
             {
                 "title": entry.title,
@@ -57,4 +69,43 @@ async def async_get_config_entry_diagnostics(
             "issue_raised": dict(coordinator.error_raised),
         },
         "data": async_redact_data(coordinator.data, TO_REDACT),
+        # Subentry titles are names users chose; a chosen point may be the
+        # postal code.
+        "subentries": [
+            {
+                "subentry_type": subentry.subentry_type,
+                "data": async_redact_data(dict(subentry.data), {CONF_SOLAR_POINT}),
+            }
+            for subentry in entry.subentries.values()
+        ],
+    }
+    if coordinator.solar is not None:
+        diagnostics["solar"] = _solar_diagnostics(coordinator.solar)
+    return diagnostics
+
+
+def _solar_diagnostics(solar: SolarForecastCoordinator) -> dict[str, Any]:
+    """Return the update state of the solar forecast and a summary of it."""
+    data = solar.data
+    summary: dict[str, Any] | None = None
+    if data is not None:
+        hours = list(data.radiation)
+        summary = {
+            "point": async_redact_data(dict(data.point), POINT_TO_REDACT),
+            "substitute": data.substitute,
+            "run": data.run.isoformat(),
+            "hours": len(hours),
+            "first_hour": hours[0].isoformat() if hours else None,
+            "last_hour": hours[-1].isoformat() if hours else None,
+            "energy_hours": {
+                str(index): len(values)
+                for index, values in enumerate(data.energy.values(), start=1)
+            },
+        }
+    return {
+        "last_update_success": solar.last_update_success,
+        "last_exception": repr(solar.last_exception) if solar.last_exception else None,
+        "automatic_point": solar.choice == AUTOMATIC_POINT,
+        "planes": len(solar.planes),
+        "data": summary,
     }

@@ -12,13 +12,15 @@ Python 3.14, as Home Assistant uses:
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements_test.txt mypy ruff pre-commit
-pip install hamsclientfork==0.3.0   # the requirement of manifest.json
+pip install hamsclientfork==0.4.0   # the requirement of manifest.json
 pre-commit install                  # runs ruff and mypy before each commit
 ```
 
-To work on the library at the same time, install your checkout of
+To work on the library at the same time, or while the version the
+manifest requires is not on PyPI yet, install your checkout of
 [hamsclientfork](https://github.com/Rudd-O/hamsclientfork) instead:
-`pip install -e ../hamsclientfork`.
+`pip install ../hamsclientfork` (`-e` for an editable install; mypy
+finds the types of a non-editable one more reliably).
 
 ## Run the checks
 
