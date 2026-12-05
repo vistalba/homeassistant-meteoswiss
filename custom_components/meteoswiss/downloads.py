@@ -48,18 +48,22 @@ class SharedDownloads:
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
         self.client = AsyncMeteoSwissClient(async_get_clientsession(hass))
+        # Values by key, with the time they expire.
         self._cache: dict[str, tuple[datetime, Any]] = {}
         self._pending: dict[str, asyncio.Task[Any]] = {}
 
     async def _get(
         self, key: str, fetch: Callable[[], Awaitable[Any]], ttl: timedelta
     ) -> Any:
-        cached = self._cache.get(key)
-        if cached is not None and dt_util.utcnow() - cached[0] < ttl:
+        now = dt_util.utcnow()
+        # Keys of the forecast files change every hour: forget expired ones.
+        for expired in [k for k, (until, _) in self._cache.items() if until <= now]:
+            del self._cache[expired]
+        if (cached := self._cache.get(key)) is not None:
             return cached[1]
         if (task := self._pending.get(key)) is None:
             task = self._hass.async_create_background_task(
-                self._fetch(key, fetch), f"{DOMAIN} download {key}"
+                self._fetch(key, fetch, ttl), f"{DOMAIN} download {key}"
             )
             # Read the error if every caller gave up waiting for the task.
             task.add_done_callback(lambda t: t.cancelled() or t.exception())
@@ -69,12 +73,14 @@ class SharedDownloads:
         # A caller that times out does not cancel the download of the others.
         return await asyncio.shield(task)
 
-    async def _fetch(self, key: str, fetch: Callable[[], Awaitable[Any]]) -> Any:
+    async def _fetch(
+        self, key: str, fetch: Callable[[], Awaitable[Any]], ttl: timedelta
+    ) -> Any:
         try:
             value = await fetch()
         finally:
             self._pending.pop(key, None)
-        self._cache[key] = (dt_util.utcnow(), value)
+        self._cache[key] = (dt_util.utcnow() + ttl, value)
         _LOGGER.debug("Downloaded %s", key)
         return value
 
