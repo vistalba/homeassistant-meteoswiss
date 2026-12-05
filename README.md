@@ -22,6 +22,10 @@ This is the MeteoSwiss integration for Home Assistant.
   forecast, and diagnostics for bug reports.
 * Downloads each MeteoSwiss file once for all entries, to spare the
   free service.
+* Optional solar forecast: hourly global and diffuse radiation and
+  sunshine duration for nine days, from the local forecasts of
+  MeteoSwiss, and the expected energy of your PV modules per hour for
+  the energy dashboard.
 
 Requires Home Assistant 2026.7 or newer.
 
@@ -186,6 +190,80 @@ choices:
 
 You do not need to delete and re-add an entry to change it.
 
+## Solar forecast and PV planes
+
+An entry can also forecast the sun and the energy of your PV system.
+Both are optional; without them nothing more is downloaded.  In
+*Settings → Devices & services → MeteoSwiss*, open the entry and choose:
+
+* **Add solar forecast**: a device with the hourly radiation forecast
+  of MeteoSwiss for the next nine days.  *Auto* uses the forecast point
+  of the postal code of the entry and follows it when you change the
+  postal code.  You can choose another point nearby instead, such as a
+  weather station or a point higher up that matches your roof better,
+  for instance above the fog.  An entry has at most one solar forecast.
+* **Add PV plane**: modules with the same orientation, for instance one
+  plane per side of the roof.  Each plane gets a device with its
+  expected energy; with a solar forecast, its device shows the sum of
+  all planes as well.
+
+Change a solar forecast or a plane with *Reconfigure* in its menu, or
+delete it there.
+
+### Settings of the solar forecast
+
+| Setting | Where | Default | Allowed values |
+|---|---|---|---|
+| Name of the solar forecast | *Add solar forecast*; *Reconfigure* | the forecast name and "solar" | not empty; names the device and its sensors |
+| Forecast point | *Add solar forecast*; *Reconfigure* | *Auto*: the point of the postal code | *Auto*, or one of the 25 closest points within 30 km |
+| Name of a PV plane | *Add PV plane*; *Reconfigure* | PV 1, PV 2, … | not empty, and not the name of another plane of the entry |
+| Peak power | *Add PV plane*; *Reconfigure* | none | 0.1 to 100 kWp |
+| Tilt | *Add PV plane*; *Reconfigure* | 30° | 0° (flat) to 90° (vertical) |
+| Azimuth | *Add PV plane*; *Reconfigure* | 180° (south) | 0° to 359°: 0° north, 90° east, 180° south, 270° west |
+| Performance ratio | *Add PV plane*; *Reconfigure* | 0.8 | 0.5 to 1 |
+| Correct for cell temperature | *Add PV plane*; *Reconfigure* | off | on or off |
+| PV planes of an entry | | | at most 4 |
+
+The *performance ratio* is the share of the energy that is left after
+the losses of inverter, cables, heat and dirt; 0.8 suits most systems.
+With *Correct for cell temperature*, hot hours yield less and cold ones
+a little more, from the temperature forecast of the postal code; use a
+higher performance ratio then, about 0.85 to 0.9.
+
+### Energy dashboard
+
+In *Settings → Dashboards → Energy*, edit your solar production and turn
+on *Forecast production* with the MeteoSwiss entry.  The dashboard shows
+the expected energy of all planes of the entry per hour, from midnight
+on, next to what your system produced.
+
+### How the forecast is computed
+
+MeteoSwiss forecasts the global and the diffuse radiation on a
+horizontal surface, as a mean of each hour, for postal codes, weather
+stations and mountain points.  The integration computes the position of
+the sun in the middle of each hour and from it the radiation on each
+plane: the direct part on the tilted modules, the diffuse sky seen by
+them, and 20 % of the radiation reflected by the ground.  The energy of
+an hour is the peak power × that radiation / 1000 W/m² × the performance
+ratio, at most the peak power.
+
+The forecast of a plane is a model: it knows neither shade, snow on the
+modules, nor the limit of your inverter.  Compare it with your
+production for some weeks and adjust the performance ratio.  The
+integration keeps the hours of the last 30 days, for a calibration
+against measured production in a later version.
+
+### Sensors of the solar forecast
+
+| Device | Sensors |
+|---|---|
+| Solar forecast | global radiation (W/m², the hour in progress, with the hours ahead in the attribute `forecast`), irradiation today and tomorrow (kWh/m²), forecast run (diagnostic: when MeteoSwiss computed the forecast and for which point), diffuse radiation and sunshine duration (disabled by default); with PV planes, the energy of all planes as below |
+| PV plane | energy production today, tomorrow and remaining today (kWh), this hour (Wh, with the hours ahead in the attribute `forecast`) and next hour (Wh) |
+
+Forecasts are not measurements: these sensors keep no long-term
+statistics, and the attribute `forecast` is not recorded in the history.
+
 ## Configuration reference
 
 All settings are made in the user interface.  An entry is one forecast
@@ -219,6 +297,11 @@ minutes keep it until it is changed.
 | Station list kept | for one day |
 | Detailed forecast (hourly conditions) kept | for 30 minutes |
 | Station without data, or postal code without forecast, before a repair issue | 1 hour |
+| Solar forecast checked for a new run | every 15 minutes, from 10 minutes after the hour after the run shown |
+| Time the downloads of the solar forecast may take | 180 seconds per update |
+| Solar forecast shown | until its run is 6 hours old |
+| Past hours of the solar forecast kept | 30 days |
+| Forecast point list kept | for one day |
 
 ### YAML (deprecated)
 
@@ -274,6 +357,16 @@ stops updating, does not show its last value as current forever.
 * If a station stops reporting for an hour, or a postal code has no
   forecast for an hour, a repair issue tells you to reconfigure the
   entry.
+* Not every postal code has a point of the local forecasts.  Then the
+  solar forecast uses the closest postal code point to the home location
+  of Home Assistant; the forecast run sensor shows it, with the attribute
+  `substitute`.
+* The solar forecast of today starts with the first run the integration
+  downloads: after the first setup in the afternoon, the morning may be
+  missing from today's totals.
+* If the point chosen for the solar forecast no longer exists, the point
+  of the postal code is used and a repair issue asks you to choose
+  another one.
 
 ## Removal
 
@@ -362,8 +455,8 @@ explaining the issue and attaching the logs in debug mode.
 
 Please attach the diagnostics of the entry: in *Settings → Devices &
 services → MeteoSwiss*, choose *Download diagnostics* in the three-dots
-menu of the entry.  Your postal code and the names you chose are
-removed from them.
+menu of the entry.  Your postal code, the names you chose and the
+point of the solar forecast are removed from them.
 
 To obtain logs, activate the component debug log in your
 `configuration.yaml`, and restart Home Assistant:
@@ -426,13 +519,14 @@ This integration uses:
 
 * https://nominatim.openstreetmap.org, only while you set up an entry,
   to guess your postal code from the latitude and longitude you confirm
-* https://data.geo.admin.ch/ for the measurements of the stations and
-  the station list
+* https://data.geo.admin.ch/ for the measurements of the stations, the
+  station list and, with a solar forecast or a PV plane, the local
+  forecasts (only the rows of your forecast point are downloaded)
 * https://app-prod-ws.meteoswiss-app.ch, the service of the MeteoSwiss
   app, for the forecast of your postal code
 
-The diagnostics you download for a bug report leave out your postal code
-and the names you chose.
+The diagnostics you download for a bug report leave out your postal code,
+the names you chose and the forecast point of the solar forecast.
 
 ## Origins of this work
 
@@ -453,23 +547,12 @@ Marketplace (or HACS), and installing the integration from it.
 
 ## Development
 
-The tests use
-[pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component)
-and answers of the MeteoSwiss services recorded in `tests/fixtures`, so
-they run offline.  With Python 3.14:
-
-```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements_test.txt mypy ruff
-pip install hamsclientfork==0.3.0           # the requirement of manifest.json
-pytest --cov=custom_components.meteoswiss   # CI requires 95% coverage
-pytest -m live --live tests/test_live.py    # against the real services
-ruff check . && ruff format --check . && mypy
-```
-
-`tests/test_compat.py` holds the entity IDs, names, units and states of
-the released version, and upgrades a recorded installation of it; a
-change that fails it would break existing installations.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up, test and
+release; [AGENTS.md](AGENTS.md) holds the rules of the project and what
+to know about the MeteoSwiss services, for people and coding agents.
+The tests run offline against recorded answers of MeteoSwiss
+(`pytest`), and against the real services with
+`pytest -m live --live tests/test_live.py`.
 
 Changes are listed in [CHANGELOG.md](CHANGELOG.md).  To release, set
 `version` in `custom_components/meteoswiss/manifest.json`, add the

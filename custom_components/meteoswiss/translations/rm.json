@@ -15,6 +15,14 @@
         "improperly_configured": {
             "title": "Meteo Integraziun svizra da configuraziun sbagliada",
             "description": "L'integraziun da MeteoSvizra cun l'ID d'endataziun {entry_id} n'è betg configurada correctamain: ella n'ha nagin num.\n\nPer reparar quai, avra l'integraziun da MeteoSvizra, tscherna **Reconfigurar** en il menu da l'endataziun ed endatescha in num per la prognosa."
+        },
+        "solar_forecast_outdated": {
+            "title": "La prognosa solara da MeteoSvizra è veglia",
+            "description": "La pli nova prognosa solara da MeteoSvizra è da {run}. Prognosas pli veglias che sis uras na vegnan betg mussadas, ed il tavlier d'energia n'ha nagina prognosa, fin che MeteoSvizra publitgescha ina nova.\n\nQuai sa regla da sez; sch'i dura, ha MeteoSvizra eventualmain midà ses servetsch: tschertgai in update da l'integraziun."
+        },
+        "solar_point_missing": {
+            "title": "Il punct da prognosa da la prognosa solara da MeteoSvizra manca",
+            "description": "MeteoSvizra na fa betg pli ina prognosa per il punct tschernì per la prognosa solara. Fin che Vus tscherni in auter, vegn utilisà il punct dal numer postal.\n\nPer reparar, avri l'integraziun MeteoSwiss, tscherni **Reconfigurar** en il menu da la prognosa solara e tscherni in auter punct da prognosa."
         }
     },
     "config": {
@@ -84,6 +92,18 @@
         },
         "update_failed": {
             "message": "Errur cun retschaiver las datas da MeteoSvizra: {error}"
+        },
+        "solar_update_failed": {
+            "message": "Errur cun retschaiver la prognosa solara da MeteoSvizra: {error}"
+        },
+        "solar_no_point": {
+            "message": "MeteoSvizra n'ha nagin punct da prognosa per questa endataziun"
+        },
+        "solar_no_run": {
+            "message": "MeteoSvizra n'ha publitgà ni oz ni ier ina prognosa da la radiaziun"
+        },
+        "solar_point_without_data": {
+            "message": "MeteoSvizra n'ha nagina prognosa per il punct {point}"
         }
     },
     "entity": {
@@ -123,6 +143,39 @@
             },
             "pressure_qnh": {
                 "name": "pressiun QNH"
+            },
+            "global_radiation": {
+                "name": "radiaziun globala"
+            },
+            "diffuse_radiation": {
+                "name": "radiaziun diffusa"
+            },
+            "sunshine_duration": {
+                "name": "durada dal sulegl"
+            },
+            "irradiation_today": {
+                "name": "irradiaziun oz"
+            },
+            "irradiation_tomorrow": {
+                "name": "irradiaziun damaun"
+            },
+            "energy_today": {
+                "name": "producziun d'energia oz"
+            },
+            "energy_tomorrow": {
+                "name": "producziun d'energia damaun"
+            },
+            "energy_remaining_today": {
+                "name": "producziun d'energia restanta oz"
+            },
+            "energy_current_hour": {
+                "name": "producziun d'energia quest'ura"
+            },
+            "energy_next_hour": {
+                "name": "producziun d'energia proxima ura"
+            },
+            "forecast_run": {
+                "name": "calculaziun da la prognosa"
             }
         }
     },
@@ -140,6 +193,99 @@
         "error": {
             "update_interval_too_low": "L'interval d'actualisaziun è memia curt; el sto esser almain 5 minutas",
             "max_age_out_of_range": "La vegliadetgna maximala sto esser tranter {min_max_age} e {max_max_age} minutas"
+        }
+    },
+    "config_subentries": {
+        "solar_forecast": {
+            "entry_type": "Prognosa solara",
+            "initiate_flow": {
+                "user": "Agiuntar ina prognosa solara"
+            },
+            "step": {
+                "user": {
+                    "title": "Prognosa solara",
+                    "description": "Prognosa da l'urella da la radiaziun da MeteoSvizra per ils proxims nov dis.\n\n**Auto** utilisescha il punct da prognosa dal numer postal da questa endataziun ({automatic}) e suonda el, sch'il numer postal sa mida. In punct pli aut u ina staziun meteorologica en la vischinanza po correspunder meglier a Voss tetg, per exempel sur la tschajera.",
+                    "data": {
+                        "name": "Num",
+                        "point": "Punct da prognosa"
+                    },
+                    "data_description": {
+                        "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
+                        "point": "Punct da la prognosa da MeteoSvizra: numers postals, staziuns meteorologicas e puncts da muntogna en la vischinanza."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Midar la prognosa solara",
+                    "description": "Prognosa da l'urella da la radiaziun da MeteoSvizra per ils proxims nov dis.\n\n**Auto** utilisescha il punct da prognosa dal numer postal da questa endataziun ({automatic}) e suonda el, sch'il numer postal sa mida. In punct pli aut u ina staziun meteorologica en la vischinanza po correspunder meglier a Voss tetg, per exempel sur la tschajera.",
+                    "data": {
+                        "name": "Num",
+                        "point": "Punct da prognosa"
+                    },
+                    "data_description": {
+                        "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
+                        "point": "Punct da la prognosa da MeteoSvizra: numers postals, staziuns meteorologicas e puncts da muntogna en la vischinanza."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il num è vid"
+            },
+            "abort": {
+                "already_configured": "Questa endataziun ha gia ina prognosa solara",
+                "cannot_connect": "La connexiun cun MeteoSvizra n'è betg reussida; empruvai pli tard anc ina giada",
+                "invalid_data": "MeteoSvizra ha midà il format da sias datas, e questa versiun da l'integraziun na las po betg leger; tschertgai p.pl. in update da l'integraziun",
+                "reconfigure_successful": "Las configuraziuns èn vegnidas midadas"
+            }
+        },
+        "pv_plane": {
+            "entry_type": "Surfatscha FV",
+            "initiate_flow": {
+                "user": "Agiuntar ina surfatscha FV"
+            },
+            "step": {
+                "user": {
+                    "title": "Surfatscha FV",
+                    "description": "Moduls cun la medema orientaziun. Agiuntai ina surfatscha per orientaziun, maximalmain {max_planes}; il tavlier d'energia las mussa ensemen.\n\nPussanza da piz: {min_peak_power} fin {max_peak_power} kWp. Inclinaziun: 0° plaun fin 90° vertical. Azimut: 0° nord, 90° ost, 180° sid, 270° vest. Performance ratio: {min_performance_ratio} fin {max_performance_ratio}, la part da l'energia che resta suenter las perditas da l'invertider, dals cabels, da la chalur e da la malnettezza.",
+                    "data": {
+                        "name": "Num",
+                        "peak_power": "Pussanza da piz",
+                        "tilt": "Inclinaziun",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Performance ratio",
+                        "temperature_correction": "Resguardar la temperatura da las cellas"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Reducescha il retgav en uras chaudas cun la prognosa da la temperatura dal numer postal. Utilisai lura ina performance ratio pli auta, circa 0,85 fin 0,9."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Midar la surfatscha FV",
+                    "description": "Moduls cun la medema orientaziun. Agiuntai ina surfatscha per orientaziun, maximalmain {max_planes}; il tavlier d'energia las mussa ensemen.\n\nPussanza da piz: {min_peak_power} fin {max_peak_power} kWp. Inclinaziun: 0° plaun fin 90° vertical. Azimut: 0° nord, 90° ost, 180° sid, 270° vest. Performance ratio: {min_performance_ratio} fin {max_performance_ratio}, la part da l'energia che resta suenter las perditas da l'invertider, dals cabels, da la chalur e da la malnettezza.",
+                    "data": {
+                        "name": "Num",
+                        "peak_power": "Pussanza da piz",
+                        "tilt": "Inclinaziun",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Performance ratio",
+                        "temperature_correction": "Resguardar la temperatura da las cellas"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Reducescha il retgav en uras chaudas cun la prognosa da la temperatura dal numer postal. Utilisai lura ina performance ratio pli auta, circa 0,85 fin 0,9."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il num è vid",
+                "name_taken": "In'autra surfatscha FV ha quest num",
+                "peak_power_out_of_range": "La pussanza da piz sto esser tranter {min_peak_power} e {max_peak_power} kWp",
+                "tilt_out_of_range": "L'inclinaziun sto esser tranter 0 e 90 grads",
+                "azimuth_out_of_range": "L'azimut sto esser tranter 0 e 359 grads",
+                "performance_ratio_out_of_range": "La performance ratio sto esser tranter {min_performance_ratio} e {max_performance_ratio}"
+            },
+            "abort": {
+                "too_many_planes": "Ina endataziun po avair maximalmain {max_planes} surfatschas FV",
+                "reconfigure_successful": "Las configuraziuns èn vegnidas midadas"
+            }
         }
     }
 }

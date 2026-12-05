@@ -7,39 +7,75 @@ from typing import Any
 
 import aiohttp
 import voluptuous as vol
-from hamsclientfork import MeteoSwissFormatError, StationType
+from hamsclientfork import ForecastPoint, MeteoSwissFormatError, StationType
 from hamsclientfork.client import Station
+from hamsclientfork.local_forecast import point_for_postcode, points_by_distance
 from homeassistant import config_entries
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.issue_registry import IssueSeverity
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    TextSelector,
+)
 from homeassistant.util import location
 
 from .const import (
+    AUTOMATIC_POINT,
+    CONF_AZIMUTH,
     CONF_FORECAST_NAME,
     CONF_LAT,
     CONF_LON,
     CONF_MAX_AGE,
+    CONF_PEAK_POWER,
+    CONF_PERFORMANCE_RATIO,
     CONF_POSTCODE,
     CONF_PRECIPITATION_NAME,
     CONF_PRECIPITATION_STATION,
     CONF_REAL_TIME_NAME,
     CONF_REAL_TIME_PRECIPITATION_NAME,
+    CONF_SOLAR_POINT,
     CONF_STATION,
+    CONF_TEMPERATURE_CORRECTION,
+    CONF_TILT,
     CONF_UPDATE_INTERVAL,
+    DEFAULT_AZIMUTH,
+    DEFAULT_PERFORMANCE_RATIO,
+    DEFAULT_TILT,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
+    MAX_AZIMUTH,
     MAX_MAX_AGE,
+    MAX_PEAK_POWER,
+    MAX_PERFORMANCE_RATIO,
+    MAX_PV_PLANES,
+    MAX_TILT,
+    MIN_AZIMUTH,
     MIN_MAX_AGE,
+    MIN_PEAK_POWER,
+    MIN_PERFORMANCE_RATIO,
+    MIN_TILT,
     MIN_UPDATE_INTERVAL,
+    POINT_CHOICES,
+    POINT_CHOICES_RADIUS_KM,
     STATION_URL,
+    SUBENTRY_PV_PLANE,
+    SUBENTRY_SOLAR,
     USER_AGENT,
     entry_unique_id,
     max_age,
     update_interval,
 )
 from .downloads import SharedDownloads, async_get_downloads
+from .solar_coordinator import find_point, format_point
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -129,6 +165,17 @@ def _validate_stations(
 class MeteoSwissFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
     MINOR_VERSION = 2
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: config_entries.ConfigEntry
+    ) -> dict[str, type[config_entries.ConfigSubentryFlow]]:
+        """Return the solar forecast and the PV planes an entry may have."""
+        return {
+            SUBENTRY_SOLAR: SolarForecastSubentryFlow,
+            SUBENTRY_PV_PLANE: PVPlaneSubentryFlow,
+        }
 
     @staticmethod
     @callback
@@ -725,5 +772,272 @@ class MeteoSwissOptionsFlow(config_entries.OptionsFlow):
             description_placeholders={
                 "min_max_age": str(MIN_MAX_AGE),
                 "max_max_age": str(MAX_MAX_AGE),
+            },
+        )
+
+
+def _point_label(point: ForecastPoint, distance: float | None = None) -> str:
+    """Return how a forecast point is shown: name, code, elevation, distance."""
+    code = point["station"] or (str(point["postcode"]) if point["postcode"] else "")
+    elevation = f"{point['elevation']:.0f} m" if point["elevation"] is not None else ""
+    return " · ".join(
+        part
+        for part in (
+            f"{point['name']} ({code})" if code else point["name"],
+            elevation,
+            f"{distance:.1f} km" if distance is not None else "",
+        )
+        if part
+    )
+
+
+async def _point_options(
+    downloads: SharedDownloads,
+    postcode: int,
+    current: str,
+    home_location: tuple[float, float],
+) -> tuple[list[SelectOptionDict], str]:
+    """Return the forecast points to choose from and the postal code point.
+
+    The first option follows the postal code of the entry; then the points
+    around it (around the home of Home Assistant if the postal code has no
+    point), the closest first, and the current choice if it is gone.
+    """
+    points = await downloads.forecast_points()
+    home = point_for_postcode(points, postcode)
+    options: list[SelectOptionDict] = []
+    automatic = _point_label(home) if home else str(postcode)
+    options.append(SelectOptionDict(value=AUTOMATIC_POINT, label=f"Auto: {automatic}"))
+    latitude, longitude = (
+        (home["latitude"], home["longitude"]) if home else home_location
+    )
+    nearby = [
+        (distance, point)
+        for distance, point in points_by_distance(points, latitude, longitude)
+        if distance <= POINT_CHOICES_RADIUS_KM
+    ][:POINT_CHOICES]
+    options.extend(
+        SelectOptionDict(value=format_point(point), label=_point_label(point, distance))
+        for distance, point in nearby
+    )
+    values = {option["value"] for option in options}
+    if current not in values:
+        chosen = find_point(points, current)
+        label = _point_label(chosen) if chosen else current
+        options.append(SelectOptionDict(value=current, label=label))
+    return options, automatic
+
+
+class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
+    """Add or change the solar forecast of an entry: its name and point."""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.SubentryFlowResult:
+        entry = self._get_entry()
+        if any(s.subentry_type == SUBENTRY_SOLAR for s in entry.subentries.values()):
+            return self.async_abort(reason="already_configured")
+        return await self._form(
+            "user",
+            user_input,
+            {
+                CONF_NAME: f"{entry.data.get(CONF_FORECAST_NAME) or entry.title} solar",
+                CONF_SOLAR_POINT: AUTOMATIC_POINT,
+            },
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.SubentryFlowResult:
+        subentry = self._get_reconfigure_subentry()
+        return await self._form(
+            "reconfigure",
+            user_input,
+            {
+                CONF_NAME: subentry.title,
+                CONF_SOLAR_POINT: subentry.data.get(CONF_SOLAR_POINT, AUTOMATIC_POINT),
+            },
+        )
+
+    async def _form(
+        self,
+        step_id: str,
+        user_input: dict[str, Any] | None,
+        suggested: dict[str, Any],
+    ) -> config_entries.SubentryFlowResult:
+        entry = self._get_entry()
+        downloads = async_get_downloads(self.hass)
+        current = str((user_input or suggested)[CONF_SOLAR_POINT])
+        try:
+            options, automatic = await _point_options(
+                downloads,
+                int(entry.data[CONF_POSTCODE]),
+                current,
+                (self.hass.config.latitude, self.hass.config.longitude),
+            )
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            _LOGGER.warning("Cannot download the MeteoSwiss forecast points: %s", exc)
+            return self.async_abort(reason="cannot_connect")
+        except MeteoSwissFormatError:
+            _LOGGER.exception("Cannot read the MeteoSwiss forecast points")
+            return self.async_abort(reason="invalid_data")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            name = str(user_input[CONF_NAME]).strip()
+            if not name:
+                errors[CONF_NAME] = "empty_name"
+            if not errors:
+                data = {CONF_SOLAR_POINT: current}
+                if step_id == "user":
+                    return self.async_create_entry(title=name, data=data)
+                return self.async_update_and_abort(
+                    entry, self._get_reconfigure_subentry(), title=name, data=data
+                )
+            suggested = user_input
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME): TextSelector(),
+                vol.Required(CONF_SOLAR_POINT): SelectSelector(
+                    SelectSelectorConfig(
+                        options=options, mode=SelectSelectorMode.DROPDOWN
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
+            errors=errors,
+            description_placeholders={"automatic": automatic},
+        )
+
+
+def _number(step: float, unit: str | None = None) -> NumberSelector:
+    """Return a number field; the flow checks the limits to name the field."""
+    config = NumberSelectorConfig(step=step, mode=NumberSelectorMode.BOX)
+    if unit:
+        config["unit_of_measurement"] = unit
+    return NumberSelector(config)
+
+
+PV_PLANE_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_NAME): TextSelector(),
+        vol.Required(CONF_PEAK_POWER): vol.All(vol.Coerce(float)),
+        vol.Required(CONF_TILT): vol.All(vol.Coerce(float)),
+        vol.Required(CONF_AZIMUTH): vol.All(vol.Coerce(float)),
+        vol.Required(CONF_PERFORMANCE_RATIO): vol.All(vol.Coerce(float)),
+        vol.Required(CONF_TEMPERATURE_CORRECTION): BooleanSelector(),
+    }
+)
+
+# Limits of the settings of a PV plane: field, minimum, maximum, error.
+PV_PLANE_LIMITS = (
+    (CONF_PEAK_POWER, MIN_PEAK_POWER, MAX_PEAK_POWER, "peak_power_out_of_range"),
+    (CONF_TILT, MIN_TILT, MAX_TILT, "tilt_out_of_range"),
+    (CONF_AZIMUTH, MIN_AZIMUTH, MAX_AZIMUTH, "azimuth_out_of_range"),
+    (
+        CONF_PERFORMANCE_RATIO,
+        MIN_PERFORMANCE_RATIO,
+        MAX_PERFORMANCE_RATIO,
+        "performance_ratio_out_of_range",
+    ),
+)
+
+
+def _pv_plane_form_schema() -> vol.Schema:
+    """Return the form of a PV plane, with the selectors the frontend shows."""
+    return vol.Schema(
+        {
+            vol.Required(CONF_NAME): TextSelector(),
+            vol.Required(CONF_PEAK_POWER): _number(0.01, "kWp"),
+            vol.Required(CONF_TILT): _number(1, "°"),
+            vol.Required(CONF_AZIMUTH): _number(1, "°"),
+            vol.Required(CONF_PERFORMANCE_RATIO): _number(0.01),
+            vol.Required(CONF_TEMPERATURE_CORRECTION): BooleanSelector(),
+        }
+    )
+
+
+class PVPlaneSubentryFlow(config_entries.ConfigSubentryFlow):
+    """Add or change a PV plane: peak power, orientation and losses."""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.SubentryFlowResult:
+        planes = [
+            s
+            for s in self._get_entry().subentries.values()
+            if s.subentry_type == SUBENTRY_PV_PLANE
+        ]
+        if len(planes) >= MAX_PV_PLANES:
+            return self.async_abort(
+                reason="too_many_planes",
+                description_placeholders={"max_planes": str(MAX_PV_PLANES)},
+            )
+        return self._form(
+            "user",
+            user_input,
+            {
+                CONF_NAME: f"PV {len(planes) + 1}",
+                CONF_TILT: DEFAULT_TILT,
+                CONF_AZIMUTH: DEFAULT_AZIMUTH,
+                CONF_PERFORMANCE_RATIO: DEFAULT_PERFORMANCE_RATIO,
+                CONF_TEMPERATURE_CORRECTION: False,
+            },
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.SubentryFlowResult:
+        subentry = self._get_reconfigure_subentry()
+        return self._form(
+            "reconfigure", user_input, {CONF_NAME: subentry.title, **subentry.data}
+        )
+
+    def _form(
+        self,
+        step_id: str,
+        user_input: dict[str, Any] | None,
+        suggested: dict[str, Any],
+    ) -> config_entries.SubentryFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            values = PV_PLANE_SCHEMA(user_input)
+            name = str(values.pop(CONF_NAME)).strip()
+            if not name:
+                errors[CONF_NAME] = "empty_name"
+            own = self._reconfigure_subentry_id if step_id == "reconfigure" else None
+            if any(
+                s.title.strip().casefold() == name.casefold()
+                for s in self._get_entry().subentries.values()
+                if s.subentry_type == SUBENTRY_PV_PLANE and s.subentry_id != own
+            ):
+                errors[CONF_NAME] = "name_taken"
+            for field, minimum, maximum, error in PV_PLANE_LIMITS:
+                if not minimum <= values[field] <= maximum:
+                    errors[field] = error
+            if not errors:
+                if step_id == "user":
+                    return self.async_create_entry(title=name, data=values)
+                return self.async_update_and_abort(
+                    self._get_entry(),
+                    self._get_reconfigure_subentry(),
+                    title=name,
+                    data=values,
+                )
+            suggested = user_input
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(
+                _pv_plane_form_schema(), suggested
+            ),
+            errors=errors,
+            description_placeholders={
+                "max_planes": str(MAX_PV_PLANES),
+                "min_peak_power": f"{MIN_PEAK_POWER:g}",
+                "max_peak_power": f"{MAX_PEAK_POWER:g}",
+                "min_performance_ratio": f"{MIN_PERFORMANCE_RATIO:g}",
+                "max_performance_ratio": f"{MAX_PERFORMANCE_RATIO:g}",
             },
         )

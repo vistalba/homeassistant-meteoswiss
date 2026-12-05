@@ -161,3 +161,30 @@ async def test_station_list_is_renewed_daily(
     freezer.tick(timedelta(hours=2))
     await downloads.stations()
     assert _downloads(meteoswiss_api)[STATION_URL] == 2
+
+
+async def test_expired_downloads_are_forgotten(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Keys that are never asked for again do not stay in memory.
+
+    The forecast files of the solar forecast have a new URL every hour.
+    """
+    freezer.move_to(RECORDED_AT)
+    downloads = async_get_downloads(hass)
+    for postcode in (4500, 2540):
+        await downloads.forecast(postcode)
+    assert len(downloads._cache) == 2  # noqa: SLF001
+    freezer.tick(timedelta(minutes=2))
+    await downloads.forecast(8001)
+    assert list(downloads._cache) == ["forecast 8001"]  # noqa: SLF001
+    # A value is still shared until it expires.
+    calls = len(meteoswiss_api.calls)
+    freezer.tick(timedelta(seconds=59))
+    await downloads.forecast(8001)
+    assert len(meteoswiss_api.calls) == calls
+    freezer.tick(timedelta(seconds=1))
+    await downloads.forecast(8001)
+    assert len(meteoswiss_api.calls) == calls + 1

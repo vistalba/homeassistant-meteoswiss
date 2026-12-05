@@ -1,9 +1,9 @@
 """Downloads from MeteoSwiss, shared by all config entries.
 
 The measurements of all stations come in the same two files, so entries
-that update at the same time download them once.  The station list
-changes rarely and is kept for a day.  Errors are never kept: the next
-request tries again.
+that update at the same time download them once.  The station list and
+the points of the local forecasts change rarely and are kept for a day.
+Errors are never kept: the next request tries again.
 """
 
 from __future__ import annotations
@@ -14,8 +14,14 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Any, cast
 
-from hamsclientfork import AsyncMeteoSwissClient, StationType
+from hamsclientfork import (
+    AsyncMeteoSwissClient,
+    ForecastPoint,
+    ForecastRun,
+    StationType,
+)
 from hamsclientfork.client import Station, closest_station, filter_stations
+from hamsclientfork.local_forecast import RADIATION_PARAMETERS
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
@@ -34,6 +40,8 @@ STATIONS_TTL = timedelta(days=1)
 # The detailed forecast is only downloaded for hourly forecasts, which the
 # frontend asks for at every update; its symbols cover three hours each.
 PLZ_DETAIL_TTL = timedelta(minutes=30)
+# The points of the local forecasts change as rarely as the stations.
+POINTS_TTL = timedelta(days=1)
 
 type Rows = tuple[list[dict[str, str]], list[dict[str, str]]]
 
@@ -51,18 +59,22 @@ class SharedDownloads:
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
         self.client = AsyncMeteoSwissClient(async_get_clientsession(hass))
+        # Values by key, with the time they expire.
         self._cache: dict[str, tuple[datetime, Any]] = {}
         self._pending: dict[str, asyncio.Task[Any]] = {}
 
     async def _get(
         self, key: str, fetch: Callable[[], Awaitable[Any]], ttl: timedelta
     ) -> Any:
-        cached = self._cache.get(key)
-        if cached is not None and dt_util.utcnow() - cached[0] < ttl:
+        now = dt_util.utcnow()
+        # Keys of the forecast files change every hour: forget expired ones.
+        for expired in [k for k, (until, _) in self._cache.items() if until <= now]:
+            del self._cache[expired]
+        if (cached := self._cache.get(key)) is not None:
             return cached[1]
         if (task := self._pending.get(key)) is None:
             task = self._hass.async_create_background_task(
-                self._fetch(key, fetch), f"{DOMAIN} download {key}"
+                self._fetch(key, fetch, ttl), f"{DOMAIN} download {key}"
             )
             # Read the error if every caller gave up waiting for the task.
             task.add_done_callback(lambda t: t.cancelled() or t.exception())
@@ -72,12 +84,14 @@ class SharedDownloads:
         # A caller that times out does not cancel the download of the others.
         return await asyncio.shield(task)
 
-    async def _fetch(self, key: str, fetch: Callable[[], Awaitable[Any]]) -> Any:
+    async def _fetch(
+        self, key: str, fetch: Callable[[], Awaitable[Any]], ttl: timedelta
+    ) -> Any:
         try:
             value = await fetch()
         finally:
             self._pending.pop(key, None)
-        self._cache[key] = (dt_util.utcnow(), value)
+        self._cache[key] = (dt_util.utcnow() + ttl, value)
         _LOGGER.debug("Downloaded %s", key)
         return value
 
@@ -113,6 +127,44 @@ class SharedDownloads:
         return cast(
             Rows,
             await self._get("measurements", self.client.get_measurement_rows, DATA_TTL),
+        )
+
+    async def forecast_points(self) -> list[ForecastPoint]:
+        """Return the points of the local forecasts."""
+        return cast(
+            list[ForecastPoint],
+            await self._get("points", self.client.get_forecast_points, POINTS_TTL),
+        )
+
+    async def latest_run(self) -> ForecastRun | None:
+        """Return the latest local forecast run with all radiation files."""
+        return cast(
+            ForecastRun | None,
+            await self._get(
+                "latest run",
+                lambda: self.client.get_latest_run(
+                    RADIATION_PARAMETERS, dt_util.utcnow()
+                ),
+                DATA_TTL,
+            ),
+        )
+
+    async def point_rows(self, url: str, parameter: str, point: ForecastPoint) -> str:
+        """Return the rows of a point in a local forecast file."""
+
+        async def fetch() -> str:
+            points = await self.forecast_points()
+            return await self.client.get_point_rows(
+                url, parameter, point["point_id"], point["point_type"], points
+            )
+
+        return cast(
+            str,
+            await self._get(
+                f"rows {url} {point['point_type']}:{point['point_id']}",
+                fetch,
+                DATA_TTL,
+            ),
         )
 
     async def stations(

@@ -72,15 +72,56 @@ def station_device(
     )
 
 
+def solar_identifier(entry_id: str) -> tuple[str, str]:
+    """Return the identifier of the solar forecast device of an entry."""
+    return (DOMAIN, f"{entry_id}_solar")
+
+
+def pv_plane_identifier(entry_id: str, subentry_id: str) -> tuple[str, str]:
+    """Return the identifier of the device of a PV plane."""
+    return (DOMAIN, f"{entry_id}_pv_{subentry_id}")
+
+
+def solar_device(entry_id: str, name: str) -> DeviceInfo:
+    """Return the device of the solar forecast."""
+    return DeviceInfo(
+        identifiers={solar_identifier(entry_id)},
+        name=name,
+        manufacturer=MANUFACTURER,
+        model="Solar forecast",
+        entry_type=DeviceEntryType.SERVICE,
+        configuration_url=WEBSITE,
+    )
+
+
+def pv_plane_device(entry_id: str, subentry_id: str, name: str) -> DeviceInfo:
+    """Return the device of a PV plane."""
+    return DeviceInfo(
+        identifiers={pv_plane_identifier(entry_id, subentry_id)},
+        name=name,
+        manufacturer=MANUFACTURER,
+        model="PV forecast",
+        entry_type=DeviceEntryType.SERVICE,
+        configuration_url=WEBSITE,
+    )
+
+
 def current_identifiers(
     entry_id: str, coordinator: MeteoSwissDataUpdateCoordinator
 ) -> set[tuple[str, str]]:
     """Return the identifiers of the forecast and the configured stations.
 
+    Also those of the solar forecast and the PV planes the entry has.
     Built directly rather than read from DeviceInfo, which Home Assistant
     2026.12 turned from a dict into a dataclass.
     """
     identifiers = {forecast_identifier(entry_id)}
+    if (solar := coordinator.solar) is not None:
+        if solar.has_solar_device:
+            identifiers.add(solar_identifier(entry_id))
+        identifiers.update(
+            pv_plane_identifier(entry_id, subentry_id) for subentry_id in solar.planes
+        )
     if coordinator.weather_station:
         identifiers.add(station_identifier(entry_id, coordinator, StationType.WEATHER))
     if coordinator.precipitation_station:

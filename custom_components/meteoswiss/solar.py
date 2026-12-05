@@ -1,0 +1,180 @@
+"""Solar geometry and the PV yield of the hours of a radiation forecast.
+
+No I/O and nothing of Home Assistant: functions of numbers and times.
+
+MeteoSwiss forecasts the global and the diffuse radiation on a horizontal
+surface, as means of an hour.  The irradiance on a tilted module (plane of
+array) is the sum of three parts, with the sun at the middle of the hour:
+
+- direct: the direct normal irradiance, (global - diffuse) / sin(elevation),
+  times the cosine of the angle between sun and module normal;
+- diffuse: the diffuse radiation of the visible part of the sky, with an
+  isotropic sky (Liu and Jordan);
+- reflected: the global radiation reflected by the ground (albedo 0.2).
+
+The energy of an hour is peak power × irradiance / 1000 W/m² ×
+performance ratio × correction factor, optionally with the loss of hot
+cells, and never more than the peak power for an hour.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+ALBEDO = 0.2
+# Below this elevation of the sun all radiation counts as diffuse: dividing
+# by the sine of a low sun turns small errors into huge direct irradiance.
+MIN_ELEVATION = 3.0
+# The direct normal irradiance cannot exceed the solar constant minus the
+# losses of a clear atmosphere.
+MAX_DIRECT_NORMAL = 1100.0
+# Cell temperature: nominal operating cell temperature (NOCT, °C at
+# 800 W/m² and 20 °C air) and the power loss per kelvin above 25 °C.
+NOCT = 45.0
+TEMPERATURE_COEFFICIENT = -0.004
+STANDARD_IRRADIANCE = 1000.0
+
+
+@dataclass(frozen=True, kw_only=True)
+class PVPlane:
+    """A group of modules with the same orientation."""
+
+    peak_power: float  # kWp
+    tilt: float  # Degrees from horizontal.
+    azimuth: float  # Degrees from north, clockwise: 180 is south.
+    performance_ratio: float
+    temperature_correction: bool = False
+    # Factor of a future calibration against measured production.
+    correction: float = 1.0
+
+
+@dataclass(frozen=True)
+class Radiation:
+    """Forecast of an hour: means in W/m², sunshine in minutes."""
+
+    global_radiation: float | None
+    diffuse_radiation: float | None
+    sunshine: float | None
+
+
+def sun_position(
+    when: datetime, latitude: float, longitude: float
+) -> tuple[float, float]:
+    """Return the elevation and the azimuth of the sun in degrees.
+
+    NOAA's general solar position equations, accurate to about 0.5° for
+    Switzerland; no refraction.  Azimuth from north, clockwise.
+    """
+    when = when.astimezone(UTC)
+    day_of_year = when.timetuple().tm_yday
+    hour = when.hour + when.minute / 60 + when.second / 3600
+    gamma = 2 * math.pi / 365 * (day_of_year - 1 + (hour - 12) / 24)
+    equation_of_time = 229.18 * (
+        0.000075
+        + 0.001868 * math.cos(gamma)
+        - 0.032077 * math.sin(gamma)
+        - 0.014615 * math.cos(2 * gamma)
+        - 0.040849 * math.sin(2 * gamma)
+    )
+    declination = (
+        0.006918
+        - 0.399912 * math.cos(gamma)
+        + 0.070257 * math.sin(gamma)
+        - 0.006758 * math.cos(2 * gamma)
+        + 0.000907 * math.sin(2 * gamma)
+        - 0.002697 * math.cos(3 * gamma)
+        + 0.00148 * math.sin(3 * gamma)
+    )
+    true_solar_minutes = hour * 60 + equation_of_time + 4 * longitude
+    hour_angle = math.radians(true_solar_minutes / 4 - 180)
+    phi = math.radians(latitude)
+    cos_zenith = math.sin(phi) * math.sin(declination) + math.cos(phi) * math.cos(
+        declination
+    ) * math.cos(hour_angle)
+    zenith = math.acos(max(-1.0, min(1.0, cos_zenith)))
+    azimuth = math.degrees(
+        math.atan2(
+            math.sin(hour_angle),
+            math.cos(hour_angle) * math.sin(phi)
+            - math.tan(declination) * math.cos(phi),
+        )
+    )
+    return 90 - math.degrees(zenith), (azimuth + 180) % 360
+
+
+def plane_irradiance(
+    global_radiation: float,
+    diffuse_radiation: float,
+    elevation: float,
+    sun_azimuth: float,
+    tilt: float,
+    azimuth: float,
+) -> float:
+    """Return the irradiance in W/m² on a plane from horizontal radiation."""
+    if global_radiation <= 0:
+        return 0.0
+    diffuse = min(max(diffuse_radiation, 0.0), global_radiation)
+    cos_tilt = math.cos(math.radians(tilt))
+    reflected = global_radiation * ALBEDO * (1 - cos_tilt) / 2
+    if elevation < MIN_ELEVATION:
+        return global_radiation * (1 + cos_tilt) / 2 + reflected
+    sin_elevation = math.sin(math.radians(elevation))
+    direct_normal = min((global_radiation - diffuse) / sin_elevation, MAX_DIRECT_NORMAL)
+    cos_incidence = sin_elevation * cos_tilt + math.cos(
+        math.radians(elevation)
+    ) * math.sin(math.radians(tilt)) * math.cos(math.radians(sun_azimuth - azimuth))
+    direct = direct_normal * max(0.0, cos_incidence)
+    return direct + diffuse * (1 + cos_tilt) / 2 + reflected
+
+
+def hour_energy(
+    plane: PVPlane, irradiance: float, air_temperature: float | None = None
+) -> float:
+    """Return the energy in Wh a plane produces in an hour of an irradiance."""
+    energy = (
+        plane.peak_power
+        * irradiance
+        * plane.performance_ratio
+        * plane.correction
+        * (1000 / STANDARD_IRRADIANCE)
+    )
+    if plane.temperature_correction and air_temperature is not None:
+        cell = air_temperature + irradiance * (NOCT - 20) / 800
+        energy *= 1 + TEMPERATURE_COEFFICIENT * (cell - 25)
+    return min(max(energy, 0.0), plane.peak_power * 1000)
+
+
+def plane_forecast(
+    plane: PVPlane,
+    radiation: Mapping[datetime, Radiation],
+    latitude: float,
+    longitude: float,
+    temperatures: Mapping[datetime, float] | None = None,
+) -> dict[datetime, float]:
+    """Return the energy in Wh of each hour, by the start of the hour (UTC).
+
+    Hours without global radiation are left out.
+    """
+    energy: dict[datetime, float] = {}
+    for start, hour in radiation.items():
+        if hour.global_radiation is None:
+            continue
+        elevation, sun_azimuth = sun_position(
+            start + timedelta(minutes=30), latitude, longitude
+        )
+        irradiance = plane_irradiance(
+            hour.global_radiation,
+            hour.diffuse_radiation
+            if hour.diffuse_radiation is not None
+            else hour.global_radiation,
+            elevation,
+            sun_azimuth,
+            plane.tilt,
+            plane.azimuth,
+        )
+        temperature = temperatures.get(start) if temperatures else None
+        energy[start] = hour_energy(plane, irradiance, temperature)
+    return energy

@@ -36,6 +36,39 @@
       },
       "pressure_qnh": {
         "default": "mdi:gauge"
+      },
+      "global_radiation": {
+        "default": "mdi:sun-wireless"
+      },
+      "diffuse_radiation": {
+        "default": "mdi:weather-partly-cloudy"
+      },
+      "sunshine_duration": {
+        "default": "mdi:weather-sunny"
+      },
+      "irradiation_today": {
+        "default": "mdi:sun-wireless-outline"
+      },
+      "irradiation_tomorrow": {
+        "default": "mdi:sun-wireless-outline"
+      },
+      "energy_today": {
+        "default": "mdi:solar-power"
+      },
+      "energy_tomorrow": {
+        "default": "mdi:solar-power"
+      },
+      "energy_remaining_today": {
+        "default": "mdi:solar-power-variant"
+      },
+      "energy_current_hour": {
+        "default": "mdi:solar-power-variant"
+      },
+      "energy_next_hour": {
+        "default": "mdi:solar-power-variant"
+      },
+      "forecast_run": {
+        "default": "mdi:clock-outline"
       }
     }
   }

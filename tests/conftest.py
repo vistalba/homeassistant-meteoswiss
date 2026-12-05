@@ -1,13 +1,15 @@
 """Fixtures for the MeteoSwiss integration tests.
 
 Remote services are mocked at the HTTP level with responses recorded on
-2026-12-03 around 09:20 UTC, so the real hamsclientfork library runs
-against realistic data.  Tests marked ``live`` use the real services and
+2026-12-03 around 09:20 UTC, and the local forecasts (solar forecast) on
+2026-12-05 at 05:18 UTC, so the real hamsclientfork library runs against
+realistic data.  Tests marked ``live`` use the real services and
 only run with ``--live``.
 """
 
 from __future__ import annotations
 
+import lzma
 import re
 from collections.abc import Callable, Generator
 from dataclasses import dataclass
@@ -55,6 +57,30 @@ PLZ_DETAIL_RE = re.compile(
     r"https://app-prod-ws\.meteoswiss-app\.ch/v2/plzDetail\?plz=(\d+)00.*"
 )
 NOMINATIM_RE = re.compile(r"https://nominatim\.openstreetmap\.org/reverse\?.*")
+
+# Local forecasts (solar forecast): the catalogue item of 2026-12-05 with
+# the runs 00 to 05 UTC, the point list, and the radiation files of the
+# run of 05 UTC, reduced to weather stations and the postal codes of the
+# test locations.  Other days have no item yet (404).
+SOLAR_RECORDED_AT = "2026-12-05T05:20:00+00:00"
+SOLAR_RUN = "2026-12-05T05:00:00+00:00"
+LOCAL_FORECAST_BASE = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-local-forecasting"
+LOCAL_FORECAST_ITEM_URL = (
+    "https://data.geo.admin.ch/api/stac/v1/collections/"
+    "ch.meteoschweiz.ogd-local-forecasting/items/20261205-ch"
+)
+LOCAL_FORECAST_ITEM_RE = re.compile(
+    r"https://data\.geo\.admin\.ch/api/stac/v1/collections/"
+    r"ch\.meteoschweiz\.ogd-local-forecasting/items/\d{8}-ch"
+)
+LOCAL_FORECAST_POINTS_URL = (
+    f"{LOCAL_FORECAST_BASE}/ogd-local-forecasting_meta_point.csv"
+)
+LOCAL_FORECAST_FILE_RE = re.compile(
+    re.escape(LOCAL_FORECAST_BASE)
+    + r"/\d{8}-ch/vnut12\.lssw\.\d{12}\.(gre000h0|ods000h0|sre000h0)\.csv"
+)
+RANGE_RE = re.compile(r"bytes=(\d+)-(\d+)")
 
 # name: (postal code, latitude, longitude, weather station, rain station)
 LOCATIONS = {
@@ -124,6 +150,24 @@ def _plz_detail(url: str) -> tuple[int, dict[str, str], bytes]:
     return 200, {"Content-Type": "application/json"}, path.read_bytes()
 
 
+_LOCAL_FORECAST_FILES: dict[str, bytes] = {}
+
+
+def local_forecast_file(parameter: str) -> bytes:
+    """Return a recorded radiation file of the local forecasts."""
+    if parameter not in _LOCAL_FORECAST_FILES:
+        _LOCAL_FORECAST_FILES[parameter] = lzma.decompress(
+            fixture_bytes(f"local_forecast_{parameter}.csv.xz")
+        )
+    return _LOCAL_FORECAST_FILES[parameter]
+
+
+def _local_forecast_file(url: str) -> tuple[int, dict[str, str], bytes]:
+    match = LOCAL_FORECAST_FILE_RE.match(url)
+    assert match is not None
+    return 200, {"Content-Type": "text/csv"}, local_forecast_file(match.group(1))
+
+
 def _nominatim(url: str) -> tuple[int, dict[str, str], bytes]:
     name = "nominatim_2540.json" if "lat=47.19" in url else "nominatim_4500.json"
     return 200, {"Content-Type": "application/json"}, fixture_bytes(name)
@@ -138,6 +182,8 @@ class Call:
     """A request made to a mocked service."""
 
     request: SimpleNamespace
+    # Headers of the request, such as Range.
+    headers: dict[str, str]
     # Always "aiohttp" (the session of Home Assistant); tests check it.
     library: str
 
@@ -155,15 +201,28 @@ class MeteoSwissAPI:
             FORECAST_RE: _forecast,
             PLZ_DETAIL_RE: _plz_detail,
             NOMINATIM_RE: _nominatim,
+            LOCAL_FORECAST_FILE_RE: _local_forecast_file,
         }
+        self.replace(
+            LOCAL_FORECAST_ITEM_URL,
+            body=fixture_bytes("local_forecast_item_20261205.json"),
+            content_type="application/geo+json",
+        )
+        self.replace(LOCAL_FORECAST_ITEM_RE, status=404, body=b"{}")
         for url, name in (
             (CURRENT_CONDITION_URL, "VQHA80.csv"),
             (CURRENT_PRECIPITATION_URL, "VQHA98.csv"),
             (STATION_URL, "stations_fr.csv"),
+            (LOCAL_FORECAST_POINTS_URL, "local_forecast_points.csv"),
         ):
             self.replace(
                 url, body=fixture_bytes(name), content_type="binary/octet-stream"
             )
+        self._recorded = dict(self._routes)
+
+    def restore(self, url: Route) -> None:
+        """Answer requests to url with the recording again."""
+        self._routes[url] = self._recorded[url]
 
     def replace(
         self,
@@ -180,9 +239,16 @@ class MeteoSwissAPI:
         answer: Answer = (status, {"Content-Type": content_type}, body)
         self._routes[url] = lambda _url: answer
 
-    def answer(self, url: str, library: str) -> Answer:
-        """Return the answer to a request, or raise the configured error."""
-        self.calls.append(Call(SimpleNamespace(url=url), library))
+    def answer(
+        self, url: str, library: str, headers: dict[str, str] | None = None
+    ) -> Answer:
+        """Return the answer to a request, or raise the configured error.
+
+        Like data.geo.admin.ch, answers a range request of a whole answer
+        with the part asked for (206).
+        """
+        headers = dict(headers or {})
+        self.calls.append(Call(SimpleNamespace(url=url), headers, library))
         for route, handler in self._routes.items():
             if (
                 route.match(url)
@@ -191,8 +257,33 @@ class MeteoSwissAPI:
             ):
                 if isinstance(handler, Exception):
                     raise handler
-                return handler(url)
+                return _apply_range(handler(url), headers.get("Range"))
         raise AssertionError(f"no recorded answer for {url}")
+
+
+class MockResponse(AiohttpClientMockResponse):  # type: ignore[misc]
+    """A recorded answer with the Content-Length of aiohttp responses."""
+
+    @property
+    def content_length(self) -> int | None:
+        return len(self.response)
+
+
+def _apply_range(answer: Answer, requested: str | None) -> Answer:
+    status, headers, body = answer
+    if requested is None or status != 200:
+        return answer
+    match = RANGE_RE.fullmatch(requested)
+    assert match is not None, requested
+    start, end = int(match.group(1)), int(match.group(2))
+    if start >= len(body):
+        return 416, {}, b""
+    end = min(end, len(body) - 1)
+    return (
+        206,
+        {**headers, "Content-Range": f"bytes {start}-{end}/{len(body)}"},
+        body[start : end + 1],
+    )
 
 
 @pytest.fixture
@@ -206,12 +297,11 @@ def meteoswiss_api(
         method: str, url: URL, data: Any
     ) -> AiohttpClientMockResponse:
         try:
-            status, headers, body = api.answer(str(url), "aiohttp")
+            request_headers = aioclient_mock.mock_calls[-1][3]
+            status, headers, body = api.answer(str(url), "aiohttp", request_headers)
         except aiohttp.ClientError as exc:
             return AiohttpClientMockResponse(method, url, exc=exc)
-        return AiohttpClientMockResponse(
-            method, url, status=status, response=body, headers=headers
-        )
+        return MockResponse(method, url, status=status, response=body, headers=headers)
 
     aioclient_mock.get(re.compile(".*"), side_effect=async_answer)
     yield api

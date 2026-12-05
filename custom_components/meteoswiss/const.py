@@ -58,6 +58,34 @@ def entry_unique_id(data: Mapping[str, Any]) -> str:
     )
 
 
+# Solar forecast and PV planes, kept as subentries of a config entry.
+SUBENTRY_SOLAR: Final = "solar_forecast"
+SUBENTRY_PV_PLANE: Final = "pv_plane"
+CONF_SOLAR_POINT: Final = "point"
+# The point of the postal code; else a point "type:id".
+AUTOMATIC_POINT: Final = "automatic"
+CONF_PEAK_POWER: Final = "peak_power"
+CONF_TILT: Final = "tilt"
+CONF_AZIMUTH: Final = "azimuth"
+CONF_PERFORMANCE_RATIO: Final = "performance_ratio"
+CONF_TEMPERATURE_CORRECTION: Final = "temperature_correction"
+
+MIN_PEAK_POWER: Final = 0.1
+MAX_PEAK_POWER: Final = 100.0
+MIN_TILT: Final = 0
+MAX_TILT: Final = 90
+DEFAULT_TILT: Final = 30
+MIN_AZIMUTH: Final = 0
+MAX_AZIMUTH: Final = 359
+DEFAULT_AZIMUTH: Final = 180  # South.
+MIN_PERFORMANCE_RATIO: Final = 0.5
+MAX_PERFORMANCE_RATIO: Final = 1.0
+DEFAULT_PERFORMANCE_RATIO: Final = 0.8
+MAX_PV_PLANES: Final = 4
+# Forecast points offered besides the automatic one, the closest first.
+POINT_CHOICES: Final = 25
+POINT_CHOICES_RADIUS_KM: Final = 30.0
+
 USER_AGENT = "MeteoSwiss Home Assistant integration"
 
 STATION_URL = "https://rudd-o.com/meteostations"

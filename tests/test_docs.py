@@ -7,7 +7,12 @@ from pathlib import Path
 
 from hamsclientfork.client import REQUEST_TIMEOUT
 
-from custom_components.meteoswiss import const, coordinator, downloads
+from custom_components.meteoswiss import (
+    const,
+    coordinator,
+    downloads,
+    solar_coordinator,
+)
 
 README = (Path(__file__).parent.parent / "README.md").read_text()
 
@@ -47,6 +52,46 @@ def test_fixed_values() -> None:
     assert "| 1 hour |" in _row(
         "Station without data, or postal code without forecast, before a repair issue"
     )
+
+
+def test_settings_of_the_solar_forecast() -> None:
+    assert f"one of the {const.POINT_CHOICES} closest points within " in _row(
+        "Forecast point"
+    )
+    assert f"within {const.POINT_CHOICES_RADIUS_KM:g} km" in _row("Forecast point")
+    assert f"{const.MIN_PEAK_POWER:g} to {const.MAX_PEAK_POWER:g} kWp" in _row(
+        "Peak power"
+    )
+    tilt = _row("Tilt")
+    assert f"| {const.DEFAULT_TILT}° |" in tilt
+    assert f"{const.MIN_TILT}° (flat) to {const.MAX_TILT}° (vertical)" in tilt
+    azimuth = _row("Azimuth")
+    assert f"| {const.DEFAULT_AZIMUTH}° (south) |" in azimuth
+    assert f"{const.MIN_AZIMUTH}° to {const.MAX_AZIMUTH}°" in azimuth
+    ratio = _row("Performance ratio")
+    assert f"| {const.DEFAULT_PERFORMANCE_RATIO:g} |" in ratio
+    assert (
+        f"{const.MIN_PERFORMANCE_RATIO:g} to {const.MAX_PERFORMANCE_RATIO:g}" in ratio
+    )
+    assert f"at most {const.MAX_PV_PLANES}" in _row("PV planes of an entry")
+
+
+def test_fixed_values_of_the_solar_forecast() -> None:
+    check = _row("Solar forecast checked for a new run")
+    minutes = solar_coordinator.CHECK_INTERVAL.total_seconds() / 60
+    assert f"every {minutes:g} minutes" in check
+    delay = solar_coordinator.PUBLICATION_DELAY.total_seconds() / 60
+    assert f"from {delay:g} minutes after the hour" in check
+    assert f"{solar_coordinator.SOLAR_UPDATE_TIMEOUT} seconds per update" in _row(
+        "Time the downloads of the solar forecast may take"
+    )
+    hours = solar_coordinator.FORECAST_MAX_AGE.total_seconds() / 3600
+    assert f"until its run is {hours:g} hours old" in _row("Solar forecast shown")
+    assert f"| {solar_coordinator.HISTORY.days} days |" in _row(
+        "Past hours of the solar forecast kept"
+    )
+    assert downloads.POINTS_TTL.days == 1
+    assert "for one day" in _row("Forecast point list kept")
 
 
 def test_yaml_keys() -> None:

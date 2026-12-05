@@ -15,6 +15,14 @@
         "improperly_configured": {
             "title": "MeteoSwiss-Integration ist nicht korrekt konfiguriert",
             "description": "Die MeteoSwiss-Integration mit der Eintrags-ID {entry_id} ist nicht korrekt konfiguriert: Sie hat keinen Namen.\n\nÖffne zur Behebung die MeteoSwiss-Integration, wähle im Menü des Eintrags **Neu konfigurieren** und gib einen Namen für die Prognose ein."
+        },
+        "solar_forecast_outdated": {
+            "title": "Die Solarprognose von MeteoSchweiz ist veraltet",
+            "description": "Die neueste Solarprognose von MeteoSchweiz stammt von {run}. Prognosen, die älter als sechs Stunden sind, werden nicht angezeigt, und das Energie-Dashboard hat keine Prognose, bis MeteoSchweiz eine neue veröffentlicht.\n\nDies behebt sich von selbst; dauert es an, hat MeteoSchweiz möglicherweise seinen Dienst geändert: suchen Sie nach einem Update der Integration."
+        },
+        "solar_point_missing": {
+            "title": "Der Prognosepunkt der Solarprognose von MeteoSchweiz fehlt",
+            "description": "MeteoSchweiz erstellt für den gewählten Punkt der Solarprognose keine Prognose mehr. Bis Sie einen anderen wählen, wird der Punkt der Postleitzahl verwendet.\n\nZur Behebung öffnen Sie die MeteoSwiss-Integration, wählen im Menü der Solarprognose **Neu konfigurieren** und wählen einen anderen Prognosepunkt."
         }
     },
     "config": {
@@ -84,6 +92,18 @@
         },
         "update_failed": {
             "message": "Fehler beim Abrufen der Daten von MeteoSchweiz: {error}"
+        },
+        "solar_update_failed": {
+            "message": "Fehler beim Abrufen der Solarprognose von MeteoSchweiz: {error}"
+        },
+        "solar_no_point": {
+            "message": "MeteoSchweiz hat keinen Prognosepunkt für diesen Eintrag"
+        },
+        "solar_no_run": {
+            "message": "MeteoSchweiz hat heute und gestern keine Strahlungsprognose veröffentlicht"
+        },
+        "solar_point_without_data": {
+            "message": "MeteoSchweiz hat keine Prognose für den Punkt {point}"
         }
     },
     "entity": {
@@ -123,6 +143,39 @@
             },
             "pressure_qnh": {
                 "name": "Luftdruck QNH"
+            },
+            "global_radiation": {
+                "name": "Globalstrahlung"
+            },
+            "diffuse_radiation": {
+                "name": "Diffusstrahlung"
+            },
+            "sunshine_duration": {
+                "name": "Sonnenscheindauer"
+            },
+            "irradiation_today": {
+                "name": "Einstrahlung heute"
+            },
+            "irradiation_tomorrow": {
+                "name": "Einstrahlung morgen"
+            },
+            "energy_today": {
+                "name": "Energieproduktion heute"
+            },
+            "energy_tomorrow": {
+                "name": "Energieproduktion morgen"
+            },
+            "energy_remaining_today": {
+                "name": "verbleibende Energieproduktion heute"
+            },
+            "energy_current_hour": {
+                "name": "Energieproduktion diese Stunde"
+            },
+            "energy_next_hour": {
+                "name": "Energieproduktion nächste Stunde"
+            },
+            "forecast_run": {
+                "name": "Prognoselauf"
             }
         }
     },
@@ -140,6 +193,99 @@
         "error": {
             "update_interval_too_low": "Das Aktualisierungsintervall ist zu kurz; es muss mindestens 5 Minuten betragen",
             "max_age_out_of_range": "Das Höchstalter muss zwischen {min_max_age} und {max_max_age} Minuten liegen"
+        }
+    },
+    "config_subentries": {
+        "solar_forecast": {
+            "entry_type": "Solarprognose",
+            "initiate_flow": {
+                "user": "Solarprognose hinzufügen"
+            },
+            "step": {
+                "user": {
+                    "title": "Solarprognose",
+                    "description": "Stündliche Strahlungsprognose von MeteoSchweiz für die nächsten neun Tage.\n\n**Auto** verwendet den Prognosepunkt der Postleitzahl dieses Eintrags ({automatic}) und folgt ihr, wenn sich die Postleitzahl ändert. Ein höher gelegener Punkt oder eine Wetterstation in der Nähe kann besser zu Ihrem Dach passen, zum Beispiel über dem Nebel.",
+                    "data": {
+                        "name": "Name",
+                        "point": "Prognosepunkt"
+                    },
+                    "data_description": {
+                        "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
+                        "point": "Punkt der MeteoSchweiz-Prognose: Postleitzahlen, Wetterstationen und Bergpunkte in der Nähe."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Solarprognose ändern",
+                    "description": "Stündliche Strahlungsprognose von MeteoSchweiz für die nächsten neun Tage.\n\n**Auto** verwendet den Prognosepunkt der Postleitzahl dieses Eintrags ({automatic}) und folgt ihr, wenn sich die Postleitzahl ändert. Ein höher gelegener Punkt oder eine Wetterstation in der Nähe kann besser zu Ihrem Dach passen, zum Beispiel über dem Nebel.",
+                    "data": {
+                        "name": "Name",
+                        "point": "Prognosepunkt"
+                    },
+                    "data_description": {
+                        "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
+                        "point": "Punkt der MeteoSchweiz-Prognose: Postleitzahlen, Wetterstationen und Bergpunkte in der Nähe."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Der Name ist leer"
+            },
+            "abort": {
+                "already_configured": "Dieser Eintrag hat bereits eine Solarprognose",
+                "cannot_connect": "Verbindung zu MeteoSchweiz fehlgeschlagen; bitte später erneut versuchen",
+                "invalid_data": "MeteoSchweiz hat das Format seiner Daten geändert, und diese Version der Integration kann sie nicht lesen; bitte suchen Sie nach einem Update der Integration",
+                "reconfigure_successful": "Die Einstellungen wurden geändert"
+            }
+        },
+        "pv_plane": {
+            "entry_type": "PV-Fläche",
+            "initiate_flow": {
+                "user": "PV-Fläche hinzufügen"
+            },
+            "step": {
+                "user": {
+                    "title": "PV-Fläche",
+                    "description": "Module mit gleicher Ausrichtung. Fügen Sie pro Ausrichtung eine Fläche hinzu, höchstens {max_planes}; das Energie-Dashboard zeigt sie zusammen.\n\nSpitzenleistung: {min_peak_power} bis {max_peak_power} kWp. Neigung: 0° flach bis 90° senkrecht. Azimut: 0° Nord, 90° Ost, 180° Süd, 270° West. Performance Ratio: {min_performance_ratio} bis {max_performance_ratio}, der Anteil der Energie, der nach den Verlusten von Wechselrichter, Kabeln, Wärme und Schmutz bleibt.",
+                    "data": {
+                        "name": "Name",
+                        "peak_power": "Spitzenleistung",
+                        "tilt": "Neigung",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Performance Ratio",
+                        "temperature_correction": "Zelltemperatur berücksichtigen"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Verringert den Ertrag in heissen Stunden mit der Temperaturprognose der Postleitzahl. Verwenden Sie dann eine höhere Performance Ratio, etwa 0,85 bis 0,9."
+                    }
+                },
+                "reconfigure": {
+                    "title": "PV-Fläche ändern",
+                    "description": "Module mit gleicher Ausrichtung. Fügen Sie pro Ausrichtung eine Fläche hinzu, höchstens {max_planes}; das Energie-Dashboard zeigt sie zusammen.\n\nSpitzenleistung: {min_peak_power} bis {max_peak_power} kWp. Neigung: 0° flach bis 90° senkrecht. Azimut: 0° Nord, 90° Ost, 180° Süd, 270° West. Performance Ratio: {min_performance_ratio} bis {max_performance_ratio}, der Anteil der Energie, der nach den Verlusten von Wechselrichter, Kabeln, Wärme und Schmutz bleibt.",
+                    "data": {
+                        "name": "Name",
+                        "peak_power": "Spitzenleistung",
+                        "tilt": "Neigung",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Performance Ratio",
+                        "temperature_correction": "Zelltemperatur berücksichtigen"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Verringert den Ertrag in heissen Stunden mit der Temperaturprognose der Postleitzahl. Verwenden Sie dann eine höhere Performance Ratio, etwa 0,85 bis 0,9."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Der Name ist leer",
+                "name_taken": "Eine andere PV-Fläche hat diesen Namen",
+                "peak_power_out_of_range": "Die Spitzenleistung muss zwischen {min_peak_power} und {max_peak_power} kWp liegen",
+                "tilt_out_of_range": "Die Neigung muss zwischen 0 und 90 Grad liegen",
+                "azimuth_out_of_range": "Der Azimut muss zwischen 0 und 359 Grad liegen",
+                "performance_ratio_out_of_range": "Die Performance Ratio muss zwischen {min_performance_ratio} und {max_performance_ratio} liegen"
+            },
+            "abort": {
+                "too_many_planes": "Ein Eintrag kann höchstens {max_planes} PV-Flächen haben",
+                "reconfigure_successful": "Die Einstellungen wurden geändert"
+            }
         }
     }
 }

@@ -106,3 +106,79 @@ async def test_setup_flow_and_entities(hass: HomeAssistant, location: str) -> No
     )
     hourly = response["weather.live"]["forecast"]  # type: ignore[index]
     assert sum(1 for h in hourly if h.get("condition")) >= 6 * 24  # type: ignore[union-attr]
+
+
+# The places of the solar forecast tests: postal code, latitude, longitude.
+SOLAR_PLACES = {
+    "Solothurn": (4500, 47.2088, 7.5323),
+    "Grenchen": (2540, 47.1921, 7.3958),
+    "Zürich": (8005, 47.3870, 8.5200),
+    "Bellinzona": (6500, 46.1946, 9.0244),
+    "Sion": (1950, 46.2331, 7.3606),
+}
+
+
+@pytest.mark.parametrize("place", sorted(SOLAR_PLACES))
+async def test_solar_forecast(hass: HomeAssistant, place: str) -> None:
+    """The flows and the forecast of the postal code point, two days ahead."""
+    from homeassistant.config_entries import ConfigSubentryData
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.meteoswiss.energy import async_get_solar_forecast
+
+    postcode, latitude, longitude = SOLAR_PLACES[place]
+    hass.config.latitude = latitude
+    hass.config.longitude = longitude
+    await hass.config.async_set_time_zone("Europe/Zurich")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"postcode": postcode, "forecast_name": "Live", "update_interval": 5},
+        subentries_data=[
+            ConfigSubentryData(
+                subentry_type="pv_plane",
+                title="Live roof",
+                data={
+                    "peak_power": 10.0,
+                    "tilt": 30.0,
+                    "azimuth": 180.0,
+                    "performance_ratio": 0.8,
+                    "temperature_correction": True,
+                },
+                unique_id=None,
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+
+    # The flow offers the postal code point and the points around it.
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "solar_forecast"),
+        context={"source": config_entries.SOURCE_USER},
+    )
+    assert result["type"] is FlowResultType.FORM, result
+    assert result["description_placeholders"]["automatic"] != str(postcode)
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"name": "Live solar", "point": "automatic"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    # The first solar forecast is downloaded in the background.
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    run = hass.states.get("sensor.live_solar_forecast_run")
+    assert run is not None
+    assert run.state not in ("unavailable", "unknown"), run
+    assert run.attributes["substitute"] is False
+    assert run.attributes["point_type"] == "postal_code"
+    tomorrow = hass.states.get("sensor.live_solar_irradiation_tomorrow")
+    assert tomorrow is not None
+    # Between a dark winter day and a clear summer day.
+    assert 0 < float(tomorrow.state) < 9
+    energy = hass.states.get("sensor.live_roof_energy_production_tomorrow")
+    assert energy is not None
+    assert 0 < float(energy.state) < 100
+    forecast = await async_get_solar_forecast(hass, entry.entry_id)
+    assert forecast is not None
+    assert len(forecast["wh_hours"]) > 24 * 7
