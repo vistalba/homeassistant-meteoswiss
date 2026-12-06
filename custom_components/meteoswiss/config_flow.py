@@ -17,6 +17,8 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.issue_registry import IssueSeverity
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -31,6 +33,7 @@ from homeassistant.util import location
 from .const import (
     AUTOMATIC_POINT,
     CONF_AZIMUTH,
+    CONF_CORRECTION,
     CONF_FORECAST_NAME,
     CONF_LAT,
     CONF_LON,
@@ -40,6 +43,7 @@ from .const import (
     CONF_POSTCODE,
     CONF_PRECIPITATION_NAME,
     CONF_PRECIPITATION_STATION,
+    CONF_PRODUCTION_SENSOR,
     CONF_REAL_TIME_NAME,
     CONF_REAL_TIME_PRECIPITATION_NAME,
     CONF_SOLAR_POINT,
@@ -74,6 +78,7 @@ from .const import (
     max_age,
     update_interval,
 )
+from .correction import CORRECTIONS, DEFAULT_CORRECTION
 from .downloads import SharedDownloads, async_get_downloads
 from .solar_coordinator import find_point, format_point
 
@@ -843,6 +848,7 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
             {
                 CONF_NAME: f"{entry.data.get(CONF_FORECAST_NAME) or entry.title} solar",
                 CONF_SOLAR_POINT: AUTOMATIC_POINT,
+                CONF_CORRECTION: DEFAULT_CORRECTION,
             },
         )
 
@@ -856,6 +862,12 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
             {
                 CONF_NAME: subentry.title,
                 CONF_SOLAR_POINT: subentry.data.get(CONF_SOLAR_POINT, AUTOMATIC_POINT),
+                CONF_CORRECTION: subentry.data.get(CONF_CORRECTION, DEFAULT_CORRECTION),
+                **(
+                    {CONF_PRODUCTION_SENSOR: sensor}
+                    if (sensor := subentry.data.get(CONF_PRODUCTION_SENSOR))
+                    else {}
+                ),
             },
         )
 
@@ -886,8 +898,15 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
             name = str(user_input[CONF_NAME]).strip()
             if not name:
                 errors[CONF_NAME] = "empty_name"
+            # The selector allows only the known settings.
+            correction = str(user_input[CONF_CORRECTION])
             if not errors:
-                data = {CONF_SOLAR_POINT: current}
+                data: dict[str, Any] = {
+                    CONF_SOLAR_POINT: current,
+                    CONF_CORRECTION: correction,
+                }
+                if sensor := user_input.get(CONF_PRODUCTION_SENSOR):
+                    data[CONF_PRODUCTION_SENSOR] = sensor
                 if step_id == "user":
                     return self.async_create_entry(title=name, data=data)
                 return self.async_update_and_abort(
@@ -901,6 +920,19 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                     SelectSelectorConfig(
                         options=options, mode=SelectSelectorMode.DROPDOWN
                     )
+                ),
+                vol.Required(
+                    CONF_CORRECTION,
+                    default=str(suggested.get(CONF_CORRECTION, DEFAULT_CORRECTION)),
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(CORRECTIONS),
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key=CONF_CORRECTION,
+                    )
+                ),
+                vol.Optional(CONF_PRODUCTION_SENSOR): EntitySelector(
+                    EntitySelectorConfig(domain="sensor", device_class="energy")
                 ),
             }
         )

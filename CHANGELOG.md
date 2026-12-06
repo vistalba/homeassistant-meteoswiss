@@ -26,6 +26,17 @@ forecast or a PV plane is added.
   the last 30 days are kept for a future calibration.
 - Repair issues when the solar forecast is outdated or the chosen point
   no longer exists.
+- **Beta:** correction of the PV forecast by the weather situation.  The
+  solar forecast records, per day, the forecast of the evening before
+  and of the morning and the radiation measured at the weather station
+  (up to ten years), and learns from it a factor per weather class (fog,
+  overcast, mixed, sunny), weighted by season and age.  Setting
+  *Expected*, *Cautious* (default) or *Pessimistic* chooses the 50 %,
+  30 % or 10 % quantile; *Off* records only.  Diagnostic sensors show
+  the factors, the recorded days and the forecast error; the
+  diagnostics export the records.
+- Optional sensor of the produced energy, recorded per hour for a later
+  calibration of the PV system.
 
 ### Changed
 - Only the rows of the forecast point are read from the files of the

@@ -69,6 +69,10 @@ CONF_TILT: Final = "tilt"
 CONF_AZIMUTH: Final = "azimuth"
 CONF_PERFORMANCE_RATIO: Final = "performance_ratio"
 CONF_TEMPERATURE_CORRECTION: Final = "temperature_correction"
+# Correction of the forecast by the weather situation (beta), and the
+# optional sensor of the produced energy recorded for a later calibration.
+CONF_CORRECTION: Final = "correction"
+CONF_PRODUCTION_SENSOR: Final = "production_sensor"
 
 MIN_PEAK_POWER: Final = 0.1
 MAX_PEAK_POWER: Final = 100.0

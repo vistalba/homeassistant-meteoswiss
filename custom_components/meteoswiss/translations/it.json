@@ -176,6 +176,18 @@
             },
             "forecast_run": {
                 "name": "calcolo della previsione"
+            },
+            "correction_today": {
+                "name": "Correzione della previsione oggi"
+            },
+            "correction_tomorrow": {
+                "name": "Correzione della previsione domani"
+            },
+            "recorded_days": {
+                "name": "Giorni registrati"
+            },
+            "forecast_error": {
+                "name": "Errore di previsione"
             }
         }
     },
@@ -207,11 +219,15 @@
                     "description": "Previsione oraria dell'irraggiamento di MeteoSvizzera per i prossimi nove giorni.\n\n**Auto** usa il punto di previsione del numero postale di questa voce ({automatic}) e lo segue quando il numero postale cambia. Un punto più in alto o una stazione meteo vicina può corrispondere meglio al tuo tetto, per esempio sopra la nebbia.",
                     "data": {
                         "name": "Nome",
-                        "point": "Punto di previsione"
+                        "point": "Punto di previsione",
+                        "correction": "Correzione secondo la situazione meteo (beta)",
+                        "production_sensor": "Energia prodotta (facoltativo)"
                     },
                     "data_description": {
                         "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
-                        "point": "Punto della previsione di MeteoSvizzera: numeri postali, stazioni meteo e punti di montagna vicini."
+                        "point": "Punto della previsione di MeteoSvizzera: numeri postali, stazioni meteo e punti di montagna vicini.",
+                        "correction": "Corregge la previsione di produzione con gli errori delle previsioni passate alla stazione meteo di questa voce, secondo la situazione meteo e la stagione. Richiede alcune settimane di registrazioni; fino ad allora la previsione resta quasi non corretta. Vedi il README.",
+                        "production_sensor": "Contatore di energia del tuo impianto FV (kWh). Registrato ogni ora per una futura calibrazione dell'impianto; non ancora usato."
                     }
                 },
                 "reconfigure": {
@@ -219,11 +235,15 @@
                     "description": "Previsione oraria dell'irraggiamento di MeteoSvizzera per i prossimi nove giorni.\n\n**Auto** usa il punto di previsione del numero postale di questa voce ({automatic}) e lo segue quando il numero postale cambia. Un punto più in alto o una stazione meteo vicina può corrispondere meglio al tuo tetto, per esempio sopra la nebbia.",
                     "data": {
                         "name": "Nome",
-                        "point": "Punto di previsione"
+                        "point": "Punto di previsione",
+                        "correction": "Correzione secondo la situazione meteo (beta)",
+                        "production_sensor": "Energia prodotta (facoltativo)"
                     },
                     "data_description": {
                         "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
-                        "point": "Punto della previsione di MeteoSvizzera: numeri postali, stazioni meteo e punti di montagna vicini."
+                        "point": "Punto della previsione di MeteoSvizzera: numeri postali, stazioni meteo e punti di montagna vicini.",
+                        "correction": "Corregge la previsione di produzione con gli errori delle previsioni passate alla stazione meteo di questa voce, secondo la situazione meteo e la stagione. Richiede alcune settimane di registrazioni; fino ad allora la previsione resta quasi non corretta. Vedi il README.",
+                        "production_sensor": "Contatore di energia del tuo impianto FV (kWh). Registrato ogni ora per una futura calibrazione dell'impianto; non ancora usato."
                     }
                 }
             },
@@ -285,6 +305,16 @@
             "abort": {
                 "too_many_planes": "Una voce può avere al massimo {max_planes} superfici FV",
                 "reconfigure_successful": "Le impostazioni sono state modificate"
+            }
+        }
+    },
+    "selector": {
+        "correction": {
+            "options": {
+                "off": "Disattivata",
+                "expected": "Attesa (mediana)",
+                "cautious": "Prudente (quantile 30 %)",
+                "pessimistic": "Pessimistica (quantile 10 %)"
             }
         }
     }

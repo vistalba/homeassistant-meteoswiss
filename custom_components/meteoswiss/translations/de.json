@@ -176,6 +176,18 @@
             },
             "forecast_run": {
                 "name": "Prognoselauf"
+            },
+            "correction_today": {
+                "name": "Prognosekorrektur heute"
+            },
+            "correction_tomorrow": {
+                "name": "Prognosekorrektur morgen"
+            },
+            "recorded_days": {
+                "name": "Aufgezeichnete Tage"
+            },
+            "forecast_error": {
+                "name": "Prognosefehler"
             }
         }
     },
@@ -207,11 +219,15 @@
                     "description": "Stündliche Strahlungsprognose von MeteoSchweiz für die nächsten neun Tage.\n\n**Auto** verwendet den Prognosepunkt der Postleitzahl dieses Eintrags ({automatic}) und folgt ihr, wenn sich die Postleitzahl ändert. Ein höher gelegener Punkt oder eine Wetterstation in der Nähe kann besser zu Ihrem Dach passen, zum Beispiel über dem Nebel.",
                     "data": {
                         "name": "Name",
-                        "point": "Prognosepunkt"
+                        "point": "Prognosepunkt",
+                        "correction": "Korrektur nach Wetterlage (Beta)",
+                        "production_sensor": "Produzierte Energie (optional)"
                     },
                     "data_description": {
                         "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
-                        "point": "Punkt der MeteoSchweiz-Prognose: Postleitzahlen, Wetterstationen und Bergpunkte in der Nähe."
+                        "point": "Punkt der MeteoSchweiz-Prognose: Postleitzahlen, Wetterstationen und Bergpunkte in der Nähe.",
+                        "correction": "Korrigiert die Ertragsprognose mit den Fehlern früherer Prognosen an der Wetterstation dieses Eintrags, nach Wetterlage und Jahreszeit. Braucht einige Wochen Aufzeichnung; bis dahin bleibt die Prognose fast unkorrigiert. Siehe README.",
+                        "production_sensor": "Energiezähler deiner PV-Anlage (kWh). Wird stündlich für eine künftige Kalibrierung der Anlage aufgezeichnet; noch nicht verwendet."
                     }
                 },
                 "reconfigure": {
@@ -219,11 +235,15 @@
                     "description": "Stündliche Strahlungsprognose von MeteoSchweiz für die nächsten neun Tage.\n\n**Auto** verwendet den Prognosepunkt der Postleitzahl dieses Eintrags ({automatic}) und folgt ihr, wenn sich die Postleitzahl ändert. Ein höher gelegener Punkt oder eine Wetterstation in der Nähe kann besser zu Ihrem Dach passen, zum Beispiel über dem Nebel.",
                     "data": {
                         "name": "Name",
-                        "point": "Prognosepunkt"
+                        "point": "Prognosepunkt",
+                        "correction": "Korrektur nach Wetterlage (Beta)",
+                        "production_sensor": "Produzierte Energie (optional)"
                     },
                     "data_description": {
                         "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
-                        "point": "Punkt der MeteoSchweiz-Prognose: Postleitzahlen, Wetterstationen und Bergpunkte in der Nähe."
+                        "point": "Punkt der MeteoSchweiz-Prognose: Postleitzahlen, Wetterstationen und Bergpunkte in der Nähe.",
+                        "correction": "Korrigiert die Ertragsprognose mit den Fehlern früherer Prognosen an der Wetterstation dieses Eintrags, nach Wetterlage und Jahreszeit. Braucht einige Wochen Aufzeichnung; bis dahin bleibt die Prognose fast unkorrigiert. Siehe README.",
+                        "production_sensor": "Energiezähler deiner PV-Anlage (kWh). Wird stündlich für eine künftige Kalibrierung der Anlage aufgezeichnet; noch nicht verwendet."
                     }
                 }
             },
@@ -285,6 +305,16 @@
             "abort": {
                 "too_many_planes": "Ein Eintrag kann höchstens {max_planes} PV-Flächen haben",
                 "reconfigure_successful": "Die Einstellungen wurden geändert"
+            }
+        }
+    },
+    "selector": {
+        "correction": {
+            "options": {
+                "off": "Aus",
+                "expected": "Erwartet (Median)",
+                "cautious": "Vorsichtig (30-%-Quantil)",
+                "pessimistic": "Pessimistisch (10-%-Quantil)"
             }
         }
     }

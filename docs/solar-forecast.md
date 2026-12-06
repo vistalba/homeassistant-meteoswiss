@@ -91,7 +91,8 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
   temperature file of the local forecasts is sorted by time, not by
   point, so it cannot be read in parts; the hourly temperature of the
   app forecast, which the entry downloads anyway, is used instead.
-* The correction factor is 1.0 (FR-3.6.3).
+* The correction factor of a plane is 1.0 (FR-3.6.3); the correction by
+  the weather situation is applied after the model, see below.
 
 ## Entities
 
@@ -114,12 +115,40 @@ from local midnight on (FR-3.5.4), without network access.  It gives
 nothing for an entry without planes, without data, with an outdated
 forecast, or not loaded.
 
-## Calibration (later)
+## Correction by the weather situation (beta)
 
-FR-3.6.2, an optional calibration against a sensor of the measured
-production, is not part of this release.  Prepared: the store keeps the
-radiation of every hour of the last 30 days (from which the forecast of
-each plane follows), and `PVPlane` has a `correction` factor, now 1.0.
+Not in the FSD; added after the first weeks of use showed that the
+radiation forecast is far too high on fog days (by a factor of two to
+three in December at Grenchen and Koppigen), while the PV model matched
+the production on measured radiation.  The users plan with the forecast
+of the morning or of the day before, so the correction targets those,
+not the forecast within the day.
+
+* `solar_history.py` keeps a `DayRecord` per local day, in one store per
+  year, for ten years: the forecast of the evening before (`ahead`, from
+  18:00 local until midnight) and of the morning (`morning`, 07:00 to
+  09:00), each with run, weather symbol of the app, class and applied
+  factor; the ten-minute global radiation of the weather station, summed
+  per UTC hour; optionally the produced energy per hour (from a meter
+  sensor, read at the start of each hour, resets handled).
+* `correction.py` (pure): a day is complete when every hour with forecast
+  sun has two measurements or more.  Its sample per lead is measured /
+  forecast radiation of the day.  Class: fog by the symbol (27, 28, 127,
+  128), else the clearness of the forecast day against a Haurwitz clear
+  sky (< 0.35 overcast, ≥ 0.65 sunny, mixed between).  Weight: Gaussian
+  of the distance in the year (σ 30 days, circular) × 0.5^(age / 2.5
+  years).  Factor: weighted quantile (midpoint interpolation) of the
+  ratios of the same class and lead, shrunk towards 1 by n / (n + 8)
+  with n the sum of the weights, clamped to 0.1 to 1.5.  The sum and not
+  Kish's effective sample size, so that samples of another season, all
+  with tiny weights, do not count as many days.
+* `SolarForecastCoordinator` applies the factor of a local day to the
+  energy of each of its hours (at most the peak power), from today on;
+  `raw_energy` keeps the uncorrected values.
+* The radiation sensors stay uncorrected.
+* Later: a calibration of the plant (shade, snow, soiling, low light)
+  from the recorded production on measured radiation; `PVPlane` has its
+  `correction` factor ready.
 
 ## Privacy and security
 
@@ -131,5 +160,7 @@ each plane follows), and `PVPlane` has a `correction` factor, now 1.0.
 
 ## Not done
 
-* Forecast quantiles (FR-3.6.1): MeteoSwiss publishes none for radiation.
-* Calibration (FR-3.6.2): see above.
+* Forecast quantiles (FR-3.6.1): MeteoSwiss publishes none for
+  radiation; the correction gives quantiles learned from the records.
+* Calibration against measured production (FR-3.6.2): the production is
+  recorded, the calibration is not done yet.

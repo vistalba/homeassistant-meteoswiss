@@ -176,6 +176,18 @@
             },
             "forecast_run": {
                 "name": "calcul de la prévision"
+            },
+            "correction_today": {
+                "name": "Correction de la prévision aujourd'hui"
+            },
+            "correction_tomorrow": {
+                "name": "Correction de la prévision demain"
+            },
+            "recorded_days": {
+                "name": "Jours enregistrés"
+            },
+            "forecast_error": {
+                "name": "Erreur de prévision"
             }
         }
     },
@@ -207,11 +219,15 @@
                     "description": "Prévision horaire du rayonnement de MétéoSuisse pour les neuf prochains jours.\n\n**Auto** utilise le point de prévision du code postal de cette entrée ({automatic}) et le suit quand le code postal change. Un point plus élevé ou une station météo voisine peut mieux correspondre à votre toit, par exemple au-dessus du brouillard.",
                     "data": {
                         "name": "Nom",
-                        "point": "Point de prévision"
+                        "point": "Point de prévision",
+                        "correction": "Correction selon la situation météo (bêta)",
+                        "production_sensor": "Énergie produite (facultatif)"
                     },
                     "data_description": {
                         "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
-                        "point": "Point de la prévision de MétéoSuisse : codes postaux, stations météo et points de montagne proches."
+                        "point": "Point de la prévision de MétéoSuisse : codes postaux, stations météo et points de montagne proches.",
+                        "correction": "Corrige la prévision de production avec les erreurs des prévisions passées à la station météo de cette entrée, selon la situation météo et la saison. Nécessite quelques semaines d'enregistrement ; d'ici là, la prévision reste presque non corrigée. Voir le README.",
+                        "production_sensor": "Compteur d'énergie de votre installation PV (kWh). Enregistré chaque heure pour une future calibration de l'installation ; pas encore utilisé."
                     }
                 },
                 "reconfigure": {
@@ -219,11 +235,15 @@
                     "description": "Prévision horaire du rayonnement de MétéoSuisse pour les neuf prochains jours.\n\n**Auto** utilise le point de prévision du code postal de cette entrée ({automatic}) et le suit quand le code postal change. Un point plus élevé ou une station météo voisine peut mieux correspondre à votre toit, par exemple au-dessus du brouillard.",
                     "data": {
                         "name": "Nom",
-                        "point": "Point de prévision"
+                        "point": "Point de prévision",
+                        "correction": "Correction selon la situation météo (bêta)",
+                        "production_sensor": "Énergie produite (facultatif)"
                     },
                     "data_description": {
                         "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
-                        "point": "Point de la prévision de MétéoSuisse : codes postaux, stations météo et points de montagne proches."
+                        "point": "Point de la prévision de MétéoSuisse : codes postaux, stations météo et points de montagne proches.",
+                        "correction": "Corrige la prévision de production avec les erreurs des prévisions passées à la station météo de cette entrée, selon la situation météo et la saison. Nécessite quelques semaines d'enregistrement ; d'ici là, la prévision reste presque non corrigée. Voir le README.",
+                        "production_sensor": "Compteur d'énergie de votre installation PV (kWh). Enregistré chaque heure pour une future calibration de l'installation ; pas encore utilisé."
                     }
                 }
             },
@@ -285,6 +305,16 @@
             "abort": {
                 "too_many_planes": "Une entrée peut avoir au plus {max_planes} surfaces PV",
                 "reconfigure_successful": "Les paramètres ont été modifiés"
+            }
+        }
+    },
+    "selector": {
+        "correction": {
+            "options": {
+                "off": "Désactivée",
+                "expected": "Attendue (médiane)",
+                "cautious": "Prudente (quantile 30 %)",
+                "pessimistic": "Pessimiste (quantile 10 %)"
             }
         }
     }

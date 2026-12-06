@@ -17,8 +17,10 @@ from homeassistant.helpers import issue_registry as ir
 from custom_components.meteoswiss.const import (
     AUTOMATIC_POINT,
     CONF_AZIMUTH,
+    CONF_CORRECTION,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
+    CONF_PRODUCTION_SENSOR,
     CONF_SOLAR_POINT,
     CONF_TEMPERATURE_CORRECTION,
     CONF_TILT,
@@ -27,6 +29,11 @@ from custom_components.meteoswiss.const import (
     POINT_CHOICES,
     SUBENTRY_PV_PLANE,
     SUBENTRY_SOLAR,
+)
+from custom_components.meteoswiss.correction import (
+    CORRECTION_CAUTIOUS,
+    CORRECTION_OFF,
+    CORRECTION_PESSIMISTIC,
 )
 
 from .conftest import (
@@ -124,7 +131,11 @@ async def test_add_solar_forecast(
     (subentry,) = entry.subentries.values()
     assert subentry.subentry_type == SUBENTRY_SOLAR
     assert subentry.title == "Home solar"
-    assert dict(subentry.data) == {CONF_SOLAR_POINT: "1:774"}
+    # The correction by the weather situation is cautious by default.
+    assert dict(subentry.data) == {
+        CONF_SOLAR_POINT: "1:774",
+        CONF_CORRECTION: CORRECTION_CAUTIOUS,
+    }
     # The entry reloads with the new device and its sensors.
     state = hass.states.get("sensor.home_solar_forecast_run")
     assert state is not None
@@ -137,10 +148,15 @@ async def test_suggested_name(
     entry = await setup_solar_entry(hass, subentries=[])
     result = await _start(hass, entry.entry_id, SUBENTRY_SOLAR)
     suggested = {
-        str(key): key.description["suggested_value"]
+        str(key): (key.description or {}).get("suggested_value")
         for key in result["data_schema"].schema
     }
-    assert suggested == {"name": "Solothurn solar", CONF_SOLAR_POINT: AUTOMATIC_POINT}
+    assert suggested == {
+        "name": "Solothurn solar",
+        CONF_SOLAR_POINT: AUTOMATIC_POINT,
+        CONF_CORRECTION: CORRECTION_CAUTIOUS,
+        CONF_PRODUCTION_SENSOR: None,
+    }
 
 
 async def test_only_one_solar_forecast(
@@ -519,3 +535,85 @@ def test_abort_reasons_are_translated(subentry_type: str) -> None:
 
     for reason in re.findall(r'reason="(\w+)"', flow):
         assert reason in reasons, reason
+
+
+async def test_correction_and_production_sensor(
+    hass: HomeAssistant, meteoswiss_api: MeteoSwissAPI
+) -> None:
+    """Both are kept, and a reconfiguration shows and changes them."""
+    hass.states.async_set(
+        "sensor.pv_energy",
+        "12.5",
+        {"device_class": "energy", "unit_of_measurement": "kWh"},
+    )
+    entry = await setup_solar_entry(hass, subentries=[])
+    result = await _start(hass, entry.entry_id, SUBENTRY_SOLAR)
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {
+            "name": "Home solar",
+            CONF_SOLAR_POINT: AUTOMATIC_POINT,
+            CONF_CORRECTION: CORRECTION_PESSIMISTIC,
+            CONF_PRODUCTION_SENSOR: "sensor.pv_energy",
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    (subentry,) = entry.subentries.values()
+    assert dict(subentry.data) == {
+        CONF_SOLAR_POINT: AUTOMATIC_POINT,
+        CONF_CORRECTION: CORRECTION_PESSIMISTIC,
+        CONF_PRODUCTION_SENSOR: "sensor.pv_energy",
+    }
+    solar = entry.runtime_data.solar
+    assert solar.correction == CORRECTION_PESSIMISTIC
+    assert solar.production_sensor == "sensor.pv_energy"
+
+    result = await _reconfigure(
+        hass, entry.entry_id, subentry.subentry_id, SUBENTRY_SOLAR
+    )
+    suggested = {
+        str(key): (key.description or {}).get("suggested_value")
+        for key in result["data_schema"].schema
+    }
+    assert suggested[CONF_CORRECTION] == CORRECTION_PESSIMISTIC
+    assert suggested[CONF_PRODUCTION_SENSOR] == "sensor.pv_energy"
+    # Without the sensor and with the correction off.
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {
+            "name": "Home solar",
+            CONF_SOLAR_POINT: AUTOMATIC_POINT,
+            CONF_CORRECTION: CORRECTION_OFF,
+        },
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert dict(entry.subentries[subentry.subentry_id].data) == {
+        CONF_SOLAR_POINT: AUTOMATIC_POINT,
+        CONF_CORRECTION: CORRECTION_OFF,
+    }
+    assert entry.runtime_data.solar.production_sensor is None
+
+
+async def test_reconfigure_of_an_older_solar_forecast(
+    hass: HomeAssistant, meteoswiss_api: MeteoSwissAPI
+) -> None:
+    """A subentry of 1.7.0b1 has no correction: cautious is suggested."""
+    entry = await setup_solar_entry(hass)
+    subentry = next(
+        s for s in entry.subentries.values() if s.subentry_type == SUBENTRY_SOLAR
+    )
+    assert CONF_CORRECTION not in subentry.data
+    assert entry.runtime_data.solar.correction == CORRECTION_CAUTIOUS
+    result = await _reconfigure(
+        hass, entry.entry_id, subentry.subentry_id, SUBENTRY_SOLAR
+    )
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"name": "Solar", CONF_SOLAR_POINT: AUTOMATIC_POINT}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.subentries[subentry.subentry_id].data[CONF_CORRECTION] == (
+        CORRECTION_CAUTIOUS
+    )

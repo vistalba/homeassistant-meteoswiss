@@ -10,6 +10,7 @@ from hamsclientfork.client import REQUEST_TIMEOUT
 from custom_components.meteoswiss import (
     const,
     coordinator,
+    correction,
     downloads,
     solar_coordinator,
 )
@@ -117,3 +118,32 @@ def test_marketplace_link_opens_this_repository() -> None:
     )
     assert link in README
     assert f"`{owner}/{repository}`" in README
+
+
+def test_values_of_the_forecast_correction() -> None:
+    assert correction.KEEP_DAYS // 365 == 10
+    assert "| 10 years |" in _row("Records of the forecast correction kept")
+    assert f"from {correction.AHEAD_HOURS[0]}:00 until midnight" in _row(
+        "Forecast of the evening before recorded"
+    )
+    assert correction.AHEAD_HOURS[1] == 24
+    morning = _row("Forecast of the morning recorded")
+    assert f"from {correction.MORNING_HOURS[0]:02}:00 until " in morning
+    assert f"until {correction.MORNING_HOURS[1]:02}:00" in morning
+    weighting = _row("Weighting of recorded days")
+    assert f"{correction.SEASON_SIGMA_DAYS:g} days standard deviation" in weighting
+    assert f"half every {correction.AGE_HALF_LIFE_YEARS:g} years" in weighting
+    factor = _row("Correction factor")
+    assert f"n / (n + {correction.SHRINK_DAYS:g})" in factor
+    assert f"{correction.MIN_FACTOR:g} to {correction.MAX_FACTOR:g}" in factor
+    classes = README.split("| Class | When |")[1].split("\n\n")[0]
+    assert f"below {correction.OVERCAST_BELOW * 100:g} % of a clear sky" in classes
+    assert f"at least {correction.SUNNY_FROM * 100:g} % of a clear sky" in classes
+    assert f"less than {correction.MIN_FORECAST / 1000:g} kWh/m²" in README
+    default = _row("Correction by the weather situation (beta)")
+    assert f"| *{correction.DEFAULT_CORRECTION.capitalize()}* |" in default
+    for name, quantile in correction.QUANTILES.items():
+        label = name.capitalize()
+        if name == correction.DEFAULT_CORRECTION:
+            label += " (default)"
+        assert f"| {quantile * 100:g} %" in _row(label)
