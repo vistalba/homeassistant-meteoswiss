@@ -26,6 +26,9 @@ This is the MeteoSwiss integration for Home Assistant.
   sunshine duration for nine days, from the local forecasts of
   MeteoSwiss, and the expected energy of your PV modules per hour for
   the energy dashboard.
+* **Beta:** correction of the PV forecast by the weather situation,
+  learned from the measurements of your weather station: for instance
+  much less energy when MeteoSwiss forecasts fog.
 
 Requires Home Assistant 2026.7 or newer.
 
@@ -219,6 +222,8 @@ delete it there.
 | Azimuth | *Add PV plane*; *Reconfigure* | 180° (south) | 0° to 359°: 0° north, 90° east, 180° south, 270° west |
 | Performance ratio | *Add PV plane*; *Reconfigure* | 0.8 | 0.5 to 1 |
 | Correct for cell temperature | *Add PV plane*; *Reconfigure* | off | on or off |
+| Correction by the weather situation (beta) | *Add solar forecast*; *Reconfigure* | *Cautious* | *Off*, *Expected*, *Cautious*, *Pessimistic*; see [below](#forecast-correction-by-the-weather-situation-beta) |
+| Produced energy | *Add solar forecast*; *Reconfigure* | none | optional: an energy sensor (Wh, kWh or MWh) of your PV system, recorded for a later calibration |
 | PV planes of an entry | | | at most 4 |
 
 The *performance ratio* is the share of the energy that is left after
@@ -247,15 +252,128 @@ ratio, at most the peak power.
 
 The forecast of a plane is a model: it knows neither shade, snow on the
 modules, nor the limit of your inverter.  Compare it with your
-production for some weeks and adjust the performance ratio.  The
-integration keeps the hours of the last 30 days, for a calibration
-against measured production in a later version.
+production on some clear days and adjust the performance ratio.  The
+errors of the weather forecast itself are the task of the correction
+below.
+
+### Forecast correction by the weather situation (beta)
+
+> **Beta.**  This part is new and will change with experience.  It
+> learns from your own records, so it starts with no effect and gets
+> better over weeks and months.  Please report how well it works for
+> you, with the diagnostics of the entry, in the
+> [issues](https://github.com/vistalba/homeassistant-meteoswiss/issues):
+> the records of more places and seasons are what improves it.
+
+**Why.**  The radiation forecast of MeteoSwiss is good on clear days,
+but under fog and low stratus, frequent on the Swiss Plateau in autumn
+and winter, it often expects two or three times the sun that comes.
+Your PV forecast then promises energy that you do not get.  The error
+is not random: it depends on the weather situation and the season.
+
+**What is recorded.**  With a solar forecast and a real-time weather
+station that measures radiation (the stations of the precipitation
+network do not), the integration records for each day:
+
+* the forecast of the day as it was the evening before (taken at 18:00,
+  or later until midnight if Home Assistant was not running) and in the
+  morning (taken at 07:00, or until 09:00): the radiation of each hour,
+  the weather symbol of the day and the correction then applied;
+* the global radiation your weather station measured, every ten
+  minutes, summed per hour;
+* optionally, the energy your PV system produced per hour, if you
+  choose its sensor.  It is not used yet: it is for a later calibration
+  of the system itself (shade, snow, soiling, ageing), which the
+  station cannot see.
+
+The records stay on your Home Assistant, at most ten years, in a file
+per year of about half a megabyte.  They are recorded whether the
+correction is on or off, so you can turn it on later with the history.
+Deleting the entry deletes them; deleting only the solar forecast does
+not.
+
+**How the factor is learned.**  Each recorded day with all its sunny
+hours measured gives a sample per forecast (evening, morning): the
+measured radiation of the day divided by the forecast one.  Days with
+less than 0.1 kWh/m² forecast are left out.  Each day is put into one of
+four weather classes:
+
+| Class | When |
+|---|---|
+| Fog | the weather symbol of MeteoSwiss for the day is fog or low stratus |
+| Overcast | the forecast radiation of the day is below 35 % of a clear sky |
+| Mixed | between 35 % and 65 % of a clear sky |
+| Sunny | at least 65 % of a clear sky |
+
+To correct a day, the integration takes the samples of the same class
+and the same forecast time (evening or morning) and weights them:
+
+* by the season: a sample from the same time of the year counts fully,
+  one 30 days away about 60 %, one two months away 14 %, one from the
+  other half of the year nothing (also across New Year);
+* by age: the weight halves every 2.5 years, so recent years count more
+  but old ones still help.
+
+The factor is a weighted quantile of the ratios: the value the measured
+radiation stays above on most such days.  With few samples it is drawn
+towards 1 (no correction): with *n* equivalent days the factor is
+1 + n / (n + 8) × (quantile − 1).  One similar day moves it a ninth of
+the way, eight days half, forty days most of it.  It stays between 0.1
+and 1.5.
+
+**Which forecast is corrected.**  The energy of today, until 07:00, and
+of the days after uses the factor learned from the forecasts of the
+evening before; today from 07:00 that of the morning.  The factor of a
+day applies to each of its hours.  The energy sensors, their `forecast`
+attribute and the energy dashboard show the corrected energy; the
+radiation sensors stay uncorrected: they are what MeteoSwiss forecasts.
+The day sensors show the uncorrected energy and the factor in the
+attributes `uncorrected` and `correction`.
+
+**The setting** chooses the quantile:
+
+| Setting | Quantile | Meaning |
+|---|---|---|
+| Off | | the forecast is not corrected; records go on |
+| Expected | 50 % (median) | as often more as less than forecast |
+| Cautious (default) | 30 % | on about 7 of 10 similar days you get at least this |
+| Pessimistic | 10 % | on about 9 of 10 similar days you get at least this |
+
+There is no optimistic setting: you plan with energy you can count on.
+
+**What to expect.**  The first weeks the factor stays close to 1.  After
+a month of fog season, fog days are corrected clearly; the other classes
+and seasons follow as they come, and a whole year is needed for all of
+them.  The correction cannot know which fog day clears up at noon: it
+makes the forecast reliable on average, not exact on each day.  The
+diagnostic sensors show how it does:
+
+* *Forecast correction today* and *tomorrow*: the factor, with the
+  weather class, the forecast time, the three quantiles, the number of
+  similar days and how much they count (`effective_days`);
+* *Recorded days*: the complete days recorded, per forecast time and
+  class;
+* *Forecast error*: of the morning forecasts of the last 30 days, the
+  sum of the differences to the measured radiation in percent of it,
+  corrected (state) and uncorrected; and in how many percent of the
+  days at least the corrected forecast was measured (with *Cautious*
+  it should come close to 70 %).
+
+The downloaded diagnostics of the entry contain all records and the
+factors, for you to check and for bug reports.  They contain the
+station, but not your postal code or forecast point.
+
+**Limits.**  The station measures radiation on flat ground at its place;
+if it is far away or at another height, fog there and at your home may
+differ: choose the closest station.  Hours without measurement (Home
+Assistant stopped, an update interval over 30 minutes) leave their day
+out.  The correction is of the weather forecast, not of your system.
 
 ### Sensors of the solar forecast
 
 | Device | Sensors |
 |---|---|
-| Solar forecast | global radiation (W/m², the hour in progress, with the hours ahead in the attribute `forecast`), irradiation today and tomorrow (kWh/m²), forecast run (diagnostic: when MeteoSwiss computed the forecast and for which point), diffuse radiation and sunshine duration (disabled by default); with PV planes, the energy of all planes as below |
+| Solar forecast | global radiation (W/m², the hour in progress, with the hours ahead in the attribute `forecast`), irradiation today and tomorrow (kWh/m²), forecast run (diagnostic: when MeteoSwiss computed the forecast and for which point), diffuse radiation and sunshine duration (disabled by default); with a weather station, forecast correction today and tomorrow, recorded days and forecast error (diagnostic, beta); with PV planes, the energy of all planes as below |
 | PV plane | energy production today, tomorrow and remaining today (kWh), this hour (Wh, with the hours ahead in the attribute `forecast`) and next hour (Wh) |
 
 Forecasts are not measurements: these sensors keep no long-term
@@ -297,6 +415,11 @@ minutes keep it until it is changed.
 | Time the downloads of the solar forecast may take | 180 seconds per update |
 | Solar forecast shown | until its run is 6 hours old |
 | Past hours of the solar forecast kept | 30 days |
+| Records of the forecast correction kept | 10 years |
+| Forecast of the evening before recorded | from 18:00 until midnight |
+| Forecast of the morning recorded | from 07:00 until 09:00 |
+| Weighting of recorded days | by season, 30 days standard deviation; by age, half every 2.5 years |
+| Correction factor | drawn towards 1 by n / (n + 8) days; 0.1 to 1.5 |
 | Forecast point list kept | for one day |
 
 ### YAML (deprecated)
@@ -367,7 +490,9 @@ stops updating, does not show its last value as current forever.
 ## Removal
 
 1. Go to *Settings → Devices & services → MeteoSwiss*.
-2. In the three-dots menu of each entry, choose *Delete*.
+2. In the three-dots menu of each entry, choose *Delete*.  This also
+   deletes its stored solar forecast and the records of the forecast
+   correction.
 3. If you had configured MeteoSwiss in `configuration.yaml`, remove that
    configuration, or it will be imported again at the next start.
 4. Optionally, uninstall the integration: in the Marketplace, open the
@@ -522,7 +647,10 @@ This integration uses:
   app, for the forecast of your postal code
 
 The diagnostics you download for a bug report leave out your postal code,
-the names you chose and the forecast point of the solar forecast.
+the names you chose and the forecast point of the solar forecast.  They
+contain the records of the forecast correction: forecasts and
+measurements of the weather station by hour, and, if you chose a sensor,
+the energy your system produced.
 
 ## Origins of this work
 

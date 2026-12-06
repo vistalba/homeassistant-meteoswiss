@@ -13,6 +13,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.issue_registry import IssueSeverity
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
@@ -35,7 +36,13 @@ from .coordinator import (
     MeteoSwissDataUpdateCoordinator,
 )
 from .entity import current_identifiers
-from .solar_coordinator import SolarForecastCoordinator, pv_subentries, solar_subentry
+from .solar_coordinator import (
+    STORAGE_VERSION,
+    SolarForecastCoordinator,
+    pv_subentries,
+    solar_subentry,
+)
+from .solar_history import async_remove_history
 
 __all__ = [
     "MeteoSwissClientResult",
@@ -221,3 +228,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) 
     for issue_id in entry.runtime_data.issue_ids() - in_use:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove the stored solar forecast and the records of a removed entry."""
+    await Store[dict[str, object]](
+        hass, STORAGE_VERSION, f"{DOMAIN}.solar.{entry.entry_id}"
+    ).async_remove()
+    await async_remove_history(hass, entry.entry_id)

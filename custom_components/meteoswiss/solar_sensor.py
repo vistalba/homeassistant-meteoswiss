@@ -25,6 +25,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
+    PERCENTAGE,
     EntityCategory,
     UnitOfEnergy,
     UnitOfIrradiance,
@@ -39,6 +40,14 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .correction import (
+    CLASSES,
+    LEADS,
+    MORNING,
+    Factor,
+    ForecastError,
+    forecast_error,
+)
 from .entity import pv_plane_device, solar_device
 from .solar_coordinator import (
     SolarData,
@@ -49,6 +58,8 @@ from .solar_coordinator import (
 )
 
 ATTR_FORECAST = "forecast"
+ATTR_UNCORRECTED = "uncorrected"
+ATTR_CORRECTION = "correction"
 IRRADIATION = "kWh/m²"
 
 
@@ -86,6 +97,12 @@ def _energy(data: SolarData, subentry_id: str | None) -> dict[datetime, float]:
     return data.energy.get(subentry_id, {})
 
 
+def _raw_energy(data: SolarData, subentry_id: str | None) -> dict[datetime, float]:
+    if subentry_id is None:
+        return data.total_energy(raw=True)
+    return data.raw_energy.get(subentry_id, {})
+
+
 @dataclass(frozen=True, kw_only=True)
 class SolarSensorEntityDescription(SensorEntityDescription):
     """Describes a sensor of the solar forecast."""
@@ -96,6 +113,9 @@ class SolarSensorEntityDescription(SensorEntityDescription):
     value: Callable[[dict[datetime, float], datetime], float | None]
     # Whether the attribute "forecast" lists the hours ahead.
     has_forecast: bool = False
+    # The local day (0 today, 1 tomorrow) of an energy sensor whose
+    # attributes give the value without correction and the factor.
+    day: int | None = None
 
 
 def _hour(offset: int) -> Callable[[dict[datetime, float], datetime], float | None]:
@@ -184,6 +204,7 @@ ENERGY_SENSORS: tuple[SolarSensorEntityDescription, ...] = (
         suggested_display_precision=2,
         values=_energy,
         value=_day(0, 1 / 1000),
+        day=0,
     ),
     SolarSensorEntityDescription(
         key="energy_tomorrow",
@@ -194,6 +215,7 @@ ENERGY_SENSORS: tuple[SolarSensorEntityDescription, ...] = (
         suggested_display_precision=2,
         values=_energy,
         value=_day(1, 1 / 1000),
+        day=1,
     ),
     SolarSensorEntityDescription(
         key="energy_remaining_today",
@@ -204,6 +226,7 @@ ENERGY_SENSORS: tuple[SolarSensorEntityDescription, ...] = (
         suggested_display_precision=2,
         values=_energy,
         value=_day(0, 1 / 1000, from_now=True),
+        day=0,
     ),
     SolarSensorEntityDescription(
         key="energy_current_hour",
@@ -228,6 +251,35 @@ ENERGY_SENSORS: tuple[SolarSensorEntityDescription, ...] = (
     ),
 )
 
+CORRECTION_SENSORS = (
+    SensorEntityDescription(
+        key="correction_today",
+        translation_key="correction_today",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        suggested_display_precision=2,
+    ),
+    SensorEntityDescription(
+        key="correction_tomorrow",
+        translation_key="correction_tomorrow",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        suggested_display_precision=2,
+    ),
+)
+RECORDED_DAYS_SENSOR = SensorEntityDescription(
+    key="recorded_days",
+    translation_key="recorded_days",
+    entity_category=EntityCategory.DIAGNOSTIC,
+    native_unit_of_measurement="d",
+)
+FORECAST_ERROR_SENSOR = SensorEntityDescription(
+    key="forecast_error",
+    translation_key="forecast_error",
+    entity_category=EntityCategory.DIAGNOSTIC,
+    native_unit_of_measurement=PERCENTAGE,
+    suggested_display_precision=0,
+)
+RECORD_SENSORS = (*CORRECTION_SENSORS, RECORDED_DAYS_SENSOR, FORECAST_ERROR_SENSOR)
+
 RUN_SENSOR = SensorEntityDescription(
     key="forecast_run",
     translation_key="forecast_run",
@@ -251,6 +303,16 @@ def async_add_solar_entities(
             for description in RADIATION_SENSORS
         ]
         entities.append(SolarRunSensor(solar, device, f"{entry_id}-solar"))
+        if solar.records:
+            entities.extend(
+                CorrectionSensor(solar, device, description, f"{entry_id}-solar", day)
+                for day, description in enumerate(CORRECTION_SENSORS)
+            )
+            entities.append(RecordedDaysSensor(solar, device, f"{entry_id}-solar"))
+            entities.append(ForecastErrorSensor(solar, device, f"{entry_id}-solar"))
+        else:
+            # Without a weather station nothing is recorded.
+            _remove_entities(hass, entry_id, RECORD_SENSORS)
         if solar.planes:
             # The planes together, as the energy dashboard shows them.
             entities.extend(
@@ -259,12 +321,7 @@ def async_add_solar_entities(
             )
         else:
             # The last plane was removed: so are the sums of the planes.
-            registry = er.async_get(hass)
-            for description in ENERGY_SENSORS:
-                if entity_id := registry.async_get_entity_id(
-                    SENSOR_DOMAIN, DOMAIN, f"{entry_id}-solar-{description.key}"
-                ):
-                    registry.async_remove(entity_id)
+            _remove_entities(hass, entry_id, ENERGY_SENSORS)
         async_add_entities(entities, config_subentry_id=subentry.subentry_id)
     for plane in pv_subentries(entry):
         device = pv_plane_device(entry_id, plane.subentry_id, plane.title)
@@ -281,6 +338,20 @@ def async_add_solar_entities(
             ],
             config_subentry_id=plane.subentry_id,
         )
+
+
+def _remove_entities(
+    hass: HomeAssistant,
+    entry_id: str,
+    descriptions: tuple[SensorEntityDescription, ...],
+) -> None:
+    """Remove sensors of the solar device that are no longer provided."""
+    registry = er.async_get(hass)
+    for description in descriptions:
+        if entity_id := registry.async_get_entity_id(
+            SENSOR_DOMAIN, DOMAIN, f"{entry_id}-solar-{description.key}"
+        ):
+            registry.async_remove(entity_id)
 
 
 class _SolarEntity(CoordinatorEntity[SolarForecastCoordinator], SensorEntity):
@@ -339,10 +410,24 @@ class SolarSensor(_SolarEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        if not self.entity_description.has_forecast or self.coordinator.data is None:
-            return None
-        start = _hour_start(dt_util.utcnow())
         data = self.coordinator.data
+        if data is None:
+            return None
+        now = dt_util.utcnow()
+        description = self.entity_description
+        if description.day is not None:
+            factor = data.factors.get(
+                dt_util.as_local(_local_day(now, description.day)[0]).date()
+            )
+            return {
+                ATTR_UNCORRECTED: description.value(
+                    _raw_energy(data, self._subentry_id), now
+                ),
+                ATTR_CORRECTION: factor.value if factor else None,
+            }
+        if not description.has_forecast:
+            return None
+        start = _hour_start(now)
         if self.entity_description.values is _energy:
             return {
                 ATTR_FORECAST: [
@@ -402,4 +487,133 @@ class SolarRunSensor(_SolarEntity):
             ),
             "elevation": point["elevation"],
             "substitute": data.substitute,
+        }
+
+
+class CorrectionSensor(_SolarEntity):
+    """The correction factor of the forecast of a day (beta)."""
+
+    def __init__(
+        self,
+        coordinator: SolarForecastCoordinator,
+        device: DeviceInfo,
+        description: SensorEntityDescription,
+        unique_prefix: str,
+        day: int,
+    ) -> None:
+        super().__init__(coordinator, device, description, unique_prefix)
+        self._day = day
+
+    @property
+    def suggested_object_id(self) -> str | None:
+        return f"forecast correction {('today', 'tomorrow')[self._day]}"
+
+    def _factor(self) -> Factor | None:
+        data = self.coordinator.data
+        if data is None:
+            return None
+        start, _ = _local_day(dt_util.utcnow(), self._day)
+        return data.factors.get(dt_util.as_local(start).date())
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._factor() is not None
+
+    @property
+    def native_value(self) -> float | None:
+        factor = self._factor()
+        return factor.value if factor else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        factor = self._factor()
+        if factor is None:
+            return None
+        return {
+            "setting": self.coordinator.correction,
+            "weather_class": factor.day_class,
+            "lead": factor.lead,
+            **factor.quantiles,
+            "effective_days": factor.effective_days,
+            "days": factor.days,
+        }
+
+
+class RecordedDaysSensor(_SolarEntity):
+    """How many complete days the correction learns from."""
+
+    def __init__(
+        self,
+        coordinator: SolarForecastCoordinator,
+        device: DeviceInfo,
+        unique_prefix: str,
+    ) -> None:
+        super().__init__(coordinator, device, RECORDED_DAYS_SENSOR, unique_prefix)
+
+    @property
+    def suggested_object_id(self) -> str | None:
+        return "recorded days"
+
+    @property
+    def available(self) -> bool:
+        """Records do not depend on the forecast shown."""
+        return True
+
+    @property
+    def native_value(self) -> int:
+        return len({s.day for s in self.coordinator.history.samples()})
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        history = self.coordinator.history
+        all_samples = history.samples()
+        counts = {
+            f"{lead}_{day_class}": sum(
+                1 for s in all_samples if s.lead == lead and s.day_class == day_class
+            )
+            for lead in LEADS
+            for day_class in CLASSES
+        }
+        return {
+            "first_day": min(history.records).isoformat() if history.records else None,
+            "days_with_records": len(history.records),
+            **counts,
+        }
+
+
+class ForecastErrorSensor(_SolarEntity):
+    """The error of the morning forecasts of the last 30 days."""
+
+    def __init__(
+        self,
+        coordinator: SolarForecastCoordinator,
+        device: DeviceInfo,
+        unique_prefix: str,
+    ) -> None:
+        super().__init__(coordinator, device, FORECAST_ERROR_SENSOR, unique_prefix)
+
+    @property
+    def suggested_object_id(self) -> str | None:
+        return "forecast error"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> float | None:
+        return self._error().corrected_error
+
+    def _error(self) -> ForecastError:
+        return forecast_error(
+            self.coordinator.history.samples(), dt_util.now().date(), MORNING
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        error = self._error()
+        return {
+            "days": error.days,
+            "uncorrected_error": error.raw_error,
+            "corrected_forecast_reached": error.reached,
         }

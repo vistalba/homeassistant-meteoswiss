@@ -176,6 +176,18 @@
             },
             "forecast_run": {
                 "name": "calculaziun da la prognosa"
+            },
+            "correction_today": {
+                "name": "Correctura da la prognosa oz"
+            },
+            "correction_tomorrow": {
+                "name": "Correctura da la prognosa damaun"
+            },
+            "recorded_days": {
+                "name": "Dis registrads"
+            },
+            "forecast_error": {
+                "name": "Sbagl da la prognosa"
             }
         }
     },
@@ -207,11 +219,15 @@
                     "description": "Prognosa da l'urella da la radiaziun da MeteoSvizra per ils proxims nov dis.\n\n**Auto** utilisescha il punct da prognosa dal numer postal da questa endataziun ({automatic}) e suonda el, sch'il numer postal sa mida. In punct pli aut u ina staziun meteorologica en la vischinanza po correspunder meglier a Voss tetg, per exempel sur la tschajera.",
                     "data": {
                         "name": "Num",
-                        "point": "Punct da prognosa"
+                        "point": "Punct da prognosa",
+                        "correction": "Correctura tenor la situaziun da l'aura (beta)",
+                        "production_sensor": "Energia producida (facultativ)"
                     },
                     "data_description": {
                         "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
-                        "point": "Punct da la prognosa da MeteoSvizra: numers postals, staziuns meteorologicas e puncts da muntogna en la vischinanza."
+                        "point": "Punct da la prognosa da MeteoSvizra: numers postals, staziuns meteorologicas e puncts da muntogna en la vischinanza.",
+                        "correction": "Curregia la prognosa da la producziun cun ils sbagls da prognosas passadas a la staziun meteorologica da questa endataziun, tenor la situaziun da l'aura e la stagiun. Basegna intginas emnas da registraziun; fin lura resta la prognosa quasi nuncurregida. Vesair il README.",
+                        "production_sensor": "Dumbrader d'energia da Voss implant FV (kWh). Vegn registrà mintga ura per ina calibraziun futura da l'implant; anc betg utilisà."
                     }
                 },
                 "reconfigure": {
@@ -219,11 +235,15 @@
                     "description": "Prognosa da l'urella da la radiaziun da MeteoSvizra per ils proxims nov dis.\n\n**Auto** utilisescha il punct da prognosa dal numer postal da questa endataziun ({automatic}) e suonda el, sch'il numer postal sa mida. In punct pli aut u ina staziun meteorologica en la vischinanza po correspunder meglier a Voss tetg, per exempel sur la tschajera.",
                     "data": {
                         "name": "Num",
-                        "point": "Punct da prognosa"
+                        "point": "Punct da prognosa",
+                        "correction": "Correctura tenor la situaziun da l'aura (beta)",
+                        "production_sensor": "Energia producida (facultativ)"
                     },
                     "data_description": {
                         "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
-                        "point": "Punct da la prognosa da MeteoSvizra: numers postals, staziuns meteorologicas e puncts da muntogna en la vischinanza."
+                        "point": "Punct da la prognosa da MeteoSvizra: numers postals, staziuns meteorologicas e puncts da muntogna en la vischinanza.",
+                        "correction": "Curregia la prognosa da la producziun cun ils sbagls da prognosas passadas a la staziun meteorologica da questa endataziun, tenor la situaziun da l'aura e la stagiun. Basegna intginas emnas da registraziun; fin lura resta la prognosa quasi nuncurregida. Vesair il README.",
+                        "production_sensor": "Dumbrader d'energia da Voss implant FV (kWh). Vegn registrà mintga ura per ina calibraziun futura da l'implant; anc betg utilisà."
                     }
                 }
             },
@@ -285,6 +305,16 @@
             "abort": {
                 "too_many_planes": "Ina endataziun po avair maximalmain {max_planes} surfatschas FV",
                 "reconfigure_successful": "Las configuraziuns èn vegnidas midadas"
+            }
+        }
+    },
+    "selector": {
+        "correction": {
+            "options": {
+                "off": "Deactivà",
+                "expected": "Spetgà (median)",
+                "cautious": "Precaut (quantil 30 %)",
+                "pessimistic": "Pessimistic (quantil 10 %)"
             }
         }
     }

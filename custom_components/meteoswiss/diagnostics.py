@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -108,4 +109,19 @@ def _solar_diagnostics(solar: SolarForecastCoordinator) -> dict[str, Any]:
         "automatic_point": solar.choice == AUTOMATIC_POINT,
         "planes": len(solar.planes),
         "data": summary,
+        # The records of the correction by the weather situation: the export
+        # to check and improve the model.  They hold no place, only the
+        # station measuring the radiation.
+        "correction": {
+            "setting": solar.correction,
+            "station": solar.station,
+            "production_sensor": solar.production_sensor is not None,
+            "factors": {
+                day.isoformat(): asdict(factor)
+                for day, factor in (data.factors if data else {}).items()
+            },
+            "records": [
+                record.as_dict() for _, record in sorted(solar.history.records.items())
+            ],
+        },
     }

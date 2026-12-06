@@ -176,6 +176,18 @@
             },
             "forecast_run": {
                 "name": "forecast run"
+            },
+            "correction_today": {
+                "name": "Forecast correction today"
+            },
+            "correction_tomorrow": {
+                "name": "Forecast correction tomorrow"
+            },
+            "recorded_days": {
+                "name": "Recorded days"
+            },
+            "forecast_error": {
+                "name": "Forecast error"
             }
         }
     },
@@ -207,11 +219,15 @@
                     "description": "Hourly radiation forecast of MeteoSwiss for the next nine days.\n\n**Auto** uses the forecast point of the postal code of this entry ({automatic}) and follows it when the postal code changes. A point higher up, or a weather station nearby, can match your roof better, for instance above the fog.",
                     "data": {
                         "name": "Name",
-                        "point": "Forecast point"
+                        "point": "Forecast point",
+                        "correction": "Correction by the weather situation (beta)",
+                        "production_sensor": "Produced energy (optional)"
                     },
                     "data_description": {
                         "name": "Name of the device; the entity IDs are made from it.",
-                        "point": "Point of the MeteoSwiss forecast: postal codes, weather stations and mountain points nearby."
+                        "point": "Point of the MeteoSwiss forecast: postal codes, weather stations and mountain points nearby.",
+                        "correction": "Corrects the energy forecast with the errors of past forecasts at the weather station of this entry, by weather situation and season. Needs some weeks of records; until then the forecast stays almost uncorrected. See the README.",
+                        "production_sensor": "Energy meter of your PV system (kWh). Recorded hourly for a future calibration of the system; not used yet."
                     }
                 },
                 "reconfigure": {
@@ -219,11 +235,15 @@
                     "description": "Hourly radiation forecast of MeteoSwiss for the next nine days.\n\n**Auto** uses the forecast point of the postal code of this entry ({automatic}) and follows it when the postal code changes. A point higher up, or a weather station nearby, can match your roof better, for instance above the fog.",
                     "data": {
                         "name": "Name",
-                        "point": "Forecast point"
+                        "point": "Forecast point",
+                        "correction": "Correction by the weather situation (beta)",
+                        "production_sensor": "Produced energy (optional)"
                     },
                     "data_description": {
                         "name": "Name of the device; the entity IDs are made from it.",
-                        "point": "Point of the MeteoSwiss forecast: postal codes, weather stations and mountain points nearby."
+                        "point": "Point of the MeteoSwiss forecast: postal codes, weather stations and mountain points nearby.",
+                        "correction": "Corrects the energy forecast with the errors of past forecasts at the weather station of this entry, by weather situation and season. Needs some weeks of records; until then the forecast stays almost uncorrected. See the README.",
+                        "production_sensor": "Energy meter of your PV system (kWh). Recorded hourly for a future calibration of the system; not used yet."
                     }
                 }
             },
@@ -285,6 +305,16 @@
             "abort": {
                 "too_many_planes": "An entry can have at most {max_planes} PV planes",
                 "reconfigure_successful": "The settings were changed"
+            }
+        }
+    },
+    "selector": {
+        "correction": {
+            "options": {
+                "off": "Off",
+                "expected": "Expected (median)",
+                "cautious": "Cautious (30 % quantile)",
+                "pessimistic": "Pessimistic (10 % quantile)"
             }
         }
     }

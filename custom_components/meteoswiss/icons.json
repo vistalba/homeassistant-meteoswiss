@@ -69,6 +69,18 @@
       },
       "forecast_run": {
         "default": "mdi:clock-outline"
+      },
+      "correction_today": {
+        "default": "mdi:tune-variant"
+      },
+      "correction_tomorrow": {
+        "default": "mdi:tune-variant"
+      },
+      "recorded_days": {
+        "default": "mdi:database-clock"
+      },
+      "forecast_error": {
+        "default": "mdi:target"
       }
     }
   }
