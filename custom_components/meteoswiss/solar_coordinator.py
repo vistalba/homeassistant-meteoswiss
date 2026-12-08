@@ -21,7 +21,9 @@ from typing import TYPE_CHECKING, Any
 
 from hamsclientfork import ForecastPoint, PointType
 from hamsclientfork.local_forecast import (
+    LOW_CLOUD_COVER,
     RADIATION_PARAMETERS,
+    WEATHER_SYMBOL,
     parse_point_values,
     point_for_postcode,
     points_by_distance,
@@ -52,11 +54,14 @@ from .const import (
 from .correction import (
     CORRECTION_OFF,
     DEFAULT_CORRECTION,
+    RECORD_HOURS,
     Factor,
+    RunRecord,
     Snapshot,
-    classify,
     correction_factor,
-    due_lead,
+    day_forecast,
+    day_start,
+    due_profile,
     lead_of,
     measurement_hour,
 )
@@ -81,8 +86,36 @@ HISTORY = timedelta(days=30)
 # a binary search in a file may take some fifteen requests.
 SOLAR_UPDATE_TIMEOUT = 180
 STORAGE_VERSION = 1
+# Parameters downloaded only for the forecast correction, and their place
+# in the values of an hour (after the three of the radiation).
+CORRECTION_PARAMETERS = (LOW_CLOUD_COVER, WEATHER_SYMBOL)
 # Units of the sensor of the produced energy, in Wh.
 ENERGY_UNITS = {"Wh": 1.0, "kWh": 1000.0, "MWh": 1_000_000.0}
+
+
+def radiation_of(values: list[float | None]) -> Radiation:
+    """Return the forecast of an hour from its stored values."""
+    global_radiation, diffuse, sunshine, *extra = values
+    low_cloud = extra[0] if extra else None
+    symbol = extra[1] if len(extra) > 1 else None
+    return Radiation(
+        global_radiation,
+        diffuse,
+        sunshine,
+        low_cloud,
+        None if symbol is None else int(symbol),
+    )
+
+
+def values_of(hour: Radiation) -> list[float | None]:
+    """Return the values of an hour to store."""
+    return [
+        hour.global_radiation,
+        hour.diffuse_radiation,
+        hour.sunshine,
+        hour.low_cloud,
+        None if hour.symbol is None else float(hour.symbol),
+    ]
 
 
 def format_point(point: ForecastPoint) -> str:
@@ -233,7 +266,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
         try:
             point: ForecastPoint = stored["point"]
             radiation = {
-                datetime.fromisoformat(start): Radiation(*values)
+                datetime.fromisoformat(start): radiation_of(values)
                 for start, values in stored["hours"].items()
             }
             data = SolarData(
@@ -277,7 +310,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             self._record_production(now)
         if self.data is not None:
             self._compute_energy(self.data, now)
-            self._take_snapshots(now, self.data)
+            self._record_forecasts(now, self.data)
         self.async_update_listeners()
 
     @callback
@@ -361,55 +394,85 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
         return days
 
     def _factors(self, data: SolarData, now: datetime) -> dict[date, Factor]:
+        """Return the factor of each day, for the lead and class of its run."""
         if not self.records:
             return {}
-        local_now = dt_util.as_local(now)
-        all_samples = self.history.samples()
+        zone = dt_util.get_default_time_zone()
+        today = dt_util.as_local(now).date()
+        all_samples = self.history.samples(zone)
         factors: dict[date, Factor] = {}
         for day, hours in self._days(data, now).items():
-            day_class = classify(
-                self._icon(day),
+            forecast = day_forecast(
                 hours,
                 data.point["latitude"],
                 data.point["longitude"],
+                self._icon(day),
             )
             factors[day] = correction_factor(
                 all_samples,
                 day,
-                local_now.date(),
-                day_class,
-                lead_of(day, local_now),
+                today,
+                forecast.day_class,
+                lead_of(day, data.run, zone),
                 self.correction,
+                forecast,
             )
         return factors
 
-    def _take_snapshots(self, now: datetime, data: SolarData) -> None:
-        """Record the forecast of the days whose lead is due."""
+    def _record_forecasts(self, now: datetime, data: SolarData) -> None:
+        """Record the forecast of the run shown for the days it is due for.
+
+        Each run once per day, from 48 hours before the day to its end.
+        Also the profiles of the evening before and of the morning.
+        """
         if not self.records or not data.is_current(now):
             return
+        zone = dt_util.get_default_time_zone()
         local_now = dt_util.as_local(now)
-        days = self._days(data, now)
-        for day, hours in days.items():
-            lead = due_lead(day, local_now)
-            if lead is None:
+        for day, hours in self._days(data, now).items():
+            start = day_start(day, zone)
+            if (start - data.run).total_seconds() > RECORD_HOURS * 3600:
+                continue
+            end = day_start(day + timedelta(days=1), zone)
+            if len(hours) != round((end - start).total_seconds() / 3600):
+                continue  # The forecast does not cover the whole day.
+            factor = data.factors.get(day)
+            if factor is None or factor.forecast is None:
                 continue
             record = self.history.record(day, self.station)
-            if lead in record.snapshots:
-                continue
-            factor = data.factors.get(day)
-            record.snapshots[lead] = Snapshot(
-                taken_at=now,
-                run=data.run,
-                icon=self._icon(day),
-                day_class=factor.day_class if factor else "",
-                factor=factor.value if factor else 1.0,
-                hours={
-                    start: hour.global_radiation
-                    for start, hour in hours.items()
-                    if hour.global_radiation is not None
-                },
-            )
-            self.history.changed(day)
+            changed = data.run not in record.runs
+            if changed:
+                record.runs[data.run] = RunRecord(factor.forecast, factor.value)
+            sunny = {
+                start
+                for start, hour in hours.items()
+                if (hour.global_radiation or 0) > 0
+            }
+            if not sunny <= record.sunny:
+                record.sunny |= sunny
+                changed = True
+            profile = due_profile(day, local_now)
+            if profile is not None and profile not in record.profiles:
+                record.profiles[profile] = Snapshot(
+                    taken_at=now,
+                    run=data.run,
+                    icon=self._icon(day),
+                    day_class=factor.day_class,
+                    factor=factor.value,
+                    hours={
+                        start: hour.global_radiation
+                        for start, hour in hours.items()
+                        if hour.global_radiation is not None
+                    },
+                    low_cloud={
+                        start: hour.low_cloud
+                        for start, hour in hours.items()
+                        if hour.low_cloud is not None
+                    },
+                )
+                changed = True
+            if changed:
+                self.history.changed(day)
 
     def temperatures(self) -> dict[datetime, float]:
         """Return the forecast air temperature by the start of the hour (UTC)."""
@@ -461,7 +524,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
         if not self._due(now):
             self._check_outdated(now, self.data)
             if self.data is not None:
-                self._take_snapshots(now, self.data)
+                self._record_forecasts(now, self.data)
             return self.data
         try:
             async with asyncio.timeout(SOLAR_UPDATE_TIMEOUT):
@@ -486,7 +549,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             _LOGGER.info("The solar forecast from MeteoSwiss is available again")
             self._failing = False
         self._check_outdated(now, data)
-        self._take_snapshots(now, data)
+        self._record_forecasts(now, data)
         return data
 
     async def _resolve_point(self) -> tuple[ForecastPoint, bool]:
@@ -537,13 +600,16 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
         hours: dict[datetime, list[float | None]] = {}
         if previous is not None and same_point:
             for start, hour in previous.radiation.items():
-                hours[start] = [
-                    hour.global_radiation,
-                    hour.diffuse_radiation,
-                    hour.sunshine,
-                ]
+                hours[start] = values_of(hour)
         checksums = dict(self._checksums)
-        for index, parameter in enumerate(RADIATION_PARAMETERS):
+        # Clouds and symbols only for the correction, and only if the run
+        # has them: the forecast of the energy does not need them.
+        parameters = [
+            *RADIATION_PARAMETERS,
+            *(p for p in CORRECTION_PARAMETERS if self.records and p in run["assets"]),
+        ]
+        for parameter in parameters:
+            index = (*RADIATION_PARAMETERS, *CORRECTION_PARAMETERS).index(parameter)
             asset = run["assets"][parameter]
             if asset["checksum"] and checksums.get(parameter) == asset["checksum"]:
                 continue  # MeteoSwiss repeated the file of an earlier run.
@@ -551,6 +617,8 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             values = parse_point_values(
                 text, parameter, point["point_id"], point["point_type"]
             )
+            if not values and parameter in CORRECTION_PARAMETERS:
+                continue  # The correction does without.
             if not values:
                 raise UpdateFailed(
                     translation_domain=DOMAIN,
@@ -558,14 +626,12 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
                     translation_placeholders={"point": point["name"]},
                 )
             for end, value in values.items():
-                hours.setdefault(end - timedelta(hours=1), [None, None, None])[
-                    index
-                ] = value
+                hours.setdefault(end - timedelta(hours=1), [None] * 5)[index] = value
             checksums[parameter] = asset["checksum"]
 
         oldest = now - HISTORY
         radiation = {
-            start: Radiation(*values)
+            start: radiation_of(values)
             for start, values in sorted(hours.items())
             if start >= oldest
         }
@@ -586,11 +652,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
                 "run": data.run.isoformat(),
                 "checksums": self._checksums,
                 "hours": {
-                    start.isoformat(): [
-                        hour.global_radiation,
-                        hour.diffuse_radiation,
-                        hour.sunshine,
-                    ]
+                    start.isoformat(): values_of(hour)
                     for start, hour in data.radiation.items()
                 },
             }

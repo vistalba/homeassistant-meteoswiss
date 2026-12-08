@@ -5,31 +5,39 @@ times.
 
 The radiation forecast of MeteoSwiss has errors that depend on the
 weather: under fog or low stratus it often expects far too much sun, on
-clear days it is close.  The integration records, for each local day,
+clear days it is close; and a forecast made days ahead errs more than
+one of the same morning.  The integration records, for each local day,
 
-- the forecast of the day as it was known the evening before ("ahead",
-  from 18:00) and in the morning ("morning", from 07:00), with the weather
-  symbol of the day and the factor then applied, and
+- every forecast run of the last 48 hours before the day and of the day
+  itself: the forecast radiation of the day, its low cloud cover, the
+  share of fog symbols, its weather class and the factor then applied;
+- the forecast hour by hour as it was the evening before and in the
+  morning (profiles, for later analyses);
 - the global radiation measured by the weather station of the entry.
 
-Each complete day gives a sample: the ratio of the measured to the
-forecast radiation of the day, of a lead and a class of weather.  For a
-day to forecast, the samples of the same lead and class are weighted by
-the distance in the year (a Gaussian of 30 days, across New Year) and by
-their age (the weight halves every 2.5 years).  The factor is a weighted
-quantile of the ratios: the median (expected), the 30 % quantile
-(cautious) or the 10 % quantile (pessimistic).  With few samples it is
-drawn towards 1: by n / (n + 8), n the sum of the weights, the effective
-number of days (a sample of the same day of the year counts as one, an
-older or more distant one less).
+Each complete day gives samples: the ratio of the measured to the
+forecast radiation of the day, for a lead (how long before the day the
+run was made) and a weather class.  A day gives at most one sample per
+lead and class, the median of its runs, weighted by the share of the
+runs of the lead in that class: each day counts once per lead.
+
+For a day to forecast, the samples of the lead and the class of the run
+shown are weighted by the distance in the year (a Gaussian of 30 days,
+across New Year) and by their age (the weight halves every 2.5 years).
+The factor is a weighted quantile of the ratios: the median (expected),
+the 30 % quantile (cautious) or the 10 % quantile (pessimistic).  With
+few samples it is drawn towards 1: by n / (n + 8), n the sum of the
+weights, the effective number of days (a sample of the same day of the
+year counts as one, an older or more distant one less).
 """
 
 from __future__ import annotations
 
 import math
+import statistics
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any
 
 from .solar import Radiation, sun_position
@@ -41,13 +49,23 @@ MIXED = "mixed"
 SUNNY = "sunny"
 CLASSES = (FOG, OVERCAST, MIXED, SUNNY)
 
-# Leads: how long before the day its forecast was taken.
-AHEAD = "ahead"
-MORNING = "morning"
-LEADS = (AHEAD, MORNING)
-# Local hours from which the forecast of a lead is taken, and until which
-# it may be taken late (after a restart): the evening before, the morning.
-AHEAD_HOURS = (18, 24)
+# Leads: when the run was made, relative to the local midnight that
+# starts the day.
+DAYS_AHEAD = "days_ahead"  # 24 hours or more before.
+DAY_BEFORE = "day_before"  # The day before.
+MORNING = "morning"  # The day itself, until 10:00.
+INTRADAY = "intraday"  # The day itself, from 10:00.
+LEADS = (DAYS_AHEAD, DAY_BEFORE, MORNING, INTRADAY)
+MORNING_UNTIL = 10
+# Runs recorded for a day: from 48 hours before it.
+RECORD_HOURS = 48
+
+# Forecast profiles, hour by hour, and the local hours they are taken in
+# (late after a restart): the evening before and the morning.
+PROFILE_EVENING = "ahead"  # The name 1.7.0b2 stored it under.
+PROFILE_MORNING = "morning"
+PROFILES = (PROFILE_EVENING, PROFILE_MORNING)
+EVENING_HOURS = (18, 24)
 MORNING_HOURS = (7, 9)
 
 # Settings of the correction and their quantiles.
@@ -65,6 +83,10 @@ DEFAULT_CORRECTION = CORRECTION_CAUTIOUS
 
 # Weather symbols of MeteoSwiss for fog and low stratus, day and night.
 FOG_ICONS = frozenset({27, 28, 127, 128})
+# A day with at least this low cloud cover while the sun is up, and still
+# some sun forecast, is a fog day; so is one with half its symbols fog.
+FOG_LOW_CLOUD = 0.6
+FOG_SYMBOL_SHARE = 0.5
 # Clearness of the forecast day: global radiation / clear-sky radiation.
 OVERCAST_BELOW = 0.35
 SUNNY_FROM = 0.65
@@ -74,8 +96,8 @@ AGE_HALF_LIFE_YEARS = 2.5
 SHRINK_DAYS = 8.0
 MIN_FACTOR = 0.1
 MAX_FACTOR = 1.5
-# Days with less forecast radiation (Wh/m²) give no sample: a ratio of
-# tiny numbers says nothing.
+# Forecasts of less radiation (Wh/m²) give no sample: a ratio of tiny
+# numbers says nothing.
 MIN_FORECAST = 100.0
 # Measurements an hour needs (of six) to count as measured.
 MIN_HOUR_VALUES = 2
@@ -95,33 +117,111 @@ def clear_sky(elevation: float) -> float:
     return 1098.0 * sine * math.exp(-0.057 / sine)
 
 
-def classify(
-    icon: int | None,
+@dataclass(frozen=True)
+class DayForecast:
+    """What a run forecasts for a day."""
+
+    total: float  # Global radiation of the day, Wh/m².
+    # Mean low cloud cover (0 to 1) while the sun is up; None if unknown.
+    low_cloud: float | None
+    # Share of fog symbols while the sun is up; None if unknown.
+    fog_symbols: float | None
+    day_class: str
+
+
+def day_forecast(
     hours: Mapping[datetime, Radiation],
     latitude: float,
     longitude: float,
-) -> str:
-    """Return the class of weather of a day from its forecast."""
-    if icon in FOG_ICONS:
-        return FOG
-    forecast = clear = 0.0
+    icon: int | None = None,
+) -> DayForecast:
+    """Return the forecast of a day from its hours and its weather class.
+
+    Fog: the low cloud cover while the sun is up is at least 60 % and the
+    day is not overcast, or half the symbols are fog; without either, the
+    symbol of the day in the app (icon).  Else the clearness, the forecast
+    radiation against that of a clear sky, decides: overcast below 35 %,
+    sunny from 65 %, mixed between.
+    """
+    total = clear = 0.0
+    clouds: list[float] = []
+    symbols: list[float] = []
     for start, hour in hours.items():
         elevation, _ = sun_position(start + timedelta(minutes=30), latitude, longitude)
-        clear += clear_sky(elevation)
-        forecast += hour.global_radiation or 0.0
-    if clear <= 0:
-        return MIXED
-    clearness = forecast / clear
-    if clearness < OVERCAST_BELOW:
-        return OVERCAST
-    if clearness >= SUNNY_FROM:
-        return SUNNY
-    return MIXED
+        sky = clear_sky(elevation)
+        clear += sky
+        total += hour.global_radiation or 0.0
+        if sky > 0:
+            if hour.low_cloud is not None:
+                clouds.append(hour.low_cloud)
+            if hour.symbol is not None:
+                symbols.append(1.0 if int(hour.symbol) in FOG_ICONS else 0.0)
+    low_cloud = round(statistics.fmean(clouds), 2) if clouds else None
+    fog_symbols = round(statistics.fmean(symbols), 2) if symbols else None
+    clearness = total / clear if clear > 0 else None
+    if clearness is not None and clearness < OVERCAST_BELOW:
+        day_class = OVERCAST
+    elif clearness is not None and clearness >= SUNNY_FROM:
+        day_class = SUNNY
+    else:
+        day_class = MIXED
+    foggy = (fog_symbols is not None and fog_symbols >= FOG_SYMBOL_SHARE) or (
+        low_cloud is not None and low_cloud >= FOG_LOW_CLOUD and day_class != OVERCAST
+    )
+    if low_cloud is None and fog_symbols is None:
+        foggy = icon in FOG_ICONS
+    return DayForecast(
+        round(total, 1), low_cloud, fog_symbols, FOG if foggy else day_class
+    )
+
+
+def day_start(day: date, zone: tzinfo) -> datetime:
+    """Return the local midnight that starts a day, in UTC."""
+    return datetime.combine(day, time(0), zone).astimezone(UTC)
+
+
+def lead_of(day: date, run: datetime, zone: tzinfo) -> str:
+    """Return the lead of a run for a local day."""
+    hours = (day_start(day, zone) - run).total_seconds() / 3600
+    if hours >= 24:
+        return DAYS_AHEAD
+    if hours > 0:
+        return DAY_BEFORE
+    if hours > -MORNING_UNTIL:
+        return MORNING
+    return INTRADAY
+
+
+@dataclass
+class RunRecord:
+    """The forecast of a day by one run, and the factor then applied."""
+
+    forecast: DayForecast
+    factor: float
+
+    def as_list(self) -> list[Any]:
+        f = self.forecast
+        return [f.total, f.low_cloud, f.fog_symbols, f.day_class, self.factor]
+
+    @classmethod
+    def from_list(cls, data: list[Any]) -> RunRecord:
+        total, low_cloud, fog_symbols, day_class, factor = data
+        if day_class not in CLASSES:
+            raise ValueError(f"unknown class {day_class!r}")
+        return cls(
+            DayForecast(
+                float(total),
+                None if low_cloud is None else float(low_cloud),
+                None if fog_symbols is None else float(fog_symbols),
+                str(day_class),
+            ),
+            float(factor),
+        )
 
 
 @dataclass
 class Snapshot:
-    """The forecast of a day as it was known at a time."""
+    """The forecast of a day, hour by hour, as it was known at a time."""
 
     taken_at: datetime
     run: datetime
@@ -131,6 +231,8 @@ class Snapshot:
     factor: float
     # Global radiation (W/m², mean of the hour) by the start of the hour.
     hours: dict[datetime, float]
+    # Low cloud cover (0 to 1) by the start of the hour, where known.
+    low_cloud: dict[datetime, float] = field(default_factory=dict)
 
     @property
     def total(self) -> float:
@@ -144,7 +246,11 @@ class DayRecord:
 
     day: date
     station: str | None = None
-    snapshots: dict[str, Snapshot] = field(default_factory=dict)
+    # Forecasts by the time of their run.
+    runs: dict[datetime, RunRecord] = field(default_factory=dict)
+    # Hours (starts) in which some run forecast sun.
+    sunny: set[datetime] = field(default_factory=set)
+    profiles: dict[str, Snapshot] = field(default_factory=dict)
     # Sum and number of the ten-minute measurements, by the start of the hour.
     measured: dict[datetime, list[float]] = field(default_factory=dict)
     # Produced energy in Wh by the start of the hour.
@@ -153,17 +259,11 @@ class DayRecord:
     def measured_total(self) -> float | None:
         """Return the measured radiation of the day in Wh/m², None if incomplete.
 
-        Every hour the forecasts expected sun in must be measured.
+        Every hour a forecast expected sun in must be measured.
         """
-        if not self.snapshots:
+        if not self.sunny:
             return None
-        needed = {
-            start
-            for snapshot in self.snapshots.values()
-            for start, value in snapshot.hours.items()
-            if value > 0
-        }
-        for start in needed:
+        for start in self.sunny:
             values = self.measured.get(start)
             if values is None or values[1] < MIN_HOUR_VALUES:
                 return None
@@ -174,16 +274,19 @@ class DayRecord:
         return {
             "day": self.day.isoformat(),
             "station": self.station,
+            "runs": {k.isoformat(): v.as_list() for k, v in sorted(self.runs.items())},
+            "sunny": sorted(k.isoformat() for k in self.sunny),
             "snapshots": {
-                lead: {
+                name: {
                     "taken_at": s.taken_at.isoformat(),
                     "run": s.run.isoformat(),
                     "icon": s.icon,
                     "class": s.day_class,
                     "factor": s.factor,
                     "hours": {k.isoformat(): v for k, v in s.hours.items()},
+                    "low_cloud": {k.isoformat(): v for k, v in s.low_cloud.items()},
                 }
-                for lead, s in self.snapshots.items()
+                for name, s in self.profiles.items()
             },
             "measured": {k.isoformat(): v for k, v in self.measured.items()},
             "production": {k.isoformat(): v for k, v in self.production.items()},
@@ -191,12 +294,21 @@ class DayRecord:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> DayRecord:
-        """Return a record from JSON data; raises on invalid data."""
-        return cls(
+        """Return a record from JSON data; raises on invalid data.
+
+        Records of 1.7.0b2 have only the profiles: their runs and sunny
+        hours are taken from them.
+        """
+        record = cls(
             day=date.fromisoformat(data["day"]),
             station=data.get("station"),
-            snapshots={
-                str(lead): Snapshot(
+            runs={
+                datetime.fromisoformat(k): RunRecord.from_list(v)
+                for k, v in data.get("runs", {}).items()
+            },
+            sunny={datetime.fromisoformat(k) for k in data.get("sunny", [])},
+            profiles={
+                str(name): Snapshot(
                     taken_at=datetime.fromisoformat(s["taken_at"]),
                     run=datetime.fromisoformat(s["run"]),
                     icon=None if s["icon"] is None else int(s["icon"]),
@@ -206,8 +318,12 @@ class DayRecord:
                         datetime.fromisoformat(k): float(v)
                         for k, v in s["hours"].items()
                     },
+                    low_cloud={
+                        datetime.fromisoformat(k): float(v)
+                        for k, v in s.get("low_cloud", {}).items()
+                    },
                 )
-                for lead, s in data.get("snapshots", {}).items()
+                for name, s in data.get("snapshots", {}).items()
             },
             measured={
                 datetime.fromisoformat(k): [float(v[0]), float(v[1])]
@@ -218,19 +334,38 @@ class DayRecord:
                 for k, v in data.get("production", {}).items()
             },
         )
+        if "runs" not in data:
+            for snapshot in record.profiles.values():
+                record.sunny.update(h for h, v in snapshot.hours.items() if v > 0)
+                if snapshot.day_class in CLASSES:
+                    record.runs.setdefault(
+                        snapshot.run,
+                        RunRecord(
+                            DayForecast(
+                                round(snapshot.total, 1),
+                                None,
+                                None,
+                                snapshot.day_class,
+                            ),
+                            snapshot.factor,
+                        ),
+                    )
+        return record
 
 
 @dataclass(frozen=True)
 class Sample:
-    """The error of the forecast of one day and lead."""
+    """The error of the forecasts of one day, lead and class."""
 
     day: date
     lead: str
     day_class: str
-    forecast: float  # Wh/m²
+    forecast: float  # Wh/m², median of the runs.
     measured: float  # Wh/m²
-    # The factor applied when the forecast was taken.
+    # The factor applied to the runs (median).
     factor: float
+    # Share of the runs of the lead in this class: a day counts once.
+    share: float = 1.0
 
     @property
     def ratio(self) -> float:
@@ -238,26 +373,33 @@ class Sample:
         return self.measured / self.forecast
 
 
-def samples(records: Iterable[DayRecord]) -> list[Sample]:
+def samples(records: Iterable[DayRecord], zone: tzinfo) -> list[Sample]:
     """Return the samples of the complete days of the records."""
     result: list[Sample] = []
     for record in records:
         measured = record.measured_total()
         if measured is None:
             continue
-        for lead, snapshot in record.snapshots.items():
-            if snapshot.total < MIN_FORECAST:
-                continue
-            result.append(
-                Sample(
-                    record.day,
-                    lead,
-                    snapshot.day_class,
-                    snapshot.total,
-                    measured,
-                    snapshot.factor,
+        by_lead: dict[str, list[RunRecord]] = {}
+        for run, forecast in record.runs.items():
+            if forecast.forecast.total >= MIN_FORECAST:
+                by_lead.setdefault(lead_of(record.day, run, zone), []).append(forecast)
+        for lead, runs in by_lead.items():
+            classes: dict[str, list[RunRecord]] = {}
+            for run_record in runs:
+                classes.setdefault(run_record.forecast.day_class, []).append(run_record)
+            for day_class, chosen in classes.items():
+                result.append(
+                    Sample(
+                        record.day,
+                        lead,
+                        day_class,
+                        statistics.median(r.forecast.total for r in chosen),
+                        measured,
+                        statistics.median(r.factor for r in chosen),
+                        len(chosen) / len(runs),
+                    )
                 )
-            )
     return result
 
 
@@ -302,6 +444,8 @@ class Factor:
     quantiles: dict[str, float]
     effective_days: float
     days: int
+    # The forecast of the day by the run shown.
+    forecast: DayForecast | None = None
 
 
 def _shrink(ratio: float, effective_days: float) -> float:
@@ -316,6 +460,7 @@ def correction_factor(
     day_class: str,
     lead: str,
     correction: str,
+    forecast: DayForecast | None = None,
 ) -> Factor:
     """Return the factor for the forecast of a day of a class and lead."""
     chosen = [
@@ -323,7 +468,7 @@ def correction_factor(
         for s in all_samples
         if s.lead == lead and s.day_class == day_class and s.day < today
     ]
-    weights = [weight(s.day, day, today) for s in chosen]
+    weights = [weight(s.day, day, today) * s.share for s in chosen]
     total = sum(weights)
     if total <= 0:
         quantiles = {name: 1.0 for name in QUANTILES}
@@ -343,7 +488,8 @@ def correction_factor(
         lead=lead,
         quantiles=quantiles,
         effective_days=round(effective, 1),
-        days=len(chosen),
+        days=len({s.day for s in chosen}),
+        forecast=forecast,
     )
 
 
@@ -365,36 +511,29 @@ def forecast_error(
     """Return the error of the forecasts of the last ERROR_DAYS days."""
     first = today - timedelta(days=ERROR_DAYS)
     chosen = [s for s in all_samples if s.lead == lead and first <= s.day < today]
-    measured = sum(s.measured for s in chosen)
+    days = len({s.day for s in chosen})
+    measured = sum(s.measured * s.share for s in chosen)
     if not chosen or measured <= 0:
-        return ForecastError(len(chosen), None, None, None)
-    raw = sum(abs(s.forecast - s.measured) for s in chosen)
-    corrected = sum(abs(s.forecast * s.factor - s.measured) for s in chosen)
-    reached = sum(1 for s in chosen if s.measured >= s.forecast * s.factor)
+        return ForecastError(days, None, None, None)
+    raw = sum(abs(s.forecast - s.measured) * s.share for s in chosen)
+    corrected = sum(abs(s.forecast * s.factor - s.measured) * s.share for s in chosen)
+    reached = sum(s.share for s in chosen if s.measured >= s.forecast * s.factor)
     return ForecastError(
-        days=len(chosen),
+        days=days,
         raw_error=round(100 * raw / measured, 1),
         corrected_error=round(100 * corrected / measured, 1),
-        reached=round(100 * reached / len(chosen), 1),
+        reached=round(100 * reached / sum(s.share for s in chosen), 1),
     )
 
 
-def due_lead(day: date, local_now: datetime) -> str | None:
-    """Return the lead whose forecast of a day is to be taken now, if any."""
+def due_profile(day: date, local_now: datetime) -> str | None:
+    """Return the profile of a day to be taken now, if any."""
     today = local_now.date()
-    if day == today + timedelta(days=1) and AHEAD_HOURS[0] <= local_now.hour:
-        return AHEAD
+    if day == today + timedelta(days=1) and EVENING_HOURS[0] <= local_now.hour:
+        return PROFILE_EVENING
     if day == today and MORNING_HOURS[0] <= local_now.hour < MORNING_HOURS[1]:
-        return MORNING
+        return PROFILE_MORNING
     return None
-
-
-def lead_of(day: date, local_now: datetime) -> str:
-    """Return the lead whose factor applies to the forecast of a day now."""
-    today = local_now.date()
-    if day < today or (day == today and local_now.hour >= MORNING_HOURS[0]):
-        return MORNING
-    return AHEAD
 
 
 def measurement_hour(measured: datetime) -> datetime:

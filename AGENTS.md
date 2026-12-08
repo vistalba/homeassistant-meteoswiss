@@ -27,7 +27,7 @@ waits until that library version is on PyPI.
 | `config_flow.py` | setup (3 steps), reconfiguration, options, YAML import; subentry flows of the solar forecast and the PV planes |
 | `solar.py` | position of the sun and PV yield of an hour; pure functions, no Home Assistant |
 | `solar_coordinator.py` | solar forecast of an entry: new runs, checksums, stored forecast with 30 days of history, energy of the planes, repair issues |
-| `correction.py` | correction of the PV forecast by the weather situation (beta): day records, weather classes, weighted quantiles; pure functions, no Home Assistant |
+| `correction.py` | correction of the PV forecast by the weather situation (beta): day records, runs and their leads, weather classes, weighted quantiles; pure functions, no Home Assistant |
 | `solar_history.py` | records of the correction, one store per year, ten years |
 | `solar_sensor.py` | sensors of the solar forecast device and of each PV plane |
 | `energy.py` | forecast production of the energy dashboard |
@@ -133,9 +133,15 @@ waits until that library version is on PyPI.
 - **Fog** (Hochnebel): the radiation forecast often expects two to three
   times the measured radiation on fog days of the Swiss Plateau (recorded
   in December 2026 at Grenchen and Koppigen), also the day before.  The
-  forecast correction (`correction.py`) learns this per weather class from
-  the records of the entry; the ten-minute radiation of a station
-  (`gre000z0`) is the mean of the ten minutes **before** its time.
+  forecast correction (`correction.py`) learns this per weather class and
+  lead from the records of the entry; the ten-minute radiation of a
+  station (`gre000z0`) is the mean of the ten minutes **before** its time.
+  The radiation forecast does not show fog, but the low cloud cover
+  (`nprolohs`) and the weather symbol (`jww003i0`) of the local forecast
+  do; their files are sorted by point ID as a number, not as text like
+  the radiation files (the library knows both orders).  Correct a run by
+  what runs of the same lead missed: a run of the morning that already
+  sees the fog must not get the factor of the day before.
 - Record new test data from the real services into `tests/fixtures`
   (with the time of recording); do not invent answers.  To compare two
   formats, record them at the same time, with a different URL each.

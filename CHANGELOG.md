@@ -22,10 +22,16 @@ forecast or a PV plane is added.
 - Repair issues when the solar forecast is outdated or the chosen point
   no longer exists.
 - **Beta:** correction of the PV forecast by the weather situation.  The
-  solar forecast records, per day, the forecast of the evening before
-  and of the morning and the radiation measured at the weather station
-  (up to ten years), and learns from it a factor per weather class (fog,
-  overcast, mixed, sunny), weighted by season and age.  Setting
+  solar forecast records, per day, the forecast of each run from 48
+  hours before the day, the hourly forecast of the evening before and of
+  the morning, and the radiation measured at the weather station (up to
+  ten years), and learns from it a factor per weather class (fog,
+  overcast, mixed, sunny) and lead (days ahead, day before, morning,
+  intraday), weighted by season and age.  The factor of a day is that of
+  the class and lead of the run shown, so a forecast within the day is
+  not corrected twice.  Fog is recognized by the low cloud cover and the
+  fog symbols of the local forecast, downloaded for the forecast point
+  once the records start.  Setting
   *Expected*, *Cautious* (default) or *Pessimistic* chooses the 50 %,
   30 % or 10 % quantile; *Off* records only.  Diagnostic sensors show
   the factors, the recorded days and the forecast error; the
