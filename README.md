@@ -293,7 +293,7 @@ network do not), the integration records for each day:
   station cannot see.
 
 The records stay on your Home Assistant, at most ten years, in a file
-per year of about half a megabyte.  They are recorded whether the
+per year of less than one megabyte.  They are recorded whether the
 correction is on or off, so you can turn it on later with the history.
 Deleting the entry deletes them; deleting only the solar forecast does
 not.

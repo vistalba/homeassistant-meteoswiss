@@ -137,7 +137,11 @@ separately.
   run, weather symbol of the app, class, factor and low cloud cover; the
   ten-minute global radiation of the weather station, summed per UTC
   hour; optionally the produced energy per hour (from a meter sensor,
-  read at the start of each hour, resets handled).  Records of 1.7.0b2
+  read at the start of each hour, resets handled).  Stored compactly,
+  as Home Assistant writes a list one value per line: values by the hour
+  as series (one string from the record's first hour, `-` for none),
+  runs and leads as one string each; a year takes less than one megabyte
+  (`test_a_year_of_records_takes_less_than_a_megabyte`).  Records of 1.7.0b2
   (profiles only) get their runs and sunny hours from the profiles.
 * The low cloud cover (`nprolohs`) and the three-hour weather symbol
   (`jww003i0`) of the point are downloaded with the radiation once the

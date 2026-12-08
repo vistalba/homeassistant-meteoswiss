@@ -1,9 +1,10 @@
 """Records of the solar forecast for its correction: one store per year.
 
-Each local day keeps the forecast of the evening before and of the
-morning, the global radiation measured at the weather station and,
-optionally, the produced energy.  Days older than ten years are dropped;
-a year of records takes about half a megabyte.
+Each local day keeps the forecasts of the runs, the hourly forecast of
+the evening before and of the morning, the global radiation measured at
+the weather station and, optionally, the produced energy.  Days older
+than ten years are dropped; a year of records takes less than one
+megabyte (see DayRecord.as_dict).
 """
 
 from __future__ import annotations

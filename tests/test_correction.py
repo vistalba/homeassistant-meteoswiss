@@ -265,6 +265,101 @@ def test_record_round_trip() -> None:
     assert DayRecord.from_dict(day.as_dict()) == day
 
 
+def test_stored_record() -> None:
+    """Values by the hour are stored as series from the first hour."""
+    day = DayRecord(
+        DAY,
+        "GRE",
+        runs={RUN_MORNING: RunRecord(DayForecast(900.0, 0.8, None, FOG), 0.5)},
+        sunny={HOURS[0], HOURS[1]},
+        profiles={
+            PROFILE_MORNING: Snapshot(
+                taken_at=RUN_MORNING,
+                run=RUN_MORNING,
+                icon=27,
+                day_class=FOG,
+                factor=0.5,
+                hours={HOURS[0]: 12.0, HOURS[1]: 101.25},
+                low_cloud={HOURS[1]: 0.875},
+            )
+        },
+        measured={
+            datetime(2026, 12, 5, 6, tzinfo=UTC): [0.0, 6.0],
+            HOURS[1]: [612.34, 5.0],
+        },
+        production={HOURS[0]: 1500.0},
+    )
+    assert day.as_dict() == {
+        "day": "2026-12-05",
+        "station": "GRE",
+        "first": "2026-12-05T06:00:00+00:00",
+        "runs": {"2026-12-05T05:00:00+00:00": "900 0.8 - fog 0.5"},
+        "leads": [],
+        "sunny": "- 1 1",
+        "profiles": {
+            PROFILE_MORNING: {
+                "taken_at": "2026-12-05T05:00:00+00:00",
+                "run": "2026-12-05T05:00:00+00:00",
+                "icon": 27,
+                "class": FOG,
+                "factor": 0.5,
+                "radiation": "- 12 101.2",
+                "low_cloud": "- - 0.88",
+            }
+        },
+        "measured": "0 - 612.3",
+        "measured_count": "6 - 5",
+        "production": "- 1500",
+    }
+    restored = DayRecord.from_dict(day.as_dict())
+    assert restored.measured[HOURS[1]] == [612.3, 5.0]
+    assert restored.profiles[PROFILE_MORNING].low_cloud == {HOURS[1]: 0.88}
+
+
+def test_stored_empty_record() -> None:
+    day = DayRecord(DAY)
+    data = day.as_dict()
+    assert data["first"] is None
+    assert data["measured"] == ""
+    assert DayRecord.from_dict(data) == day
+
+
+def test_stored_day_of_25_hours() -> None:
+    """The last Sunday of October has 25 hours (CEST to CET)."""
+    start = day_start(date(2026, 10, 25), ZURICH)
+    hours = [start + timedelta(hours=i) for i in range(25)]
+    day = DayRecord(
+        date(2026, 10, 25), measured={h: [float(i), 6.0] for i, h in enumerate(hours)}
+    )
+    assert DayRecord.from_dict(day.as_dict()) == day
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"measured": "1 2"},  # Counts of one hour, sums of two.
+        {"first": None},  # Series without their first hour.
+        {"measured": " ".join(["1"] * 26), "measured_count": " ".join(["6"] * 26)},
+        {"production": "1 x"},
+        {"sunny": "1,1"},
+        {"leads": ["morning 900 - - fog 1"]},
+        {"leads": ["soon 900 - - fog 1 1"]},
+        {"leads": [["morning", 900]]},
+        {"runs": {"2026-12-05T05:00:00+00:00": "1 2"}},
+        {"runs": {"2026-12-05T05:00:00+00:00": "900 - - rain 1"}},
+        {"runs": {"2026-12-05T05:00:00+00:00": [900, None, None, "fog", 1]}},
+    ],
+)
+def test_stored_record_invalid(change: dict[str, object]) -> None:
+    data = {
+        **DayRecord(DAY, measured={HOURS[0]: [6.0, 6.0]}).as_dict(),
+        "production": "1",
+        **change,
+    }
+    with pytest.raises((KeyError, ValueError)):
+        DayRecord.from_dict(data)
+
+
 def test_record_of_the_first_beta() -> None:
     """Records of 1.7.0b2 have profiles only: runs and sunny hours follow."""
     old = {
@@ -316,11 +411,7 @@ def test_record_from_minimal_data() -> None:
         {},
         {"day": "5.12.2026"},
         {"day": "2026-12-05", "measured": {"x": [1, 1]}},
-        {"day": "2026-12-05", "runs": {"2026-12-05T05:00:00+00:00": [1, 2]}},
-        {
-            "day": "2026-12-05",
-            "runs": {"2026-12-05T05:00:00+00:00": [900, None, None, "rain", 1]},
-        },
+        {"day": "2026-12-05", "snapshots": {"ahead": {"run": "x"}}},
     ],
 )
 def test_record_from_invalid_data(data: dict[str, object]) -> None:
@@ -393,19 +484,6 @@ def test_compacted_record_gives_the_same_samples() -> None:
 def test_lead_forecasts_without_runs() -> None:
     assert lead_forecasts(DAY, {}, ZURICH) == []
     assert record(runs={}).lead_forecasts(ZURICH) == []
-
-
-@pytest.mark.parametrize(
-    "lead",
-    [
-        ["soon", "fog", 900, None, None, 1, 1],
-        ["morning", "rain", 900, None, None, 1, 1],
-        ["morning", "fog", 900, None, None, 1],
-    ],
-)
-def test_invalid_lead_forecast(lead: list[object]) -> None:
-    with pytest.raises(ValueError):
-        DayRecord.from_dict({"day": "2026-12-05", "leads": [lead]})
 
 
 def test_samples_skip_incomplete_days() -> None:

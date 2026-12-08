@@ -5,11 +5,13 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.json import prepare_save_json
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -31,10 +33,13 @@ from custom_components.meteoswiss.correction import (
     MORNING,
     PROFILE_EVENING,
     PROFILE_MORNING,
+    RECORD_HOURS,
     RUNS_KEEP_DAYS,
     DayForecast,
     DayRecord,
     RunRecord,
+    Snapshot,
+    day_start,
 )
 from custom_components.meteoswiss.diagnostics import (
     async_get_config_entry_diagnostics,
@@ -61,6 +66,7 @@ from .solar_helpers import (
 TODAY = date(2026, 12, 5)
 RUN_05 = datetime(2026, 12, 5, 5, tzinfo=UTC)
 HISTORY_KEY = "meteoswiss.solar_history.{}"
+HOUR = timedelta(hours=1)
 
 
 @pytest.fixture(autouse=True)
@@ -759,23 +765,40 @@ async def test_records_of_the_previous_beta_are_used(
     await hass.config_entries.async_remove(entry.entry_id)
 
     entry = solar_entry(hass)
-    stored(hass_storage, entry.entry_id, past_days(day_class, 0.3))
-    key = f"{HISTORY_KEY.format(entry.entry_id)}.2026"
-    for record in hass_storage[key]["data"]["records"]:
-        noon = record["sunny"][0]
-        runs = record.pop("runs")
-        del record["sunny"]
-        record["snapshots"] = {
+    stored(hass_storage, entry.entry_id, [])
+    b2_records = []
+    for record in past_days(day_class, 0.3):
+        (noon,) = record.sunny
+        snapshots = {
             name: {
-                "taken_at": run,
-                "run": run,
+                "taken_at": run.isoformat(),
+                "run": run.isoformat(),
                 "icon": None,
                 "class": day_class,
                 "factor": 1.0,
-                "hours": {noon: 500.0},
+                "hours": {noon.isoformat(): 500.0},
             }
-            for name, run in zip((PROFILE_EVENING, PROFILE_MORNING), runs, strict=True)
+            for name, run in zip(
+                (PROFILE_EVENING, PROFILE_MORNING), sorted(record.runs), strict=True
+            )
         }
+        b2_records.append(
+            {
+                "day": record.day.isoformat(),
+                "station": "GRE",
+                "snapshots": snapshots,
+                "measured": {k.isoformat(): v for k, v in record.measured.items()},
+                "production": {},
+            }
+        )
+    key = HISTORY_KEY.format(entry.entry_id)
+    hass_storage[key]["data"]["years"] = [2026]
+    hass_storage[f"{key}.2026"] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": f"{key}.2026",
+        "data": {"records": b2_records},
+    }
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     factor = solar(entry).data.factors[TODAY]
@@ -821,3 +844,54 @@ async def test_runs_of_old_days_are_reduced(
     await hass.async_block_till_done()
     assert records[kept].runs == {}
     assert len(records[kept].leads) == 2
+
+
+def test_a_year_of_records_takes_less_than_a_megabyte() -> None:
+    """As the README says, written as Home Assistant writes its stores.
+
+    The largest records: every hour measured and produced, both profiles,
+    the runs of every hour in two classes, those of 30 days kept.
+    """
+    zone = ZoneInfo("Europe/Zurich")
+    records = []
+    first = date(2026, 1, 1)
+    for index in range(365):
+        day = first + timedelta(days=index)
+        start = day_start(day, zone)
+        length = round((day_start(day + timedelta(days=1), zone) - start) / HOUR)
+        hours = [start + timedelta(hours=h) for h in range(length)]
+        runs = {
+            start - timedelta(hours=RECORD_HOURS - h): RunRecord(
+                DayForecast(6543.2, 0.62, 0.25, ("fog", "mixed")[h % 2]), 0.873
+            )
+            for h in range(RECORD_HOURS + length)
+        }
+        profiles = {
+            name: Snapshot(
+                start,
+                start,
+                35,
+                "mixed",
+                0.873,
+                dict.fromkeys(hours, 512.3),
+                dict.fromkeys(hours, 0.62),
+            )
+            for name in (PROFILE_EVENING, PROFILE_MORNING)
+        }
+        record = DayRecord(
+            day,
+            "GRE",
+            runs=runs,
+            sunny=set(hours[6:20]),
+            profiles=profiles,
+            measured={h: [3012.4, 6.0] for h in hours},
+            production=dict.fromkeys(hours, 1234.5),
+        )
+        if index < 365 - RUNS_KEEP_DAYS:
+            record.compact(zone)
+        records.append(record.as_dict())
+    key = HISTORY_KEY.format("01KCX9F2N8TQ7Z3R5V6W8Y0A1B") + ".2026"
+    _, data = prepare_save_json(
+        {"version": 1, "minor_version": 1, "key": key, "data": {"records": records}}
+    )
+    assert len(data) < 1_000_000
