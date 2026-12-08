@@ -129,7 +129,9 @@ separately.
   48 hours before its local midnight until its end (radiation of the
   day, mean low cloud cover and share of fog symbols while the sun is
   up, class, applied factor), recorded once per run and only when the
-  run covers the whole day; `sunny`, the hours any run forecast sun in;
+  run covers the whole day; after 30 days (`RUNS_KEEP_DAYS`) reduced to
+  `leads`, per lead and class the medians of the runs and their share,
+  all the samples need (checked at load and every hour); `sunny`, the hours any run forecast sun in;
   the hourly profiles of the evening before (`ahead`, from 18:00 local
   until midnight) and of the morning (`morning`, 07:00 to 09:00), with
   run, weather symbol of the app, class, factor and low cloud cover; the

@@ -122,6 +122,10 @@ def test_values_of_the_forecast_correction() -> None:
     assert f"from {correction.RECORD_HOURS} hours before the day" in _row(
         "Forecasts of a day recorded"
     )
+    assert f"| {correction.RUNS_KEEP_DAYS} days, then their medians" in _row(
+        "Single forecasts of a day kept"
+    )
+    assert f"After {correction.RUNS_KEEP_DAYS} days only" in README
     assert f"until {correction.MORNING_UNTIL}:00 of the day" in _row("Lead *Morning*")
     assert f"the day itself, until {correction.MORNING_UNTIL}:00" in README
     evening = _row("Forecast of the evening before recorded hour by hour")

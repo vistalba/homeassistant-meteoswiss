@@ -30,6 +30,7 @@ from custom_components.meteoswiss.correction import (
     SUNNY,
     DayForecast,
     DayRecord,
+    LeadForecast,
     RunRecord,
     Sample,
     Snapshot,
@@ -39,6 +40,7 @@ from custom_components.meteoswiss.correction import (
     day_start,
     due_profile,
     forecast_error,
+    lead_forecasts,
     lead_of,
     measurement_hour,
     samples,
@@ -355,6 +357,55 @@ def test_samples() -> None:
     assert fog.ratio == pytest.approx(270 / 800)
     assert found[(DAY_BEFORE, SUNNY)].share == 0.25
     assert found[(MORNING, OVERCAST)].ratio == pytest.approx(1)
+
+
+def test_compacted_record_gives_the_same_samples() -> None:
+    runs = {
+        RUN_DAYS_AHEAD: run(1000.0, SUNNY),
+        RUN_DAY_BEFORE: run(900.0, factor=0.71),
+        RUN_DAY_BEFORE + timedelta(hours=1): RunRecord(
+            DayForecast(700.0, None, None, FOG), 0.5
+        ),
+        RUN_DAY_BEFORE + timedelta(hours=2): RunRecord(
+            DayForecast(800.0, 0.6, 1.0, FOG), 0.7
+        ),
+        RUN_MORNING: run(270.0, OVERCAST),
+        RUN_INTRADAY: run(MIN_FORECAST - 1, OVERCAST),
+    }
+    day = record(measured=30, runs=dict(runs))
+    before = samples([day], ZURICH)
+    assert day.compact(ZURICH)
+    assert day.runs == {}
+    assert samples([day], ZURICH) == before
+    assert not day.compact(ZURICH)  # Once.
+    fog = next(lead for lead in day.leads if lead.forecast.day_class == FOG)
+    # Medians of the runs that know the values.
+    assert fog == LeadForecast(DAY_BEFORE, DayForecast(800.0, 0.7, 0.5, FOG), 0.7, 1.0)
+    assert [(lead.lead, lead.forecast.day_class) for lead in day.leads] == [
+        (DAYS_AHEAD, SUNNY),
+        (DAY_BEFORE, FOG),
+        (MORNING, OVERCAST),
+    ]
+    # Kept through storing.
+    assert DayRecord.from_dict(day.as_dict()) == day
+
+
+def test_lead_forecasts_without_runs() -> None:
+    assert lead_forecasts(DAY, {}, ZURICH) == []
+    assert record(runs={}).lead_forecasts(ZURICH) == []
+
+
+@pytest.mark.parametrize(
+    "lead",
+    [
+        ["soon", "fog", 900, None, None, 1, 1],
+        ["morning", "rain", 900, None, None, 1, 1],
+        ["morning", "fog", 900, None, None, 1],
+    ],
+)
+def test_invalid_lead_forecast(lead: list[object]) -> None:
+    with pytest.raises(ValueError):
+        DayRecord.from_dict({"day": "2026-12-05", "leads": [lead]})
 
 
 def test_samples_skip_incomplete_days() -> None:

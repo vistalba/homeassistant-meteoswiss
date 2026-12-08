@@ -15,6 +15,9 @@ one of the same morning.  The integration records, for each local day,
   morning (profiles, for later analyses);
 - the global radiation measured by the weather station of the entry.
 
+After RUNS_KEEP_DAYS days the runs of a day are reduced to what the
+samples need: per lead and class their medians and their share.
+
 Each complete day gives samples: the ratio of the measured to the
 forecast radiation of the day, for a lead (how long before the day the
 run was made) and a weather class.  A day gives at most one sample per
@@ -105,6 +108,9 @@ MIN_HOUR_VALUES = 2
 KEEP_DAYS = 3653
 # Days of the forecast error.
 ERROR_DAYS = 30
+# Days after which the runs of a day are kept only as their medians per
+# lead and class.
+RUNS_KEEP_DAYS = 30
 
 YEAR_DAYS = 365.25
 
@@ -219,6 +225,77 @@ class RunRecord:
         )
 
 
+@dataclass(frozen=True)
+class LeadForecast:
+    """The runs of a lead in one class: their medians and their share."""
+
+    lead: str
+    forecast: DayForecast
+    factor: float
+    # Share of the runs of the lead in this class.
+    share: float
+
+    def as_list(self) -> list[Any]:
+        f = self.forecast
+        return [
+            self.lead,
+            f.day_class,
+            f.total,
+            f.low_cloud,
+            f.fog_symbols,
+            self.factor,
+            self.share,
+        ]
+
+    @classmethod
+    def from_list(cls, data: list[Any]) -> LeadForecast:
+        lead, day_class, total, low_cloud, fog_symbols, factor, share = data
+        if lead not in LEADS:
+            raise ValueError(f"unknown lead {lead!r}")
+        run = RunRecord.from_list([total, low_cloud, fog_symbols, day_class, factor])
+        return cls(str(lead), run.forecast, run.factor, float(share))
+
+
+def _median(values: list[float | None]) -> float | None:
+    known = [v for v in values if v is not None]
+    return round(statistics.median(known), 2) if known else None
+
+
+def lead_forecasts(
+    day: date, runs: Mapping[datetime, RunRecord], zone: tzinfo
+) -> list[LeadForecast]:
+    """Return the forecasts of a day per lead and class, from its runs.
+
+    Runs that forecast less than MIN_FORECAST are left out.
+    """
+    by_lead: dict[str, list[RunRecord]] = {}
+    for run, run_record in sorted(runs.items()):
+        if run_record.forecast.total >= MIN_FORECAST:
+            by_lead.setdefault(lead_of(day, run, zone), []).append(run_record)
+    result: list[LeadForecast] = []
+    for lead in LEADS:
+        lead_runs = by_lead.get(lead, [])
+        for day_class in CLASSES:
+            chosen = [r for r in lead_runs if r.forecast.day_class == day_class]
+            if not chosen:
+                continue
+            forecast = DayForecast(
+                round(statistics.median(r.forecast.total for r in chosen), 1),
+                _median([r.forecast.low_cloud for r in chosen]),
+                _median([r.forecast.fog_symbols for r in chosen]),
+                day_class,
+            )
+            result.append(
+                LeadForecast(
+                    lead,
+                    forecast,
+                    round(statistics.median(r.factor for r in chosen), 3),
+                    round(len(chosen) / len(lead_runs), 3),
+                )
+            )
+    return result
+
+
 @dataclass
 class Snapshot:
     """The forecast of a day, hour by hour, as it was known at a time."""
@@ -248,6 +325,8 @@ class DayRecord:
     station: str | None = None
     # Forecasts by the time of their run.
     runs: dict[datetime, RunRecord] = field(default_factory=dict)
+    # The runs of a past day, reduced (see compact).
+    leads: list[LeadForecast] = field(default_factory=list)
     # Hours (starts) in which some run forecast sun.
     sunny: set[datetime] = field(default_factory=set)
     profiles: dict[str, Snapshot] = field(default_factory=dict)
@@ -269,12 +348,27 @@ class DayRecord:
                 return None
         return sum(total / count for total, count in self.measured.values() if count)
 
+    def lead_forecasts(self, zone: tzinfo) -> list[LeadForecast]:
+        """Return the forecasts of the day per lead and class."""
+        if not self.runs:
+            return list(self.leads)
+        return lead_forecasts(self.day, self.runs, zone)
+
+    def compact(self, zone: tzinfo) -> bool:
+        """Keep only the forecasts per lead and class; return if changed."""
+        if not self.runs:
+            return False
+        self.leads = self.lead_forecasts(zone)
+        self.runs = {}
+        return True
+
     def as_dict(self) -> dict[str, Any]:
         """Return the record as JSON data."""
         return {
             "day": self.day.isoformat(),
             "station": self.station,
             "runs": {k.isoformat(): v.as_list() for k, v in sorted(self.runs.items())},
+            "leads": [lead.as_list() for lead in self.leads],
             "sunny": sorted(k.isoformat() for k in self.sunny),
             "snapshots": {
                 name: {
@@ -306,6 +400,7 @@ class DayRecord:
                 datetime.fromisoformat(k): RunRecord.from_list(v)
                 for k, v in data.get("runs", {}).items()
             },
+            leads=[LeadForecast.from_list(v) for v in data.get("leads", [])],
             sunny={datetime.fromisoformat(k) for k in data.get("sunny", [])},
             profiles={
                 str(name): Snapshot(
@@ -380,26 +475,18 @@ def samples(records: Iterable[DayRecord], zone: tzinfo) -> list[Sample]:
         measured = record.measured_total()
         if measured is None:
             continue
-        by_lead: dict[str, list[RunRecord]] = {}
-        for run, forecast in record.runs.items():
-            if forecast.forecast.total >= MIN_FORECAST:
-                by_lead.setdefault(lead_of(record.day, run, zone), []).append(forecast)
-        for lead, runs in by_lead.items():
-            classes: dict[str, list[RunRecord]] = {}
-            for run_record in runs:
-                classes.setdefault(run_record.forecast.day_class, []).append(run_record)
-            for day_class, chosen in classes.items():
-                result.append(
-                    Sample(
-                        record.day,
-                        lead,
-                        day_class,
-                        statistics.median(r.forecast.total for r in chosen),
-                        measured,
-                        statistics.median(r.factor for r in chosen),
-                        len(chosen) / len(runs),
-                    )
+        for lead in record.lead_forecasts(zone):
+            result.append(
+                Sample(
+                    record.day,
+                    lead.lead,
+                    lead.forecast.day_class,
+                    lead.forecast.total,
+                    measured,
+                    lead.factor,
+                    lead.share,
                 )
+            )
     return result
 
 

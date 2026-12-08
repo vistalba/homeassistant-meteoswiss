@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
-from .correction import KEEP_DAYS, DayRecord, Sample, samples
+from .correction import KEEP_DAYS, RUNS_KEEP_DAYS, DayRecord, Sample, samples
 
 _LOGGER = logging.getLogger(__package__)
 
@@ -54,7 +54,7 @@ class SolarHistory:
             )
         return self._years[year]
 
-    async def async_load(self, today: date) -> None:
+    async def async_load(self, today: date, zone: tzinfo) -> None:
         """Load the records, dropping those older than ten years."""
         meta = await self._meta.async_load() or {}
         oldest = today - timedelta(days=KEEP_DAYS)
@@ -84,6 +84,14 @@ class SolarHistory:
             _LOGGER.warning("Ignoring the state of the solar records: %r", exc)
         if len(self._years) != len(years):
             await self._meta.async_save(self._meta_data())
+        self.compact(today, zone)
+
+    def compact(self, today: date, zone: tzinfo) -> None:
+        """Reduce the runs of the days older than RUNS_KEEP_DAYS."""
+        last = today - timedelta(days=RUNS_KEEP_DAYS)
+        for day, record in self.records.items():
+            if day < last and record.compact(zone):
+                self.changed(day)
 
     def record(self, day: date, station: str | None = None) -> DayRecord:
         """Return the record of a day, a new one if there is none."""

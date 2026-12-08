@@ -27,7 +27,8 @@ forecast or a PV plane is added.
   the morning, and the radiation measured at the weather station (up to
   ten years), and learns from it a factor per weather class (fog,
   overcast, mixed, sunny) and lead (days ahead, day before, morning,
-  intraday), weighted by season and age.  The factor of a day is that of
+  intraday), weighted by season and age.  After 30 days the runs of a
+  day are reduced to their medians per lead and class.  The factor of a day is that of
   the class and lead of the run shown, so a forecast within the day is
   not corrected twice.  Fog is recognized by the low cloud cover and the
   fog symbols of the local forecast, downloaded for the forecast point

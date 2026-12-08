@@ -31,6 +31,7 @@ from custom_components.meteoswiss.correction import (
     MORNING,
     PROFILE_EVENING,
     PROFILE_MORNING,
+    RUNS_KEEP_DAYS,
     DayForecast,
     DayRecord,
     RunRecord,
@@ -781,3 +782,42 @@ async def test_records_of_the_previous_beta_are_used(
     assert factor.lead == MORNING
     assert factor.days == 40
     assert 0.3 < factor.value < 0.5
+
+
+async def test_runs_of_old_days_are_reduced(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """After 30 days only the medians per lead and class are kept."""
+    await hass.config.async_set_time_zone("Europe/Zurich")
+    entry = solar_entry(hass)
+    stored(hass_storage, entry.entry_id, past_days("fog", 0.3))
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    records = solar(entry).history.records
+    kept = TODAY - timedelta(days=RUNS_KEEP_DAYS)
+    assert len(records[kept].runs) == 2
+    assert records[kept].leads == []
+    reduced = records[kept - timedelta(days=1)]
+    assert reduced.runs == {}
+    assert [(lead.lead, lead.share) for lead in reduced.leads] == [
+        (DAY_BEFORE, 1.0),
+        (MORNING, 1.0),
+    ]
+    # Saved so.
+    freezer.tick(timedelta(seconds=SAVE_DELAY + 1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    key = f"{HISTORY_KEY.format(entry.entry_id)}.2026"
+    saved = {r["day"]: r for r in hass_storage[key]["data"]["records"]}
+    assert saved[reduced.day.isoformat()]["runs"] == {}
+    assert len(saved[reduced.day.isoformat()]["leads"]) == 2
+
+    # A day later, at the start of an hour, the next day is reduced.
+    freezer.move_to("2026-12-06T00:00:01+00:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert records[kept].runs == {}
+    assert len(records[kept].leads) == 2
