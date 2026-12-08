@@ -15,7 +15,7 @@
     ],
     "quality_scale": "silver",
     "requirements": [
-        "hamsclientfork@https://github.com/vistalba/hamsclientfork/archive/4ab31ff577eb3909b5d78e6ac8c5b136bf3a66b2.zip"
+        "hamsclientfork@https://github.com/vistalba/hamsclientfork/archive/bd8a40321c0dcbaa3bdac7ac95ce541a775e1e0b.zip"
     ],
-    "version": "1.7.0b2"
+    "version": "1.7.0b3"
 }
