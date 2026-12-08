@@ -278,10 +278,14 @@ is not random: it depends on the weather situation and the season.
 station that measures radiation (the stations of the precipitation
 network do not), the integration records for each day:
 
-* the forecast of the day as it was the evening before (taken at 18:00,
-  or later until midnight if Home Assistant was not running) and in the
-  morning (taken at 07:00, or until 09:00): the radiation of each hour,
-  the weather symbol of the day and the correction then applied;
+* the forecast of the day by each hourly run of MeteoSwiss from 48
+  hours before the day until its end: the radiation of the day, the low
+  cloud cover and the share of fog symbols while the sun is up, the
+  weather class and the correction then applied;
+* the forecast hour by hour as it was the evening before (taken at
+  18:00, or later until midnight if Home Assistant was not running) and
+  in the morning (taken at 07:00, or until 09:00), with the weather
+  symbol of the day and the low cloud cover of each hour;
 * the global radiation your weather station measured, every ten
   minutes, summed per hour;
 * optionally, the energy your PV system produced per hour, if you
@@ -295,21 +299,38 @@ correction is on or off, so you can turn it on later with the history.
 Deleting the entry deletes them; deleting only the solar forecast does
 not.
 
-**How the factor is learned.**  Each recorded day with all its sunny
-hours measured gives a sample per forecast (evening, morning): the
-measured radiation of the day divided by the forecast one.  Days with
-less than 0.1 kWh/m² forecast are left out.  Each day is put into one of
-four weather classes:
+To learn the fog, the solar forecast downloads two more parameters of
+the local forecasts, the low cloud cover and the weather symbol of
+three hours, once the records start; like the radiation, only the rows
+of the forecast point.
+
+**How the factor is learned.**  Each forecast belongs to a lead, its
+time before the day:
+
+| Lead | Runs |
+|---|---|
+| Days ahead | 24 hours or more before the local midnight that starts the day |
+| Day before | less than 24 hours before it |
+| Morning | the day itself, until 10:00 |
+| Intraday | the day itself, from 10:00 |
+
+and each forecast to one of four weather classes:
 
 | Class | When |
 |---|---|
-| Fog | the weather symbol of MeteoSwiss for the day is fog or low stratus |
+| Fog | the low cloud cover while the sun is up is 60 % or more and the day not overcast, or half the weather symbols are fog; without these values, the symbol of the day is fog or low stratus |
 | Overcast | the forecast radiation of the day is below 35 % of a clear sky |
 | Mixed | between 35 % and 65 % of a clear sky |
 | Sunny | at least 65 % of a clear sky |
 
-To correct a day, the integration takes the samples of the same class
-and the same forecast time (evening or morning) and weights them:
+Each recorded day with all its sunny hours measured gives a sample per
+lead and class: the measured radiation of the day divided by the
+forecast one, the median of the runs.  If the runs of a lead disagree on
+the class, each class gets its share of the day, so a day counts once.
+Days with less than 0.1 kWh/m² forecast are left out.
+
+To correct a day, the integration takes the samples of the class and
+the lead of the run shown and weights them:
 
 * by the season: a sample from the same time of the year counts fully,
   one 30 days away about 60 %, one two months away 14 %, one from the
@@ -324,10 +345,10 @@ towards 1 (no correction): with *n* equivalent days the factor is
 the way, eight days half, forty days most of it.  It stays between 0.1
 and 1.5.
 
-**Which forecast is corrected.**  The energy of today, until 07:00, and
-of the days after uses the factor learned from the forecasts of the
-evening before; today from 07:00 that of the morning.  The factor of a
-day applies to each of its hours.  The energy sensors, their `forecast`
+**Which forecast is corrected.**  Each day by the factor of the class
+and lead of the run shown: a run of the morning by what morning runs of
+the same class missed, so a forecast that already expects the fog is
+not corrected twice.  The factor of a day applies to each of its hours.  The energy sensors, their `forecast`
 attribute and the energy dashboard show the corrected energy; the
 radiation sensors stay uncorrected: they are what MeteoSwiss forecasts.
 The day sensors show the uncorrected energy and the factor in the
@@ -352,10 +373,13 @@ makes the forecast reliable on average, not exact on each day.  The
 diagnostic sensors show how it does:
 
 * *Forecast correction today* and *tomorrow*: the factor, with the
-  weather class, the forecast time, the three quantiles, the number of
-  similar days and how much they count (`effective_days`);
-* *Recorded days*: the complete days recorded, per forecast time and
-  class;
+  weather class, the lead, the three quantiles, the number of similar
+  days and how much they count (`effective_days`), and what the run
+  forecasts: `forecast_irradiation` (kWh/m²), `low_cloud_cover` and
+  `fog_symbols` (shares of the hours with sun);
+* *Recorded days*: the complete days recorded, per lead and class
+  (`morning_fog` and so on), and the number of recorded forecasts
+  (`forecast_runs`);
 * *Forecast error*: of the morning forecasts of the last 30 days, the
   sum of the differences to the measured radiation in percent of it,
   corrected (state) and uncorrected; and in how many percent of the
@@ -420,8 +444,11 @@ minutes keep it until it is changed.
 | Solar forecast shown | until its run is 6 hours old |
 | Past hours of the solar forecast kept | 30 days |
 | Records of the forecast correction kept | 10 years |
-| Forecast of the evening before recorded | from 18:00 until midnight |
-| Forecast of the morning recorded | from 07:00 until 09:00 |
+| Forecasts of a day recorded | each run, from 48 hours before the day until its end |
+| Lead *Morning* | until 10:00 of the day |
+| Forecast of the evening before recorded hour by hour | from 18:00 until midnight |
+| Forecast of the morning recorded hour by hour | from 07:00 until 09:00 |
+| Fog in the forecast | low cloud cover from 60 % while the sun is up, or fog symbols from 50 % |
 | Weighting of recorded days | by season, 30 days standard deviation; by age, half every 2.5 years |
 | Correction factor | drawn towards 1 by n / (n + 8) days; 0.1 to 1.5 |
 | Forecast point list kept | for one day |

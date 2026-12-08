@@ -121,27 +121,45 @@ Not in the FSD; added after the first weeks of use showed that the
 radiation forecast is far too high on fog days (by a factor of two to
 three in December at Grenchen and Koppigen), while the PV model matched
 the production on measured radiation.  The users plan with the forecast
-of the morning or of the day before, so the correction targets those,
-not the forecast within the day.
+of the morning or of the day before; the correction learns each lead
+separately.
 
 * `solar_history.py` keeps a `DayRecord` per local day, in one store per
-  year, for ten years: the forecast of the evening before (`ahead`, from
-  18:00 local until midnight) and of the morning (`morning`, 07:00 to
-  09:00), each with run, weather symbol of the app, class and applied
-  factor; the ten-minute global radiation of the weather station, summed
-  per UTC hour; optionally the produced energy per hour (from a meter
-  sensor, read at the start of each hour, resets handled).
-* `correction.py` (pure): a day is complete when every hour with forecast
-  sun has two measurements or more.  Its sample per lead is measured /
-  forecast radiation of the day.  Class: fog by the symbol (27, 28, 127,
-  128), else the clearness of the forecast day against a Haurwitz clear
-  sky (< 0.35 overcast, ≥ 0.65 sunny, mixed between).  Weight: Gaussian
-  of the distance in the year (σ 30 days, circular) × 0.5^(age / 2.5
-  years).  Factor: weighted quantile (midpoint interpolation) of the
-  ratios of the same class and lead, shrunk towards 1 by n / (n + 8)
-  with n the sum of the weights, clamped to 0.1 to 1.5.  The sum and not
-  Kish's effective sample size, so that samples of another season, all
-  with tiny weights, do not count as many days.
+  year, for ten years: `runs`, the forecast of the day by each run from
+  48 hours before its local midnight until its end (radiation of the
+  day, mean low cloud cover and share of fog symbols while the sun is
+  up, class, applied factor), recorded once per run and only when the
+  run covers the whole day; `sunny`, the hours any run forecast sun in;
+  the hourly profiles of the evening before (`ahead`, from 18:00 local
+  until midnight) and of the morning (`morning`, 07:00 to 09:00), with
+  run, weather symbol of the app, class, factor and low cloud cover; the
+  ten-minute global radiation of the weather station, summed per UTC
+  hour; optionally the produced energy per hour (from a meter sensor,
+  read at the start of each hour, resets handled).  Records of 1.7.0b2
+  (profiles only) get their runs and sunny hours from the profiles.
+* The low cloud cover (`nprolohs`) and the three-hour weather symbol
+  (`jww003i0`) of the point are downloaded with the radiation once the
+  entry records (station and solar device); a run without them is used
+  without.
+* `correction.py` (pure): a day is complete when every hour in `sunny`
+  has two measurements or more.  Lead of a run: days ahead (≥ 24 h before
+  the local midnight), day before, morning (until 10:00), intraday.
+  Class: fog when the low cloud cover is ≥ 0.6 and the day is not
+  overcast, or ≥ half the symbols are fog (27, 28, 127, 128); without
+  both, the app symbol of the day; else the clearness of the forecast day
+  against a Haurwitz clear sky (< 0.35 overcast, ≥ 0.65 sunny, mixed
+  between).  Samples: per day, lead and class the median of the runs'
+  totals and factors, weighted by the share of the lead's runs in that
+  class, so a day counts once.  Weight: Gaussian of the distance in the
+  year (σ 30 days, circular) × 0.5^(age / 2.5 years) × share.  Factor:
+  weighted quantile (midpoint interpolation) of the ratios of the class
+  and lead of the run shown, shrunk towards 1 by n / (n + 8) with n the
+  sum of the weights, clamped to 0.1 to 1.5.  The sum and not Kish's
+  effective sample size, so that samples of another season, all with
+  tiny weights, do not count as many days.  Choosing by the run's lead
+  avoids a double correction: a morning run that already expects the
+  fog is corrected by what morning runs missed, not by what the
+  forecasts of the day before missed.
 * `SolarForecastCoordinator` applies the factor of a local day to the
   energy of each of its hours (at most the peak power), from today on;
   `raw_energy` keeps the uncorrected values.

@@ -123,13 +123,20 @@ def test_marketplace_link_opens_this_repository() -> None:
 def test_values_of_the_forecast_correction() -> None:
     assert correction.KEEP_DAYS // 365 == 10
     assert "| 10 years |" in _row("Records of the forecast correction kept")
-    assert f"from {correction.AHEAD_HOURS[0]}:00 until midnight" in _row(
-        "Forecast of the evening before recorded"
+    assert f"from {correction.RECORD_HOURS} hours before the day" in _row(
+        "Forecasts of a day recorded"
     )
-    assert correction.AHEAD_HOURS[1] == 24
-    morning = _row("Forecast of the morning recorded")
+    assert f"until {correction.MORNING_UNTIL}:00 of the day" in _row("Lead *Morning*")
+    assert f"the day itself, until {correction.MORNING_UNTIL}:00" in README
+    evening = _row("Forecast of the evening before recorded hour by hour")
+    assert f"from {correction.EVENING_HOURS[0]}:00 until midnight" in evening
+    assert correction.EVENING_HOURS[1] == 24
+    morning = _row("Forecast of the morning recorded hour by hour")
     assert f"from {correction.MORNING_HOURS[0]:02}:00 until " in morning
     assert f"until {correction.MORNING_HOURS[1]:02}:00" in morning
+    fog = _row("Fog in the forecast")
+    assert f"low cloud cover from {correction.FOG_LOW_CLOUD * 100:g} %" in fog
+    assert f"fog symbols from {correction.FOG_SYMBOL_SHARE * 100:g} %" in fog
     weighting = _row("Weighting of recorded days")
     assert f"{correction.SEASON_SIGMA_DAYS:g} days standard deviation" in weighting
     assert f"half every {correction.AGE_HALF_LIFE_YEARS:g} years" in weighting

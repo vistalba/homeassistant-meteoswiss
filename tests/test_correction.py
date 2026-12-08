@@ -9,28 +9,35 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.meteoswiss.correction import (
-    AHEAD,
     CORRECTION_CAUTIOUS,
     CORRECTION_EXPECTED,
     CORRECTION_OFF,
     CORRECTION_PESSIMISTIC,
+    DAY_BEFORE,
+    DAYS_AHEAD,
     ERROR_DAYS,
     FOG,
+    INTRADAY,
     MAX_FACTOR,
     MIN_FACTOR,
     MIN_FORECAST,
     MIXED,
     MORNING,
     OVERCAST,
+    PROFILE_EVENING,
+    PROFILE_MORNING,
     SHRINK_DAYS,
     SUNNY,
+    DayForecast,
     DayRecord,
+    RunRecord,
     Sample,
     Snapshot,
-    classify,
     clear_sky,
     correction_factor,
-    due_lead,
+    day_forecast,
+    day_start,
+    due_profile,
     forecast_error,
     lead_of,
     measurement_hour,
@@ -46,9 +53,16 @@ LATITUDE, LONGITUDE = 47.2088, 7.5323
 DAY = date(2026, 12, 5)
 # Daylight hours of the day (UTC): 07 to 15.
 HOURS = [datetime(2026, 12, 5, hour, tzinfo=UTC) for hour in range(7, 16)]
+# Runs: 2026-12-03 23 UTC is 24 hours before the day (CET).
+RUN_DAYS_AHEAD = datetime(2026, 12, 3, 23, tzinfo=UTC)
+RUN_DAY_BEFORE = datetime(2026, 12, 4, 17, tzinfo=UTC)
+RUN_MORNING = datetime(2026, 12, 5, 5, tzinfo=UTC)
+RUN_INTRADAY = datetime(2026, 12, 5, 11, tzinfo=UTC)
 
 
-def clear_day(share: float) -> dict[datetime, Radiation]:
+def clear_day(
+    share: float, low_cloud: float | None = None, symbol: int | None = None
+) -> dict[datetime, Radiation]:
     """Return a forecast of the day with share of the clear-sky radiation."""
     return {
         start: Radiation(
@@ -58,35 +72,29 @@ def clear_day(share: float) -> dict[datetime, Radiation]:
             ),
             None,
             None,
+            low_cloud,
+            symbol,
         )
         for start in HOURS
     }
 
 
-def snapshot(
-    hours: dict[datetime, float], factor: float = 1.0, day_class: str = FOG
-) -> Snapshot:
-    return Snapshot(
-        taken_at=datetime(2026, 12, 4, 17, tzinfo=UTC),
-        run=datetime(2026, 12, 4, 15, tzinfo=UTC),
-        icon=28,
-        day_class=day_class,
-        factor=factor,
-        hours=hours,
-    )
+def run(total: float, day_class: str = FOG, factor: float = 1.0) -> RunRecord:
+    return RunRecord(DayForecast(total, 0.8, 0.0, day_class), factor)
 
 
 def record(
-    forecast: float = 100.0, measured: float = 30.0, values: int = 6
+    forecast: float = 900.0,
+    measured: float = 30.0,
+    values: int = 6,
+    runs: dict[datetime, RunRecord] | None = None,
 ) -> DayRecord:
-    """A day with the same forecast and measurement in every daylight hour."""
+    """A day measured with the same radiation in every daylight hour."""
     return DayRecord(
         day=DAY,
         station="GRE",
-        snapshots={
-            AHEAD: snapshot(dict.fromkeys(HOURS, forecast)),
-            MORNING: snapshot(dict.fromkeys(HOURS, forecast * 0.9)),
-        },
+        runs={RUN_MORNING: run(forecast)} if runs is None else runs,
+        sunny=set(HOURS),
         measured={start: [measured * values, values] for start in HOURS},
     )
 
@@ -97,8 +105,9 @@ def sample(
     lead: str = MORNING,
     day_class: str = FOG,
     factor: float = 1.0,
+    share: float = 1.0,
 ) -> Sample:
-    return Sample(day, lead, day_class, 1000.0, 1000.0 * ratio, factor)
+    return Sample(day, lead, day_class, 1000.0, 1000.0 * ratio, factor, share)
 
 
 def test_clear_sky() -> None:
@@ -109,39 +118,110 @@ def test_clear_sky() -> None:
 
 
 @pytest.mark.parametrize(
-    ("icon", "share", "expected"),
+    ("share", "low_cloud", "symbol", "icon", "expected"),
     [
-        (28, 1.0, FOG),  # Fog is fog, whatever the radiation forecast says.
-        (27, 0.2, FOG),  # Low stratus.
-        (128, 0.5, FOG),  # Night symbol of fog.
-        (1, 1.0, SUNNY),
-        (None, 0.65, SUNNY),  # At the limit.
-        (None, 0.64, MIXED),  # Just below.
-        (2, 0.5, MIXED),
-        (None, 0.35, MIXED),  # At the limit.
-        (None, 0.34, OVERCAST),  # Just below.
-        (5, 0.0, OVERCAST),
+        # Without clouds and symbols of the point: the symbol of the app.
+        (1.0, None, None, 28, FOG),
+        (0.2, None, None, 27, FOG),
+        (0.5, None, None, 128, FOG),
+        (1.0, None, None, 1, SUNNY),
+        (0.65, None, None, None, SUNNY),  # At the limit.
+        (0.64, None, None, None, MIXED),  # Just below.
+        (0.35, None, None, None, MIXED),  # At the limit.
+        (0.34, None, None, None, OVERCAST),  # Just below.
+        (0.0, None, None, 5, OVERCAST),
+        # Low clouds with sun forecast: fog; the app is not asked then.
+        (0.7, 0.6, 2, None, FOG),  # At the limit.
+        (0.7, 0.59, 2, 28, SUNNY),  # Just below.
+        (0.5, 0.9, 5, None, FOG),
+        # Low clouds without sun forecast: overcast (rain, thick stratus).
+        (0.2, 0.9, 5, None, OVERCAST),
+        # Fog symbols of the point: fog, even overcast.
+        (0.2, 0.1, 28, None, FOG),
+        (0.9, None, 127, None, FOG),
+        (0.9, 0.0, 1, None, SUNNY),
     ],
 )
-def test_classify(icon: int | None, share: float, expected: str) -> None:
-    assert classify(icon, clear_day(share), LATITUDE, LONGITUDE) == expected
+def test_day_forecast_class(
+    share: float,
+    low_cloud: float | None,
+    symbol: int | None,
+    icon: int | None,
+    expected: str,
+) -> None:
+    forecast = day_forecast(
+        clear_day(share, low_cloud, symbol), LATITUDE, LONGITUDE, icon
+    )
+    assert forecast.day_class == expected
 
 
-def test_classify_without_daylight() -> None:
-    night = {datetime(2026, 12, 5, 1, tzinfo=UTC): Radiation(0.0, 0.0, 0.0)}
-    assert classify(None, night, LATITUDE, LONGITUDE) == MIXED
-    assert classify(None, {}, LATITUDE, LONGITUDE) == MIXED
+def test_day_forecast_values() -> None:
+    hours = clear_day(0.5, 0.25, 2)
+    night = datetime(2026, 12, 5, 2, tzinfo=UTC)
+    # At night: no sun, clouds and symbols do not count.
+    hours[night] = Radiation(0.0, 0.0, 0.0, 1.0, 28)
+    forecast = day_forecast(hours, LATITUDE, LONGITUDE)
+    assert forecast.total == pytest.approx(
+        sum(h.global_radiation or 0 for h in hours.values()), abs=0.1
+    )
+    assert forecast.low_cloud == 0.25
+    assert forecast.fog_symbols == 0
+    # Half the sunny hours with fog symbols: fog.
+    for start in HOURS[::2]:
+        hours[start] = Radiation(100.0, None, None, None, 28)
+    assert day_forecast(hours, LATITUDE, LONGITUDE).fog_symbols == pytest.approx(
+        5 / 9, abs=0.01
+    )
+    assert day_forecast(hours, LATITUDE, LONGITUDE).day_class == FOG
 
 
-def test_classify_with_missing_values() -> None:
+def test_day_forecast_without_daylight() -> None:
+    night = {datetime(2026, 12, 5, 1, tzinfo=UTC): Radiation(0.0, 0.0, 0.0, 1.0, 28)}
+    forecast = day_forecast(night, LATITUDE, LONGITUDE)
+    assert forecast == DayForecast(0.0, None, None, MIXED)
+    assert day_forecast({}, LATITUDE, LONGITUDE).day_class == MIXED
+
+
+def test_day_forecast_with_missing_values() -> None:
     hours = dict.fromkeys(HOURS, Radiation(None, None, None))
-    assert classify(None, hours, LATITUDE, LONGITUDE) == OVERCAST
+    assert day_forecast(hours, LATITUDE, LONGITUDE).day_class == OVERCAST
+
+
+@pytest.mark.parametrize(
+    ("run_time", "day", "lead"),
+    [
+        (RUN_DAYS_AHEAD, DAY, DAYS_AHEAD),  # Exactly 24 hours.
+        (datetime(2026, 12, 3, 23, 1, tzinfo=UTC), DAY, DAY_BEFORE),
+        (datetime(2026, 12, 2, 23, 0, tzinfo=UTC), DAY, DAYS_AHEAD),
+        (RUN_DAY_BEFORE, DAY, DAY_BEFORE),
+        (datetime(2026, 12, 4, 22, 59, tzinfo=UTC), DAY, DAY_BEFORE),
+        (datetime(2026, 12, 4, 23, 0, tzinfo=UTC), DAY, MORNING),  # Midnight.
+        (RUN_MORNING, DAY, MORNING),
+        (datetime(2026, 12, 5, 8, 59, tzinfo=UTC), DAY, MORNING),  # 09:59.
+        (datetime(2026, 12, 5, 9, 0, tzinfo=UTC), DAY, INTRADAY),  # 10:00.
+        (RUN_INTRADAY, DAY, INTRADAY),
+        # Summer time: midnight is 22 UTC.
+        (datetime(2026, 7, 4, 22, 0, tzinfo=UTC), date(2026, 7, 5), MORNING),
+        (datetime(2026, 7, 4, 21, 0, tzinfo=UTC), date(2026, 7, 5), DAY_BEFORE),
+        (datetime(2026, 7, 5, 8, 0, tzinfo=UTC), date(2026, 7, 5), INTRADAY),
+    ],
+)
+def test_lead_of(run_time: datetime, day: date, lead: str) -> None:
+    assert lead_of(day, run_time, ZURICH) == lead
+
+
+def test_day_start() -> None:
+    assert day_start(DAY, ZURICH) == datetime(2026, 12, 4, 23, tzinfo=UTC)
+    assert day_start(date(2026, 3, 29), ZURICH) == datetime(2026, 3, 28, 23, tzinfo=UTC)
+    assert day_start(date(2026, 3, 30), ZURICH) == datetime(2026, 3, 29, 22, tzinfo=UTC)
 
 
 def test_measured_total() -> None:
     assert record(measured=30).measured_total() == pytest.approx(30 * len(HOURS))
-    # No forecast taken: nothing to compare with.
-    assert DayRecord(DAY, measured={HOURS[0]: [60.0, 6.0]}).measured_total() is None
+    # No forecast with sun: nothing to compare with.
+    no_sun = record()
+    no_sun.sunny = set()
+    assert no_sun.measured_total() is None
 
 
 def test_measured_total_needs_every_sunny_hour() -> None:
@@ -155,33 +235,91 @@ def test_measured_total_needs_values_in_each_hour(values: int, complete: bool) -
     assert (record(values=values).measured_total() is not None) is complete
 
 
-def test_measured_total_skips_dark_hours() -> None:
-    """Hours the forecasts expect no sun in may be missing."""
+def test_measured_total_counts_measured_light_outside_sunny_hours() -> None:
     day = record()
-    dark = datetime(2026, 12, 5, 20, tzinfo=UTC)
-    for taken in day.snapshots.values():
-        taken.hours[dark] = 0.0
-    assert day.measured_total() == pytest.approx(30 * len(HOURS))
-    # Measured light before sunrise counts.
     day.measured[datetime(2026, 12, 5, 6, tzinfo=UTC)] = [12.0, 6.0]
     assert day.measured_total() == pytest.approx(30 * len(HOURS) + 2)
 
 
 def test_record_round_trip() -> None:
-    day = record()
+    day = record(
+        runs={
+            RUN_MORNING: run(900.0, FOG, 0.5),
+            RUN_DAY_BEFORE: RunRecord(DayForecast(800.0, None, None, SUNNY), 1.0),
+        }
+    )
     day.production = {HOURS[2]: 1234.5}
-    day.snapshots[AHEAD].icon = None
+    day.profiles = {
+        PROFILE_MORNING: Snapshot(
+            taken_at=RUN_MORNING + timedelta(hours=2),
+            run=RUN_MORNING,
+            icon=None,
+            day_class=FOG,
+            factor=0.5,
+            hours=dict.fromkeys(HOURS, 100.0),
+            low_cloud=dict.fromkeys(HOURS, 0.9),
+        )
+    }
     assert DayRecord.from_dict(day.as_dict()) == day
 
 
+def test_record_of_the_first_beta() -> None:
+    """Records of 1.7.0b2 have profiles only: runs and sunny hours follow."""
+    old = {
+        "day": "2026-12-05",
+        "station": "GRE",
+        "snapshots": {
+            "ahead": {
+                "taken_at": "2026-12-04T17:00:01+00:00",
+                "run": "2026-12-04T16:00:00+00:00",
+                "icon": 3,
+                "class": "mixed",
+                "factor": 1.0,
+                "hours": {
+                    "2026-12-05T10:00:00+00:00": 300.0,
+                    "2026-12-05T20:00:00+00:00": 0.0,
+                },
+            },
+            "morning": {
+                "taken_at": "2026-12-05T06:00:01+00:00",
+                "run": "2026-12-05T05:00:00+00:00",
+                "icon": 3,
+                "class": "",
+                "factor": 1.0,
+                "hours": {"2026-12-05T11:00:00+00:00": 200.0},
+            },
+        },
+        "measured": {"2026-12-05T10:00:00+00:00": [600.0, 6]},
+    }
+    day = DayRecord.from_dict(old)
+    assert day.runs == {
+        datetime(2026, 12, 4, 16, tzinfo=UTC): RunRecord(
+            DayForecast(300.0, None, None, MIXED), 1.0
+        )
+    }  # A class unknown in 1.7.0b2 gives no run.
+    assert day.sunny == {
+        datetime(2026, 12, 5, 10, tzinfo=UTC),
+        datetime(2026, 12, 5, 11, tzinfo=UTC),
+    }
+    assert set(day.profiles) == {PROFILE_EVENING, PROFILE_MORNING}
+
+
 def test_record_from_minimal_data() -> None:
-    day = DayRecord.from_dict({"day": "2026-12-05"})
-    assert day == DayRecord(DAY)
+    assert DayRecord.from_dict({"day": "2026-12-05"}) == DayRecord(DAY)
 
 
 @pytest.mark.parametrize(
     "data",
-    [{}, {"day": "5.12.2026"}, {"day": "2026-12-05", "measured": {"x": [1, 1]}}],
+    [
+        {},
+        {"day": "5.12.2026"},
+        {"day": "2026-12-05", "measured": {"x": [1, 1]}},
+        {"day": "2026-12-05", "runs": {"2026-12-05T05:00:00+00:00": [1, 2]}},
+        {
+            "day": "2026-12-05",
+            "runs": {"2026-12-05T05:00:00+00:00": [900, None, None, "rain", 1]},
+        },
+    ],
 )
 def test_record_from_invalid_data(data: dict[str, object]) -> None:
     with pytest.raises((KeyError, ValueError)):
@@ -189,22 +327,43 @@ def test_record_from_invalid_data(data: dict[str, object]) -> None:
 
 
 def test_samples() -> None:
-    found = samples([record(forecast=100, measured=30)])
-    assert {s.lead for s in found} == {AHEAD, MORNING}
-    ahead = next(s for s in found if s.lead == AHEAD)
-    assert ahead.ratio == pytest.approx(0.3)
-    assert ahead.forecast == pytest.approx(900)
-    assert ahead.day_class == FOG
-    morning = next(s for s in found if s.lead == MORNING)
-    assert morning.ratio == pytest.approx(30 / 90)
+    day = record(
+        measured=30,
+        runs={
+            RUN_DAYS_AHEAD: run(1000.0, SUNNY),
+            RUN_DAY_BEFORE: run(900.0),
+            RUN_DAY_BEFORE + timedelta(hours=1): run(700.0, factor=0.5),
+            RUN_DAY_BEFORE + timedelta(hours=2): run(800.0, factor=0.7),
+            RUN_DAY_BEFORE + timedelta(hours=3): run(600.0, SUNNY),
+            RUN_MORNING: run(270.0, OVERCAST),
+            RUN_INTRADAY: run(MIN_FORECAST - 1, OVERCAST),  # Too small.
+        },
+    )
+    found = {(s.lead, s.day_class): s for s in samples([day], ZURICH)}
+    assert set(found) == {
+        (DAYS_AHEAD, SUNNY),
+        (DAY_BEFORE, FOG),
+        (DAY_BEFORE, SUNNY),
+        (MORNING, OVERCAST),
+    }
+    fog = found[(DAY_BEFORE, FOG)]
+    # The median of three runs; they are three of four of the day before.
+    assert fog.forecast == 800
+    assert fog.factor == 0.7
+    assert fog.share == 0.75
+    assert fog.measured == pytest.approx(270)
+    assert fog.ratio == pytest.approx(270 / 800)
+    assert found[(DAY_BEFORE, SUNNY)].share == 0.25
+    assert found[(MORNING, OVERCAST)].ratio == pytest.approx(1)
 
 
-def test_samples_skip_incomplete_and_tiny_days() -> None:
-    incomplete = record(values=1)
-    tiny = record(forecast=(MIN_FORECAST - 1) / len(HOURS))
-    assert samples([incomplete, tiny]) == []
-    at_limit = record(forecast=MIN_FORECAST / len(HOURS))
-    assert [s.lead for s in samples([at_limit])] == [AHEAD]  # Morning: 0.9 ×.
+def test_samples_skip_incomplete_days() -> None:
+    assert samples([record(values=1)], ZURICH) == []
+    assert samples([record(runs={})], ZURICH) == []
+
+
+def test_samples_at_the_minimum_forecast() -> None:
+    assert len(samples([record(forecast=MIN_FORECAST)], ZURICH)) == 1
 
 
 def test_weight() -> None:
@@ -293,7 +452,7 @@ def test_factor_of_fog_days() -> None:
 def test_factor_uses_only_its_class_and_lead() -> None:
     today = date(2026, 12, 6)
     others = [
-        sample(DAY, 0.2, lead=AHEAD),
+        sample(DAY, 0.2, lead=DAY_BEFORE),
         sample(DAY, 0.2, day_class=SUNNY),
     ]
     factor = correction_factor(others, today, today, FOG, MORNING, CORRECTION_EXPECTED)
@@ -344,7 +503,7 @@ def test_forecast_error() -> None:
         sample(date(2026, 12, 9), 1.0, factor=0.8),
         # Too old, other lead, today: not counted.
         sample(today - timedelta(days=ERROR_DAYS + 1), 0.1),
-        sample(date(2026, 12, 9), 0.1, lead=AHEAD),
+        sample(date(2026, 12, 9), 0.1, lead=DAY_BEFORE),
         sample(today, 0.1),
     ]
     error = forecast_error(found, today)
@@ -352,9 +511,24 @@ def test_forecast_error() -> None:
     assert error.raw_error == pytest.approx(100 * 500 / 1500, abs=0.1)
     assert error.corrected_error == pytest.approx(100 * 200 / 1500, abs=0.1)
     assert error.reached == 100
-    ahead = forecast_error(found, today, AHEAD)
-    assert ahead.days == 1
-    assert ahead.reached == 0
+    before = forecast_error(found, today, DAY_BEFORE)
+    assert before.days == 1
+    assert before.reached == 0
+
+
+def test_forecast_error_of_a_day_in_two_classes() -> None:
+    """A day counts once, split by the share of its runs."""
+    today = date(2026, 12, 10)
+    split = [
+        sample(date(2026, 12, 9), 0.5, factor=0.5, share=0.75),
+        sample(date(2026, 12, 9), 0.5, day_class=SUNNY, share=0.25),
+    ]
+    error = forecast_error(split, today)
+    assert error.days == 1
+    # Raw: 500 of 500 in both; corrected: 0 in 3/4, 500 in 1/4.
+    assert error.raw_error == 100
+    assert error.corrected_error == 25
+    assert error.reached == 75
 
 
 def test_forecast_error_without_days() -> None:
@@ -369,39 +543,43 @@ def test_forecast_error_without_days() -> None:
     assert forecast_error(dark, DAY).raw_error is None
 
 
+def test_factor_counts_a_split_day_once() -> None:
+    today = date(2026, 12, 6)
+    split = [
+        sample(DAY, 0.2, share=0.25),
+        sample(DAY, 1.0, day_class=SUNNY, share=0.75),
+    ]
+    factor = correction_factor(split, today, today, FOG, MORNING, CORRECTION_EXPECTED)
+    assert factor.days == 1
+    assert factor.effective_days == pytest.approx(0.2, abs=0.05)
+
+
+def test_factor_keeps_the_forecast() -> None:
+    forecast = DayForecast(900.0, 0.8, 0.0, FOG)
+    factor = correction_factor(
+        [], DAY, DAY, FOG, MORNING, CORRECTION_CAUTIOUS, forecast
+    )
+    assert factor.forecast is forecast
+
+
 @pytest.mark.parametrize(
-    ("now", "day", "lead"),
+    ("now", "day", "profile"),
     [
         ("2026-12-04T17:59", DAY, None),
-        ("2026-12-04T18:00", DAY, AHEAD),
-        ("2026-12-04T23:59", DAY, AHEAD),
+        ("2026-12-04T18:00", DAY, PROFILE_EVENING),
+        ("2026-12-04T23:59", DAY, PROFILE_EVENING),
         ("2026-12-04T18:00", DAY + timedelta(days=1), None),
         ("2026-12-05T00:00", DAY, None),
         ("2026-12-05T06:59", DAY, None),
-        ("2026-12-05T07:00", DAY, MORNING),
-        ("2026-12-05T08:59", DAY, MORNING),
+        ("2026-12-05T07:00", DAY, PROFILE_MORNING),
+        ("2026-12-05T08:59", DAY, PROFILE_MORNING),
         ("2026-12-05T09:00", DAY, None),
         ("2026-12-05T07:00", DAY + timedelta(days=1), None),
     ],
 )
-def test_due_lead(now: str, day: date, lead: str | None) -> None:
+def test_due_profile(now: str, day: date, profile: str | None) -> None:
     local = datetime.fromisoformat(now).replace(tzinfo=ZURICH)
-    assert due_lead(day, local) == lead
-
-
-@pytest.mark.parametrize(
-    ("now", "day", "lead"),
-    [
-        ("2026-12-05T06:59", DAY, AHEAD),
-        ("2026-12-05T07:00", DAY, MORNING),
-        ("2026-12-05T23:00", DAY, MORNING),
-        ("2026-12-05T23:00", DAY + timedelta(days=1), AHEAD),
-        ("2026-12-06T01:00", DAY, MORNING),
-    ],
-)
-def test_lead_of(now: str, day: date, lead: str) -> None:
-    local = datetime.fromisoformat(now).replace(tzinfo=ZURICH)
-    assert lead_of(day, local) == lead
+    assert due_profile(day, local) == profile
 
 
 @pytest.mark.parametrize(

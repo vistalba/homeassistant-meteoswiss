@@ -9,7 +9,7 @@ a year of records takes about half a megabyte.
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, tzinfo
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -45,6 +45,7 @@ class SolarHistory:
         # Time (start of the hour, UTC) and meter reading in Wh.
         self.last_production: tuple[datetime, float] | None = None
         self._samples: list[Sample] | None = None
+        self._zone: tzinfo | None = None
 
     def _year_store(self, year: int) -> Store[dict[str, Any]]:
         if year not in self._years:
@@ -131,10 +132,11 @@ class SolarHistory:
             ]
         }
 
-    def samples(self) -> list[Sample]:
+    def samples(self, zone: tzinfo) -> list[Sample]:
         """Return the samples of the complete days."""
-        if self._samples is None:
-            self._samples = samples(self.records.values())
+        if self._samples is None or self._zone != zone:
+            self._samples = samples(self.records.values(), zone)
+            self._zone = zone
         return self._samples
 
 

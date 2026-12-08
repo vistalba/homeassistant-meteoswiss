@@ -46,6 +46,7 @@ from .correction import (
     MORNING,
     Factor,
     ForecastError,
+    Sample,
     forecast_error,
 )
 from .entity import pv_plane_device, solar_device
@@ -490,6 +491,10 @@ class SolarRunSensor(_SolarEntity):
         }
 
 
+def _samples(coordinator: SolarForecastCoordinator) -> list[Sample]:
+    return coordinator.history.samples(dt_util.get_default_time_zone())
+
+
 class CorrectionSensor(_SolarEntity):
     """The correction factor of the forecast of a day (beta)."""
 
@@ -529,6 +534,7 @@ class CorrectionSensor(_SolarEntity):
         factor = self._factor()
         if factor is None:
             return None
+        forecast = factor.forecast
         return {
             "setting": self.coordinator.correction,
             "weather_class": factor.day_class,
@@ -536,6 +542,12 @@ class CorrectionSensor(_SolarEntity):
             **factor.quantiles,
             "effective_days": factor.effective_days,
             "days": factor.days,
+            # What the run shown forecasts, which decides the class.
+            "forecast_irradiation": round(forecast.total / 1000, 2)
+            if forecast
+            else None,
+            "low_cloud_cover": forecast.low_cloud if forecast else None,
+            "fog_symbols": forecast.fog_symbols if forecast else None,
         }
 
 
@@ -561,15 +573,20 @@ class RecordedDaysSensor(_SolarEntity):
 
     @property
     def native_value(self) -> int:
-        return len({s.day for s in self.coordinator.history.samples()})
+        return len({s.day for s in _samples(self.coordinator)})
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         history = self.coordinator.history
-        all_samples = history.samples()
+        all_samples = _samples(self.coordinator)
         counts = {
-            f"{lead}_{day_class}": sum(
-                1 for s in all_samples if s.lead == lead and s.day_class == day_class
+            f"{lead}_{day_class}": round(
+                sum(
+                    s.share
+                    for s in all_samples
+                    if s.lead == lead and s.day_class == day_class
+                ),
+                1,
             )
             for lead in LEADS
             for day_class in CLASSES
@@ -577,6 +594,7 @@ class RecordedDaysSensor(_SolarEntity):
         return {
             "first_day": min(history.records).isoformat() if history.records else None,
             "days_with_records": len(history.records),
+            "forecast_runs": sum(len(r.runs) for r in history.records.values()),
             **counts,
         }
 
@@ -605,9 +623,7 @@ class ForecastErrorSensor(_SolarEntity):
         return self._error().corrected_error
 
     def _error(self) -> ForecastError:
-        return forecast_error(
-            self.coordinator.history.samples(), dt_util.now().date(), MORNING
-        )
+        return forecast_error(_samples(self.coordinator), dt_util.now().date(), MORNING)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

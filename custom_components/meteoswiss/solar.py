@@ -58,6 +58,10 @@ class Radiation:
     global_radiation: float | None
     diffuse_radiation: float | None
     sunshine: float | None
+    # Low cloud cover (0 to 1) and the weather symbol of MeteoSwiss, at the
+    # end of the hour; downloaded only for the forecast correction.
+    low_cloud: float | None = None
+    symbol: int | None = None
 
 
 def sun_position(

@@ -61,7 +61,9 @@ NOMINATIM_RE = re.compile(r"https://nominatim\.openstreetmap\.org/reverse\?.*")
 # Local forecasts (solar forecast): the catalogue item of 2026-12-05 with
 # the runs 00 to 05 UTC, the point list, and the radiation files of the
 # run of 05 UTC, reduced to weather stations and the postal codes of the
-# test locations.  Other days have no item yet (404).
+# test locations.  Other days have no item yet (404).  The low cloud cover
+# and weather symbol files of the same run were recorded on 2026-12-08 at
+# 04:10 UTC (same checksums as in the item), reduced to the same points.
 SOLAR_RECORDED_AT = "2026-12-05T05:20:00+00:00"
 SOLAR_RUN = "2026-12-05T05:00:00+00:00"
 LOCAL_FORECAST_BASE = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-local-forecasting"
@@ -78,7 +80,8 @@ LOCAL_FORECAST_POINTS_URL = (
 )
 LOCAL_FORECAST_FILE_RE = re.compile(
     re.escape(LOCAL_FORECAST_BASE)
-    + r"/\d{8}-ch/vnut12\.lssw\.\d{12}\.(gre000h0|ods000h0|sre000h0)\.csv"
+    + r"/\d{8}-ch/vnut12\.lssw\.\d{12}\."
+    + r"(gre000h0|ods000h0|sre000h0|nprolohs|jww003i0)\.csv"
 )
 RANGE_RE = re.compile(r"bytes=(\d+)-(\d+)")
 

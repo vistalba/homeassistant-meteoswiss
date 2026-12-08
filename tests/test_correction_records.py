@@ -22,14 +22,18 @@ from custom_components.meteoswiss.const import (
     DOMAIN,
 )
 from custom_components.meteoswiss.correction import (
-    AHEAD,
     CORRECTION_CAUTIOUS,
     CORRECTION_EXPECTED,
     CORRECTION_OFF,
+    DAY_BEFORE,
+    INTRADAY,
     KEEP_DAYS,
     MORNING,
+    PROFILE_EVENING,
+    PROFILE_MORNING,
+    DayForecast,
     DayRecord,
-    Snapshot,
+    RunRecord,
 )
 from custom_components.meteoswiss.diagnostics import (
     async_get_config_entry_diagnostics,
@@ -142,27 +146,26 @@ def stored(
 
 
 def past_days(day_class: str, ratio: float, days: int = 40) -> list[DayRecord]:
-    """Records of complete days before today, all of one class."""
+    """Records of complete days before today, all of one class.
+
+    Each day has a run of the day before (12 UTC) and one of the morning
+    (05 UTC), which forecast 500 Wh/m² at noon.
+    """
     records = []
     for back in range(1, days + 1):
         day = TODAY - timedelta(days=back)
         noon = datetime(day.year, day.month, day.day, 11, tzinfo=UTC)
-        snapshots = {
-            lead: Snapshot(
-                taken_at=noon - timedelta(hours=5),
-                run=noon - timedelta(hours=6),
-                icon=None,
-                day_class=day_class,
-                factor=1.0,
-                hours={noon: 500.0},
-            )
-            for lead in (AHEAD, MORNING)
+        forecast = RunRecord(DayForecast(500.0, None, None, day_class), 1.0)
+        runs = {
+            noon - timedelta(hours=23): forecast,
+            noon - timedelta(hours=6): forecast,
         }
         records.append(
             DayRecord(
                 day,
                 "GRE",
-                snapshots,
+                runs,
+                sunny={noon},
                 measured={noon: [500.0 * ratio * 6, 6.0]},
             )
         )
@@ -268,13 +271,14 @@ async def test_morning_forecast_is_recorded(
     entry = await setup_solar_entry(hass)
     coordinator = solar(entry)
     record = coordinator.history.records[TODAY]
-    assert set(record.snapshots) == {MORNING}
-    snapshot = record.snapshots[MORNING]
+    assert set(record.profiles) == {PROFILE_MORNING}
+    snapshot = record.profiles[PROFILE_MORNING]
     assert snapshot.run == RUN_05
     assert snapshot.taken_at == datetime(2026, 12, 5, 6, 30, tzinfo=UTC)
     # The weather symbol of the day in the app forecast.
     assert snapshot.icon == 35
-    assert snapshot.day_class == coordinator.data.factors[TODAY].day_class
+    factor = coordinator.data.factors[TODAY]
+    assert snapshot.day_class == factor.day_class
     assert snapshot.factor == 1.0
     # The hours of the local day: 23 UTC of the day before to 22 UTC.
     assert min(snapshot.hours) == datetime(2026, 12, 4, 23, tzinfo=UTC)
@@ -283,12 +287,68 @@ async def test_morning_forecast_is_recorded(
     assert snapshot.hours == {
         start: radiation[start].global_radiation for start in snapshot.hours
     }
+    # The low cloud cover of the hours, as the run forecast it.
+    assert snapshot.low_cloud
+    assert snapshot.low_cloud == {
+        start: radiation[start].low_cloud
+        for start in snapshot.low_cloud
+        if radiation[start].low_cloud is not None
+    }
+    # The forecast of the run, and the hours with sun.
+    assert record.runs == {RUN_05: RunRecord(factor.forecast, 1.0)}
+    assert factor.forecast is not None
+    assert factor.forecast.low_cloud is not None
+    assert record.sunny == {
+        start for start in snapshot.hours if snapshot.hours[start] > 0
+    }
 
     # Taken once: a later update of the window keeps it.
     freezer.move_to("2026-12-05T07:30:00+00:00")
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert record.snapshots[MORNING].taken_at == snapshot.taken_at
+    assert record.profiles[PROFILE_MORNING].taken_at == snapshot.taken_at
+    assert list(record.runs) == [RUN_05]
+
+
+async def test_runs_of_the_next_two_days_are_recorded(
+    hass: HomeAssistant, meteoswiss_api: MeteoSwissAPI
+) -> None:
+    """The run of 05 UTC is within 48 hours of the next two local days."""
+    entry = await setup_solar_entry(hass)
+    coordinator = solar(entry)
+    records = coordinator.history.records
+    for day in (TODAY, date(2026, 12, 6), date(2026, 12, 7)):
+        factor = coordinator.data.factors[day]
+        assert records[day].runs == {RUN_05: RunRecord(factor.forecast, factor.value)}
+        assert records[day].sunny
+        # No profile out of its window.
+        assert not records[day].profiles
+    # 2026-12-08 starts 66 hours after the run.
+    assert date(2026, 12, 8) not in records
+    assert coordinator.data.factors[date(2026, 12, 6)].lead == DAY_BEFORE
+
+
+async def test_each_run_is_recorded_once(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    entry = await setup_solar_entry(hass)
+    coordinator = solar(entry)
+    record = coordinator.history.records[TODAY]
+    first = record.runs[RUN_05]
+    freezer.move_to("2026-12-05T11:50:00+00:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert record.runs == {RUN_05: first}
+    # A later run is recorded besides it, at its lead.
+    run = datetime(2026, 12, 5, 11, tzinfo=UTC)
+    coordinator.data.run = run
+    freezer.move_to("2026-12-05T12:00:01+00:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert set(record.runs) == {RUN_05, run}
+    assert coordinator.data.factors[TODAY].lead == INTRADAY
 
 
 async def test_morning_forecast_is_not_taken_late(
@@ -297,7 +357,7 @@ async def test_morning_forecast_is_not_taken_late(
     """At 11:20 the window of the morning (07:00 to 09:00) is over."""
     entry = await setup_solar_entry(hass)
     record = solar(entry).history.records.get(TODAY)
-    assert record is None or not record.snapshots
+    assert record is None or not record.profiles
 
 
 async def test_forecast_of_the_evening_before(
@@ -307,17 +367,21 @@ async def test_forecast_of_the_evening_before(
 ) -> None:
     entry = await setup_solar_entry(hass)
     coordinator = solar(entry)
+    tomorrow = date(2026, 12, 6)
     # As if MeteoSwiss had published a run at 16 UTC.
-    coordinator.data.run = datetime(2026, 12, 5, 16, tzinfo=UTC)
+    run = datetime(2026, 12, 5, 16, tzinfo=UTC)
+    coordinator.data.run = run
     freezer.move_to("2026-12-05T16:59:00+00:00")  # 17:59 local time.
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert date(2026, 12, 6) not in coordinator.history.records
+    record = coordinator.history.records[tomorrow]
+    assert not record.profiles
+    assert run in record.runs
     freezer.move_to("2026-12-05T17:00:01+00:00")  # 18:00 local time.
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    snapshot = coordinator.history.records[date(2026, 12, 6)].snapshots[AHEAD]
-    assert snapshot.run == datetime(2026, 12, 5, 16, tzinfo=UTC)
+    snapshot = record.profiles[PROFILE_EVENING]
+    assert snapshot.run == run
     assert len(snapshot.hours) == 24
     assert snapshot.icon == 3  # Symbol of 2026-12-06 in the app forecast.
 
@@ -327,12 +391,14 @@ async def test_outdated_forecast_is_not_recorded(
     meteoswiss_api: MeteoSwissAPI,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """The run of 05 UTC is too old at 18:00: no forecast of tomorrow."""
+    """The run of 05 UTC is too old at 18:00: no new profile or run."""
     entry = await setup_solar_entry(hass)
+    records = solar(entry).history.records
+    before = records[date(2026, 12, 6)].as_dict()
     freezer.move_to("2026-12-05T17:00:01+00:00")
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert date(2026, 12, 6) not in solar(entry).history.records
+    assert records[date(2026, 12, 6)].as_dict() == before
 
 
 async def test_correction_is_applied(
@@ -382,8 +448,10 @@ async def test_correction_is_applied(
     assert sensor.attributes["lead"] == MORNING
     assert sensor.attributes["days"] == 40
     assert sensor.attributes[CORRECTION_EXPECTED] >= factor.value
+    assert sensor.attributes["forecast_irradiation"] is not None
+    assert "low_cloud_cover" in sensor.attributes
     tomorrow = state(hass, "sensor.solothurn_solar_forecast_correction_tomorrow")
-    assert tomorrow.attributes["lead"] == AHEAD
+    assert tomorrow.attributes["lead"] == DAY_BEFORE
     recorded = state(hass, "sensor.solothurn_solar_recorded_days")
     assert recorded.state == "40"
     assert recorded.attributes[f"morning_{day_class}"] == 40
@@ -458,7 +526,8 @@ async def test_records_are_saved_and_restored(
     assert hass_storage[key]["data"]["years"] == [2026]
     assert hass_storage[key]["data"]["last_measurement"] == "2026-12-05T10:10:00+00:00"
     days = [r["day"] for r in hass_storage[f"{key}.2026"]["data"]["records"]]
-    assert days == ["2026-12-03", "2026-12-05"]
+    # With the forecasts of the run for today and the next two days.
+    assert days == ["2026-12-03", "2026-12-05", "2026-12-06", "2026-12-07"]
 
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
@@ -613,7 +682,7 @@ async def test_production_with_gaps(
         freezer.move_to(f"2026-12-05T{hour}:00:01+00:00")
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
-    assert TODAY not in history.records
+    assert history.records[TODAY].production == {}
     hass.states.async_remove(sensor)
     freezer.move_to("2026-12-05T16:00:01+00:00")
     async_fire_time_changed(hass)
@@ -657,3 +726,58 @@ async def test_state_of_the_records_is_restored(
     assert history.last_production == (datetime(2026, 12, 5, 10, tzinfo=UTC), 1500.0)
     # The measurement of the recording was of 2026-12-03.
     assert history.records[date(2026, 12, 3)].station == "GRE"
+
+
+async def test_run_without_the_whole_day_is_not_recorded(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    entry = await setup_solar_entry(hass)
+    coordinator = solar(entry)
+    tomorrow = date(2026, 12, 6)
+    # A run that misses an hour of tomorrow.
+    run = datetime(2026, 12, 5, 11, tzinfo=UTC)
+    coordinator.data.run = run
+    del coordinator.data.radiation[datetime(2026, 12, 6, 3, tzinfo=UTC)]
+    freezer.move_to("2026-12-05T12:00:01+00:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert run not in coordinator.history.records[tomorrow].runs
+    assert run in coordinator.history.records[TODAY].runs
+
+
+async def test_records_of_the_previous_beta_are_used(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+) -> None:
+    """1.7.0b2 stored only the profiles; they still give samples."""
+    entry = await setup_solar_entry(hass)
+    day_class = solar(entry).data.factors[TODAY].day_class
+    await hass.config_entries.async_remove(entry.entry_id)
+
+    entry = solar_entry(hass)
+    stored(hass_storage, entry.entry_id, past_days(day_class, 0.3))
+    key = f"{HISTORY_KEY.format(entry.entry_id)}.2026"
+    for record in hass_storage[key]["data"]["records"]:
+        noon = record["sunny"][0]
+        runs = record.pop("runs")
+        del record["sunny"]
+        record["snapshots"] = {
+            name: {
+                "taken_at": run,
+                "run": run,
+                "icon": None,
+                "class": day_class,
+                "factor": 1.0,
+                "hours": {noon: 500.0},
+            }
+            for name, run in zip((PROFILE_EVENING, PROFILE_MORNING), runs, strict=True)
+        }
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    factor = solar(entry).data.factors[TODAY]
+    assert factor.lead == MORNING
+    assert factor.days == 40
+    assert 0.3 < factor.value < 0.5

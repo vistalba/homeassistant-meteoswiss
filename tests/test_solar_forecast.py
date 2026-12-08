@@ -253,7 +253,15 @@ async def test_reads_only_parts_of_the_files(
     calls = data_file_calls(meteoswiss_api)
     assert calls
     assert all("Range" in call.headers for call in calls)
-    assert len(calls) <= 6
+    # Radiation, and for the correction low clouds and weather symbols.
+    assert {LOCAL_FORECAST_FILE_RE.match(c.request.url)[1] for c in calls} == {
+        "gre000h0",
+        "ods000h0",
+        "sre000h0",
+        "nprolohs",
+        "jww003i0",
+    }
+    assert len(calls) <= 2 * 5
     assert (
         len(
             [
@@ -264,6 +272,20 @@ async def test_reads_only_parts_of_the_files(
         )
         == 1
     )
+
+
+async def test_no_clouds_without_correction(
+    hass: HomeAssistant, meteoswiss_api: MeteoSwissAPI
+) -> None:
+    """Without a weather station nothing is recorded: no clouds downloaded."""
+    data = {k: v for k, v in SOLOTHURN_ENTRY_DATA.items() if k != "station"}
+    entry = await setup_solar_entry(hass, data=data)
+    files = {
+        LOCAL_FORECAST_FILE_RE.match(c.request.url)[1]
+        for c in data_file_calls(meteoswiss_api)
+    }
+    assert files == {"gre000h0", "ods000h0", "sre000h0"}
+    assert all(h.low_cloud is None for h in solar(entry).data.radiation.values())
 
 
 async def test_radiation_without_plane(
@@ -855,7 +877,7 @@ async def test_two_entries_share_the_downloads(
         c for c in local_forecast_calls(meteoswiss_api) if "items" in c.request.url
     ]
     assert len(items) == 1
-    assert len(data_file_calls(meteoswiss_api)) <= 6
+    assert len(data_file_calls(meteoswiss_api)) <= 2 * 5
 
 
 def test_forecast_attribute_is_not_recorded() -> None:
@@ -967,3 +989,26 @@ async def test_local_day(hass: HomeAssistant, now: str, start: str, end: str) ->
     )
     tomorrow = _local_day(datetime.fromisoformat(now), 1)
     assert tomorrow[0] == datetime.fromisoformat(end)
+
+
+async def test_clouds_and_symbols_are_stored(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+) -> None:
+    """The low cloud cover and the symbol of each hour survive a restart."""
+    entry = await setup_solar_entry(hass)
+    before = solar(entry).data
+    assert before is not None
+    noon = datetime(2026, 12, 5, 11, tzinfo=UTC)
+    assert before.radiation[noon].low_cloud is not None
+    assert before.radiation[noon].symbol is not None
+    stored = hass_storage[f"{DOMAIN}.solar.{entry.entry_id}"]["data"]["hours"]
+    assert len(stored[noon.isoformat()]) == 5
+    await hass.config_entries.async_unload(entry.entry_id)
+    meteoswiss_api.replace(LOCAL_FORECAST_ITEM_URL, body=TimeoutError())
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    after = solar(entry).data
+    assert after is not None
+    assert after.radiation == before.radiation
