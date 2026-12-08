@@ -15,6 +15,9 @@ one of the same morning.  The integration records, for each local day,
   morning (profiles, for later analyses);
 - the global radiation measured by the weather station of the entry.
 
+After RUNS_KEEP_DAYS days the runs of a day are reduced to what the
+samples need: per lead and class their medians and their share.
+
 Each complete day gives samples: the ratio of the measured to the
 forecast radiation of the day, for a lead (how long before the day the
 run was made) and a weather class.  A day gives at most one sample per
@@ -35,7 +38,7 @@ from __future__ import annotations
 
 import math
 import statistics
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any
@@ -101,10 +104,15 @@ MAX_FACTOR = 1.5
 MIN_FORECAST = 100.0
 # Measurements an hour needs (of six) to count as measured.
 MIN_HOUR_VALUES = 2
+# Hours of a stored series at most: a local day.
+MAX_SERIES = 25
 # Days kept: ten years.
 KEEP_DAYS = 3653
 # Days of the forecast error.
 ERROR_DAYS = 30
+# Days after which the runs of a day are kept only as their medians per
+# lead and class.
+RUNS_KEEP_DAYS = 30
 
 YEAR_DAYS = 365.25
 
@@ -192,6 +200,17 @@ def lead_of(day: date, run: datetime, zone: tzinfo) -> str:
     return INTRADAY
 
 
+def _value(value: float | None) -> str:
+    """Return a value as short text, "-" for none."""
+    if value is None:
+        return "-"
+    return str(int(value)) if float(value).is_integer() else repr(float(value))
+
+
+def _number(text: str) -> float | None:
+    return None if text == "-" else float(text)
+
+
 @dataclass
 class RunRecord:
     """The forecast of a day by one run, and the factor then applied."""
@@ -199,24 +218,89 @@ class RunRecord:
     forecast: DayForecast
     factor: float
 
-    def as_list(self) -> list[Any]:
+    def as_text(self) -> str:
+        """Return total, low cloud, fog symbols, class and factor as text."""
         f = self.forecast
-        return [f.total, f.low_cloud, f.fog_symbols, f.day_class, self.factor]
+        return " ".join(
+            [_value(f.total), _value(f.low_cloud), _value(f.fog_symbols)]
+            + [f.day_class, _value(self.factor)]
+        )
 
     @classmethod
-    def from_list(cls, data: list[Any]) -> RunRecord:
-        total, low_cloud, fog_symbols, day_class, factor = data
+    def from_text(cls, text: str) -> RunRecord:
+        total, low_cloud, fog_symbols, day_class, factor = str(text).split(" ")
         if day_class not in CLASSES:
             raise ValueError(f"unknown class {day_class!r}")
         return cls(
             DayForecast(
-                float(total),
-                None if low_cloud is None else float(low_cloud),
-                None if fog_symbols is None else float(fog_symbols),
-                str(day_class),
+                float(total), _number(low_cloud), _number(fog_symbols), day_class
             ),
             float(factor),
         )
+
+
+@dataclass(frozen=True)
+class LeadForecast:
+    """The runs of a lead in one class: their medians and their share."""
+
+    lead: str
+    forecast: DayForecast
+    factor: float
+    # Share of the runs of the lead in this class.
+    share: float
+
+    def as_text(self) -> str:
+        """Return the lead, the run as text and the share."""
+        run = RunRecord(self.forecast, self.factor).as_text()
+        return f"{self.lead} {run} {_value(self.share)}"
+
+    @classmethod
+    def from_text(cls, text: str) -> LeadForecast:
+        lead, *run_values, share = str(text).split(" ")
+        if lead not in LEADS:
+            raise ValueError(f"unknown lead {lead!r}")
+        run = RunRecord.from_text(" ".join(run_values))
+        return cls(lead, run.forecast, run.factor, float(share))
+
+
+def _median(values: list[float | None]) -> float | None:
+    known = [v for v in values if v is not None]
+    return round(statistics.median(known), 2) if known else None
+
+
+def lead_forecasts(
+    day: date, runs: Mapping[datetime, RunRecord], zone: tzinfo
+) -> list[LeadForecast]:
+    """Return the forecasts of a day per lead and class, from its runs.
+
+    Runs that forecast less than MIN_FORECAST are left out.
+    """
+    by_lead: dict[str, list[RunRecord]] = {}
+    for run, run_record in sorted(runs.items()):
+        if run_record.forecast.total >= MIN_FORECAST:
+            by_lead.setdefault(lead_of(day, run, zone), []).append(run_record)
+    result: list[LeadForecast] = []
+    for lead in LEADS:
+        lead_runs = by_lead.get(lead, [])
+        for day_class in CLASSES:
+            chosen = [r for r in lead_runs if r.forecast.day_class == day_class]
+            if not chosen:
+                continue
+            forecast = DayForecast(
+                round(statistics.median(r.forecast.total for r in chosen), 1),
+                _median([r.forecast.low_cloud for r in chosen]),
+                _median([r.forecast.fog_symbols for r in chosen]),
+                day_class,
+            )
+            result.append(
+                LeadForecast(
+                    lead,
+                    forecast,
+                    round(statistics.median(r.factor for r in chosen), 3),
+                    round(len(chosen) / len(lead_runs), 3),
+                )
+            )
+    return result
 
 
 @dataclass
@@ -240,6 +324,50 @@ class Snapshot:
         return sum(self.hours.values())
 
 
+def _decimal(value: float) -> str:
+    rounded = round(value, 1)
+    return str(int(rounded)) if rounded.is_integer() else repr(rounded)
+
+
+def _hundredths(value: float) -> str:
+    rounded = round(value, 2)
+    return str(int(rounded)) if rounded.is_integer() else repr(rounded)
+
+
+def _integer(value: float) -> str:
+    return str(round(value))
+
+
+def _series(
+    first: datetime | None,
+    values: Mapping[datetime, float],
+    text: Callable[[float], str],
+) -> str:
+    """Return values by the hour as a series from the hour first."""
+    if not values or first is None:
+        return ""
+    by_index = {round((k - first).total_seconds() / 3600): v for k, v in values.items()}
+    return " ".join(
+        text(by_index[i]) if i in by_index else "-" for i in range(max(by_index) + 1)
+    )
+
+
+def _parse_series(first: datetime | None, series: str) -> dict[datetime, float]:
+    """Return the values by the hour of a series."""
+    if not series:
+        return {}
+    if first is None:
+        raise ValueError("a series without its first hour")
+    tokens = str(series).split(" ")
+    if len(tokens) > MAX_SERIES:
+        raise ValueError(f"a series of {len(tokens)} hours")
+    return {
+        first + timedelta(hours=i): float(token)
+        for i, token in enumerate(tokens)
+        if token != "-"
+    }
+
+
 @dataclass
 class DayRecord:
     """What is known of a local day: forecasts, measurements, production."""
@@ -248,6 +376,8 @@ class DayRecord:
     station: str | None = None
     # Forecasts by the time of their run.
     runs: dict[datetime, RunRecord] = field(default_factory=dict)
+    # The runs of a past day, reduced (see compact).
+    leads: list[LeadForecast] = field(default_factory=list)
     # Hours (starts) in which some run forecast sun.
     sunny: set[datetime] = field(default_factory=set)
     profiles: dict[str, Snapshot] = field(default_factory=dict)
@@ -269,44 +399,113 @@ class DayRecord:
                 return None
         return sum(total / count for total, count in self.measured.values() if count)
 
+    def lead_forecasts(self, zone: tzinfo) -> list[LeadForecast]:
+        """Return the forecasts of the day per lead and class."""
+        if not self.runs:
+            return list(self.leads)
+        return lead_forecasts(self.day, self.runs, zone)
+
+    def compact(self, zone: tzinfo) -> bool:
+        """Keep only the forecasts per lead and class; return if changed."""
+        if not self.runs:
+            return False
+        self.leads = self.lead_forecasts(zone)
+        self.runs = {}
+        return True
+
+    def hours(self) -> set[datetime]:
+        """Return the hours the record has values of."""
+        result = set(self.sunny) | set(self.measured) | set(self.production)
+        for profile in self.profiles.values():
+            result |= set(profile.hours) | set(profile.low_cloud)
+        return result
+
     def as_dict(self) -> dict[str, Any]:
-        """Return the record as JSON data."""
+        """Return the record as JSON data.
+
+        Values by the hour are series: strings of the values from the hour
+        "first" on, separated by spaces, "-" where there is none.  Home
+        Assistant writes a list one value per line; a string takes one.
+        """
+        hours = self.hours()
+        first = min(hours) if hours else None
         return {
             "day": self.day.isoformat(),
             "station": self.station,
-            "runs": {k.isoformat(): v.as_list() for k, v in sorted(self.runs.items())},
-            "sunny": sorted(k.isoformat() for k in self.sunny),
-            "snapshots": {
+            "first": None if first is None else first.isoformat(),
+            "runs": {k.isoformat(): v.as_text() for k, v in sorted(self.runs.items())},
+            "leads": [lead.as_text() for lead in self.leads],
+            "sunny": _series(first, dict.fromkeys(self.sunny, 1), _integer),
+            "profiles": {
                 name: {
-                    "taken_at": s.taken_at.isoformat(),
-                    "run": s.run.isoformat(),
-                    "icon": s.icon,
-                    "class": s.day_class,
-                    "factor": s.factor,
-                    "hours": {k.isoformat(): v for k, v in s.hours.items()},
-                    "low_cloud": {k.isoformat(): v for k, v in s.low_cloud.items()},
+                    "taken_at": p.taken_at.isoformat(),
+                    "run": p.run.isoformat(),
+                    "icon": p.icon,
+                    "class": p.day_class,
+                    "factor": p.factor,
+                    "radiation": _series(first, p.hours, _decimal),
+                    "low_cloud": _series(first, p.low_cloud, _hundredths),
                 }
-                for name, s in self.profiles.items()
+                for name, p in self.profiles.items()
             },
-            "measured": {k.isoformat(): v for k, v in self.measured.items()},
-            "production": {k.isoformat(): v for k, v in self.production.items()},
+            "measured": _series(
+                first,
+                {k: v[0] for k, v in self.measured.items()},
+                _decimal,
+            ),
+            "measured_count": _series(
+                first,
+                {k: v[1] for k, v in self.measured.items()},
+                _integer,
+            ),
+            "production": _series(first, self.production, _decimal),
         }
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> DayRecord:
         """Return a record from JSON data; raises on invalid data.
 
-        Records of 1.7.0b2 have only the profiles: their runs and sunny
-        hours are taken from them.
+        Records of 1.7.0b2 have the hours as keys and only the profiles:
+        their runs and sunny hours are taken from these.
         """
-        record = cls(
+        if "first" not in data:
+            return cls._from_hours_as_keys(data)
+        first = None if data["first"] is None else datetime.fromisoformat(data["first"])
+        counts = _parse_series(first, data["measured_count"])
+        sums = _parse_series(first, data["measured"])
+        if set(counts) != set(sums):
+            raise ValueError("measured sums and counts differ")
+        profiles: dict[str, Snapshot] = {}
+        for name, p in data["profiles"].items():
+            profiles[str(name)] = Snapshot(
+                taken_at=datetime.fromisoformat(p["taken_at"]),
+                run=datetime.fromisoformat(p["run"]),
+                icon=None if p["icon"] is None else int(p["icon"]),
+                day_class=str(p["class"]),
+                factor=float(p["factor"]),
+                hours=_parse_series(first, p["radiation"]),
+                low_cloud=_parse_series(first, p["low_cloud"]),
+            )
+        return cls(
             day=date.fromisoformat(data["day"]),
             station=data.get("station"),
             runs={
-                datetime.fromisoformat(k): RunRecord.from_list(v)
-                for k, v in data.get("runs", {}).items()
+                datetime.fromisoformat(k): RunRecord.from_text(v)
+                for k, v in data["runs"].items()
             },
-            sunny={datetime.fromisoformat(k) for k in data.get("sunny", [])},
+            leads=[LeadForecast.from_text(v) for v in data["leads"]],
+            sunny=set(_parse_series(first, data["sunny"])),
+            profiles=profiles,
+            measured={k: [v, counts[k]] for k, v in sums.items()},
+            production=_parse_series(first, data["production"]),
+        )
+
+    @classmethod
+    def _from_hours_as_keys(cls, data: Mapping[str, Any]) -> DayRecord:
+        """Return a record of 1.7.0b2, with the hours as keys."""
+        record = cls(
+            day=date.fromisoformat(data["day"]),
+            station=data.get("station"),
             profiles={
                 str(name): Snapshot(
                     taken_at=datetime.fromisoformat(s["taken_at"]),
@@ -334,22 +533,21 @@ class DayRecord:
                 for k, v in data.get("production", {}).items()
             },
         )
-        if "runs" not in data:
-            for snapshot in record.profiles.values():
-                record.sunny.update(h for h, v in snapshot.hours.items() if v > 0)
-                if snapshot.day_class in CLASSES:
-                    record.runs.setdefault(
-                        snapshot.run,
-                        RunRecord(
-                            DayForecast(
-                                round(snapshot.total, 1),
-                                None,
-                                None,
-                                snapshot.day_class,
-                            ),
-                            snapshot.factor,
+        for snapshot in record.profiles.values():
+            record.sunny.update(h for h, v in snapshot.hours.items() if v > 0)
+            if snapshot.day_class in CLASSES:
+                record.runs.setdefault(
+                    snapshot.run,
+                    RunRecord(
+                        DayForecast(
+                            round(snapshot.total, 1),
+                            None,
+                            None,
+                            snapshot.day_class,
                         ),
-                    )
+                        snapshot.factor,
+                    ),
+                )
         return record
 
 
@@ -380,26 +578,18 @@ def samples(records: Iterable[DayRecord], zone: tzinfo) -> list[Sample]:
         measured = record.measured_total()
         if measured is None:
             continue
-        by_lead: dict[str, list[RunRecord]] = {}
-        for run, forecast in record.runs.items():
-            if forecast.forecast.total >= MIN_FORECAST:
-                by_lead.setdefault(lead_of(record.day, run, zone), []).append(forecast)
-        for lead, runs in by_lead.items():
-            classes: dict[str, list[RunRecord]] = {}
-            for run_record in runs:
-                classes.setdefault(run_record.forecast.day_class, []).append(run_record)
-            for day_class, chosen in classes.items():
-                result.append(
-                    Sample(
-                        record.day,
-                        lead,
-                        day_class,
-                        statistics.median(r.forecast.total for r in chosen),
-                        measured,
-                        statistics.median(r.factor for r in chosen),
-                        len(chosen) / len(runs),
-                    )
+        for lead in record.lead_forecasts(zone):
+            result.append(
+                Sample(
+                    record.day,
+                    lead.lead,
+                    lead.forecast.day_class,
+                    lead.forecast.total,
+                    measured,
+                    lead.factor,
+                    lead.share,
                 )
+            )
     return result
 
 

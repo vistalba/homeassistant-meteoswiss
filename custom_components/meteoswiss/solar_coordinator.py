@@ -259,7 +259,9 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
     async def async_load(self) -> None:
         """Restore the records and the last forecast of the same point."""
         if self.records:
-            await self.history.async_load(dt_util.now().date())
+            await self.history.async_load(
+                dt_util.now().date(), dt_util.get_default_time_zone()
+            )
         stored = await self._store.async_load()
         if not stored or stored.get("choice") != self.choice:
             return
@@ -308,6 +310,9 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
     def _hourly(self, now: datetime) -> None:
         if self.records:
             self._record_production(now)
+            self.history.compact(
+                dt_util.as_local(now).date(), dt_util.get_default_time_zone()
+            )
         if self.data is not None:
             self._compute_energy(self.data, now)
             self._record_forecasts(now, self.data)

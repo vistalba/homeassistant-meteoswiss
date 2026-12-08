@@ -129,13 +129,19 @@ separately.
   48 hours before its local midnight until its end (radiation of the
   day, mean low cloud cover and share of fog symbols while the sun is
   up, class, applied factor), recorded once per run and only when the
-  run covers the whole day; `sunny`, the hours any run forecast sun in;
+  run covers the whole day; after 30 days (`RUNS_KEEP_DAYS`) reduced to
+  `leads`, per lead and class the medians of the runs and their share,
+  all the samples need (checked at load and every hour); `sunny`, the hours any run forecast sun in;
   the hourly profiles of the evening before (`ahead`, from 18:00 local
   until midnight) and of the morning (`morning`, 07:00 to 09:00), with
   run, weather symbol of the app, class, factor and low cloud cover; the
   ten-minute global radiation of the weather station, summed per UTC
   hour; optionally the produced energy per hour (from a meter sensor,
-  read at the start of each hour, resets handled).  Records of 1.7.0b2
+  read at the start of each hour, resets handled).  Stored compactly,
+  as Home Assistant writes a list one value per line: values by the hour
+  as series (one string from the record's first hour, `-` for none),
+  runs and leads as one string each; a year takes less than one megabyte
+  (`test_a_year_of_records_takes_less_than_a_megabyte`).  Records of 1.7.0b2
   (profiles only) get their runs and sunny hours from the profiles.
 * The low cloud cover (`nprolohs`) and the three-hour weather symbol
   (`jww003i0`) of the point are downloaded with the radiation once the

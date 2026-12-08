@@ -281,7 +281,9 @@ network do not), the integration records for each day:
 * the forecast of the day by each hourly run of MeteoSwiss from 48
   hours before the day until its end: the radiation of the day, the low
   cloud cover and the share of fog symbols while the sun is up, the
-  weather class and the correction then applied;
+  weather class and the correction then applied.  After 30 days only
+  what the correction needs is kept: per lead and weather class (see
+  below) the median of these runs and their share;
 * the forecast hour by hour as it was the evening before (taken at
   18:00, or later until midnight if Home Assistant was not running) and
   in the morning (taken at 07:00, or until 09:00), with the weather
@@ -294,7 +296,7 @@ network do not), the integration records for each day:
   station cannot see.
 
 The records stay on your Home Assistant, at most ten years, in a file
-per year of about half a megabyte.  They are recorded whether the
+per year of less than one megabyte.  They are recorded whether the
 correction is on or off, so you can turn it on later with the history.
 Deleting the entry deletes them; deleting only the solar forecast does
 not.
@@ -378,8 +380,8 @@ diagnostic sensors show how it does:
   forecasts: `forecast_irradiation` (kWh/m²), `low_cloud_cover` and
   `fog_symbols` (shares of the hours with sun);
 * *Recorded days*: the complete days recorded, per lead and class
-  (`morning_fog` and so on), and the number of recorded forecasts
-  (`forecast_runs`);
+  (`morning_fog` and so on), and the number of single forecasts
+  kept, those of the last 30 days (`forecast_runs`);
 * *Forecast error*: of the morning forecasts of the last 30 days, the
   sum of the differences to the measured radiation in percent of it,
   corrected (state) and uncorrected; and in how many percent of the
@@ -445,6 +447,7 @@ minutes keep it until it is changed.
 | Past hours of the solar forecast kept | 30 days |
 | Records of the forecast correction kept | 10 years |
 | Forecasts of a day recorded | each run, from 48 hours before the day until its end |
+| Single forecasts of a day kept | 30 days, then their medians per lead and class |
 | Lead *Morning* | until 10:00 of the day |
 | Forecast of the evening before recorded hour by hour | from 18:00 until midnight |
 | Forecast of the morning recorded hour by hour | from 07:00 until 09:00 |
