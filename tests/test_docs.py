@@ -8,6 +8,7 @@ from pathlib import Path
 from hamsclientfork.client import REQUEST_TIMEOUT
 
 from custom_components.meteoswiss import (
+    calibration,
     const,
     coordinator,
     correction,
@@ -144,6 +145,10 @@ def test_values_of_the_forecast_correction() -> None:
     weighting = _row("Weighting of recorded days")
     assert f"{correction.SEASON_SIGMA_DAYS:g} days standard deviation" in weighting
     assert f"half every {correction.AGE_HALF_LIFE_YEARS:g} years" in weighting
+    plant = _row("Plant factor")
+    assert f"the last {calibration.COMPARISON_DAYS} days" in plant
+    assert f"from {calibration.MIN_EXPECTED / 1000:g} kWh expected" in plant
+    assert f"No factor below {calibration.MIN_EXPECTED / 1000:g} kWh" in README
     factor = _row("Correction factor")
     assert f"n / (n + {correction.SHRINK_DAYS:g})" in factor
     assert f"{correction.MIN_FACTOR:g} to {correction.MAX_FACTOR:g}" in factor

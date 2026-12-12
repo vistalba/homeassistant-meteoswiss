@@ -188,6 +188,9 @@
             },
             "forecast_error": {
                 "name": "Erreur de prévision"
+            },
+            "plant_factor": {
+                "name": "Facteur de l’installation"
             }
         }
     },

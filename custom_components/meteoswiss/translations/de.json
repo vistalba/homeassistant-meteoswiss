@@ -188,6 +188,9 @@
             },
             "forecast_error": {
                 "name": "Prognosefehler"
+            },
+            "plant_factor": {
+                "name": "Anlagenfaktor"
             }
         }
     },

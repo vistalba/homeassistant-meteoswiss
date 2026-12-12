@@ -188,6 +188,9 @@
             },
             "forecast_error": {
                 "name": "Sbagl da la prognosa"
+            },
+            "plant_factor": {
+                "name": "Factur da l’implant"
             }
         }
     },

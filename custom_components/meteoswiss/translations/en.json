@@ -188,6 +188,9 @@
             },
             "forecast_error": {
                 "name": "Forecast error"
+            },
+            "plant_factor": {
+                "name": "Plant factor"
             }
         }
     },

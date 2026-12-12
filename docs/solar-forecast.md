@@ -170,9 +170,15 @@ separately.
   energy of each of its hours (at most the peak power), from today on;
   `raw_energy` keeps the uncorrected values.
 * The radiation sensors stay uncorrected.
-* Later: a calibration of the plant (shade, snow, soiling, low light)
-  from the recorded production on measured radiation; `PVPlane` has its
-  `correction` factor ready.
+* `calibration.py` (pure): the plant factor, production / energy
+  expected from the measured radiation, over the hours of the last 30
+  days with both (at least two ten-minute measurements).  The diffuse
+  part of the measured global radiation by Erbs et al. (clearness index
+  against the extraterrestrial radiation, all diffuse below 3°
+  elevation); the planes as configured, without a learned correction and
+  without temperature loss.  No factor below 1 kWh expected.
+* Later: apply the plant factor (shade, snow, soiling, low light) to the
+  forecast; `PVPlane` has its `correction` factor ready.
 
 ## Privacy and security
 
@@ -186,5 +192,5 @@ separately.
 
 * Forecast quantiles (FR-3.6.1): MeteoSwiss publishes none for
   radiation; the correction gives quantiles learned from the records.
-* Calibration against measured production (FR-3.6.2): the production is
-  recorded, the calibration is not done yet.
+* Calibration against measured production (FR-3.6.2): the plant factor
+  is shown, not yet applied to the forecast.

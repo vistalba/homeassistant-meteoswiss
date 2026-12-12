@@ -291,9 +291,9 @@ network do not), the integration records for each day:
 * the global radiation your weather station measured, every ten
   minutes, summed per hour;
 * optionally, the energy your PV system produced per hour, if you
-  choose its sensor.  It is not used yet: it is for a later calibration
-  of the system itself (shade, snow, soiling, ageing), which the
-  station cannot see.
+  choose its sensor (a meter of the energy produced, in Wh, kWh or MWh).
+  It is compared with what the measured radiation should give (*Plant
+  factor*, below); it does not change the forecast yet.
 
 The records stay on your Home Assistant, at most ten years, in a file
 per year of less than one megabyte.  They are recorded whether the
@@ -387,6 +387,16 @@ diagnostic sensors show how it does:
   corrected (state) and uncorrected; and in how many percent of the
   days at least the corrected forecast was measured (with *Cautious*
   it should come close to 70 %).
+* *Plant factor* (with a sensor of the produced energy): the energy
+  your system produced in the last 30 days, in percent of the energy
+  your PV planes, as configured, would give with the radiation the
+  station measured (as a factor: 1.0 is as expected), from the hours
+  both are known.  It shows what the station cannot see: shade, snow,
+  soiling, ageing, or a performance ratio set too high or too low.  The
+  station measures only the global radiation; its diffuse part is
+  estimated (Erbs et al.), and hot cells are not taken into account.
+  Attributes: `days`, `hours`, `produced_energy` and `expected_energy`
+  (kWh).  No factor below 1 kWh expected.
 
 The downloaded diagnostics of the entry contain all records and the
 factors, for you to check and for bug reports.  They contain the
@@ -402,7 +412,7 @@ out.  The correction is of the weather forecast, not of your system.
 
 | Device | Sensors |
 |---|---|
-| Solar forecast | global radiation (W/m², the hour in progress, with the hours ahead in the attribute `forecast`), irradiation today and tomorrow (kWh/m²), forecast run (diagnostic: when MeteoSwiss computed the forecast and for which point), diffuse radiation and sunshine duration (disabled by default); with a weather station, forecast correction today and tomorrow, recorded days and forecast error (diagnostic, beta); with PV planes, the energy of all planes as below |
+| Solar forecast | global radiation (W/m², the hour in progress, with the hours ahead in the attribute `forecast`), irradiation today and tomorrow (kWh/m²), forecast run (diagnostic: when MeteoSwiss computed the forecast and for which point), diffuse radiation and sunshine duration (disabled by default); with a weather station, forecast correction today and tomorrow, recorded days and forecast error (diagnostic, beta), and with a sensor of the produced energy the plant factor (diagnostic, beta); with PV planes, the energy of all planes as below |
 | PV plane | energy production today, tomorrow and remaining today (kWh), this hour (Wh, with the hours ahead in the attribute `forecast`) and next hour (Wh) |
 
 Forecasts are not measurements: these sensors keep no long-term
@@ -454,6 +464,7 @@ minutes keep it until it is changed.
 | Fog in the forecast | low cloud cover from 60 % while the sun is up, or fog symbols from 50 % |
 | Weighting of recorded days | by season, 30 days standard deviation; by age, half every 2.5 years |
 | Correction factor | drawn towards 1 by n / (n + 8) days; 0.1 to 1.5 |
+| Plant factor | the last 30 days, from 1 kWh expected |
 | Forecast point list kept | for one day |
 
 ### YAML (deprecated)

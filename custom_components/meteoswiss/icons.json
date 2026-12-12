@@ -81,6 +81,9 @@
       },
       "forecast_error": {
         "default": "mdi:target"
+      },
+      "plant_factor": {
+        "default": "mdi:solar-panel"
       }
     }
   }
