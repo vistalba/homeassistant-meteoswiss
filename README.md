@@ -291,6 +291,8 @@ network do not), the integration records for each day:
   symbol of the day and the low cloud cover of each hour;
 * the global radiation your weather station measured, every ten
   minutes, summed per hour;
+* snow: the precipitation the station measured at 2 °C or less, and the
+  hours with snow symbols in the last forecast of the day;
 * optionally, the energy your PV system produced per hour, if you
   choose its sensor (a meter of the energy produced, in Wh, kWh or MWh).
   It is compared with what the measured radiation should give (*Plant

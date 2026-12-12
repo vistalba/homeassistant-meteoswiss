@@ -13,7 +13,9 @@ one of the same morning.  The integration records, for each local day,
   share of fog symbols, its weather class and the factor then applied;
 - the forecast hour by hour as it was the evening before and in the
   morning (profiles, for later analyses);
-- the global radiation measured by the weather station of the entry.
+- the global radiation measured by the weather station of the entry;
+- snow: the precipitation the station measured at temperatures of snow,
+  and the hours of the day with snow symbols in the last run recorded.
 
 After RUNS_KEEP_DAYS days the runs of a day are reduced to what the
 samples need: per lead and class their medians and their share.
@@ -43,6 +45,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any
 
+from .const import CODE_TO_CONDITION_MAP, Condition
 from .solar import Radiation, sun_position
 
 # Classes of weather of a day.
@@ -86,6 +89,19 @@ DEFAULT_CORRECTION = CORRECTION_CAUTIOUS
 
 # Weather symbols of MeteoSwiss for fog and low stratus, day and night.
 FOG_ICONS = frozenset({27, 28, 127, 128})
+# Weather symbols of MeteoSwiss for snow, day and night.
+SNOW_ICONS = frozenset(
+    code
+    for code, (condition, _) in CODE_TO_CONDITION_MAP.items()
+    if condition == Condition.snowy
+)
+# Precipitation measured at this air temperature (°C) or below counts as
+# snow; wet snow falls up to some degrees above zero.
+SNOW_MAX_TEMPERATURE = 2.0
+# A day with at least this much snow measured (mm of water, about a
+# centimetre of snow) or this many hours of snow forecast had snow.
+SNOW_MIN_PRECIPITATION = 1.0
+SNOW_MIN_HOURS = 2
 # A day with at least this low cloud cover while the sun is up, and still
 # some sun forecast, is a fog day; so is one with half its symbols fog.
 FOG_LOW_CLOUD = 0.6
@@ -181,6 +197,19 @@ def day_forecast(
     return DayForecast(
         round(total, 1), low_cloud, fog_symbols, FOG if foggy else day_class
     )
+
+
+def snow_hours(hours: Mapping[datetime, Radiation], icon: int | None) -> int | None:
+    """Return the hours of a day with snow symbols, None if unknown.
+
+    Without symbols, the symbol of the day in the app (icon) decides.
+    """
+    symbols = [int(h.symbol) for h in hours.values() if h.symbol is not None]
+    if symbols:
+        return sum(1 for symbol in symbols if symbol in SNOW_ICONS)
+    if icon is None:
+        return None
+    return SNOW_MIN_HOURS if icon in SNOW_ICONS else 0
 
 
 def day_start(day: date, zone: tzinfo) -> datetime:
@@ -395,6 +424,17 @@ class DayRecord:
     measured: dict[datetime, list[float]] = field(default_factory=dict)
     # Produced energy in Wh by the start of the hour.
     production: dict[datetime, float] = field(default_factory=dict)
+    # Precipitation (mm) measured at temperatures of snow; None if the
+    # station measured no precipitation.
+    snowfall: float | None = None
+    # Hours with snow symbols in the last run recorded; None if unknown.
+    snow_forecast: int | None = None
+
+    def snowy(self) -> bool:
+        """Return whether snow fell on the day, measured or forecast."""
+        return (self.snowfall or 0.0) >= SNOW_MIN_PRECIPITATION or (
+            self.snow_forecast or 0
+        ) >= SNOW_MIN_HOURS
 
     def measured_total(self) -> float | None:
         """Return the measured radiation of the day in Wh/m², None if incomplete.
@@ -469,6 +509,8 @@ class DayRecord:
                 _integer,
             ),
             "production": _series(first, self.production, _decimal),
+            "snowfall": self.snowfall,
+            "snow_forecast": self.snow_forecast,
         }
 
     @classmethod
@@ -508,6 +550,10 @@ class DayRecord:
             profiles=profiles,
             measured={k: [v, counts[k]] for k, v in sums.items()},
             production=_parse_series(first, data["production"]),
+            snowfall=None if data.get("snowfall") is None else float(data["snowfall"]),
+            snow_forecast=None
+            if data.get("snow_forecast") is None
+            else int(data["snow_forecast"]),
         )
 
     @classmethod

@@ -27,6 +27,9 @@ from custom_components.meteoswiss.correction import (
     PROFILE_EVENING,
     PROFILE_MORNING,
     SHRINK_DAYS,
+    SNOW_ICONS,
+    SNOW_MIN_HOURS,
+    SNOW_MIN_PRECIPITATION,
     SUNNY,
     DayForecast,
     DayRecord,
@@ -44,6 +47,7 @@ from custom_components.meteoswiss.correction import (
     lead_of,
     measurement_hour,
     samples,
+    snow_hours,
     weight,
     weighted_quantile,
 )
@@ -251,6 +255,8 @@ def test_record_round_trip() -> None:
         }
     )
     day.production = {HOURS[2]: 1234.5}
+    day.snowfall = 1.5
+    day.snow_forecast = 3
     day.profiles = {
         PROFILE_MORNING: Snapshot(
             taken_at=RUN_MORNING + timedelta(hours=2),
@@ -310,6 +316,8 @@ def test_stored_record() -> None:
         "measured": "0 - 612.3",
         "measured_count": "6 - 5",
         "production": "- 1500",
+        "snowfall": None,
+        "snow_forecast": None,
     }
     restored = DayRecord.from_dict(day.as_dict())
     assert restored.measured[HOURS[1]] == [612.3, 5.0]
@@ -375,6 +383,8 @@ def test_stored_day_of_25_hours() -> None:
         {"runs": {"2026-12-05T05:00:00+00:00": "1 2"}},
         {"runs": {"2026-12-05T05:00:00+00:00": "900 - - rain 1"}},
         {"runs": {"2026-12-05T05:00:00+00:00": [900, None, None, "fog", 1]}},
+        {"snowfall": "much"},
+        {"snow_forecast": "x"},
     ],
 )
 def test_stored_record_invalid(change: dict[str, object]) -> None:
@@ -426,6 +436,51 @@ def test_record_of_the_first_beta() -> None:
         datetime(2026, 12, 5, 11, tzinfo=UTC),
     }
     assert set(day.profiles) == {PROFILE_EVENING, PROFILE_MORNING}
+
+
+def test_record_without_snow() -> None:
+    """Records of 1.7.0b5 and before have nothing of snow."""
+    data = record().as_dict()
+    del data["snowfall"], data["snow_forecast"]
+    restored = DayRecord.from_dict(data)
+    assert restored.snowfall is None
+    assert restored.snow_forecast is None
+    assert not restored.snowy()
+
+
+def test_snow_icons() -> None:
+    assert {8, 22, 116, 122} <= SNOW_ICONS
+    # Sleet, rain and fog are not snow.
+    assert not {7, 10, 6, 27, 127} & SNOW_ICONS
+
+
+def test_snow_hours() -> None:
+    hours = clear_day(0.2, symbol=22)
+    assert snow_hours(hours, None) == len(HOURS)
+    hours[HOURS[0]] = Radiation(0.0, None, None, None, 5)
+    hours[HOURS[1]] = Radiation(0.0, None, None, None, None)
+    assert snow_hours(hours, 22) == len(HOURS) - 2
+    # Without symbols, the symbol of the day decides.
+    assert snow_hours(clear_day(0.2), 22) == SNOW_MIN_HOURS
+    assert snow_hours(clear_day(0.2), 5) == 0
+    assert snow_hours(clear_day(0.2), None) is None
+    assert snow_hours({}, None) is None
+
+
+@pytest.mark.parametrize(
+    ("snowfall", "snow_forecast", "snowy"),
+    [
+        (None, None, False),
+        (0.0, 0, False),
+        (SNOW_MIN_PRECIPITATION - 0.1, SNOW_MIN_HOURS - 1, False),
+        (SNOW_MIN_PRECIPITATION, None, True),
+        (None, SNOW_MIN_HOURS, True),
+        (0.0, SNOW_MIN_HOURS + 1, True),
+    ],
+)
+def test_snowy(snowfall: float | None, snow_forecast: int | None, snowy: bool) -> None:
+    day = DayRecord(DAY, snowfall=snowfall, snow_forecast=snow_forecast)
+    assert day.snowy() is snowy
 
 
 def test_record_from_minimal_data() -> None:

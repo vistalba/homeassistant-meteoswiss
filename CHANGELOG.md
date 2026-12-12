@@ -42,6 +42,9 @@ forecast or a PV plane is added.
   with the energy the planes should give with the radiation measured at
   the weather station; the energy forecast error compares the energy of
   the morning forecasts with the production.
+- The records hold the snow of each day: the precipitation the weather
+  station measured at 2 °C or less, and the hours of snow symbols in
+  the last forecast of the day.
 - Hourly forecasts have a condition, so cards show their symbols, and the
   probability of precipitation, both for each three hours.  They come
   from the detailed forecast of the MeteoSwiss app, which is only

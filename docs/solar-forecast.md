@@ -137,7 +137,12 @@ separately.
   run, weather symbol of the app, class, factor and low cloud cover; the
   ten-minute global radiation of the weather station, summed per UTC
   hour; optionally the produced energy per hour (from a meter sensor,
-  read at the start of each hour, resets handled).  Stored compactly,
+  read at the start of each hour, resets handled); `snowfall`, the
+  precipitation (mm) of the station's ten-minute values at
+  `SNOW_MAX_TEMPERATURE` (2 °C) or less, and `snow_forecast`, the hours
+  of the day with snow symbols (the codes the weather entity shows as
+  snowy) in the last run recorded, the app symbol of the day without
+  symbols.  A day had snow with 1 mm or 2 hours (`DayRecord.snowy`).  Stored compactly,
   as Home Assistant writes a list one value per line: values by the hour
   as series (one string from the record's first hour, `-` for none),
   runs and leads as one string each; a year takes less than one megabyte
