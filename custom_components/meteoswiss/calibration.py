@@ -14,6 +14,13 @@ every sunny hour produced.  It shows what
 the weather station cannot see: shade, snow, soiling, ageing, or a
 performance ratio set too high or too low.  Without temperatures of the
 past, the expected energy is without the loss of hot cells.
+
+With a sensor of the production, the correction learns from it: a
+sample of a day is the energy produced over the energy a run forecast,
+uncorrected.  This holds the local weather, which the station may not
+see, and what the model of the planes misses.  Days without the
+production of every sunny hour, and runs recorded without energy, give
+samples of the station instead.
 """
 
 from __future__ import annotations
@@ -26,6 +33,8 @@ from .correction import (
     ERROR_DAYS,
     MIN_HOUR_VALUES,
     MORNING,
+    PRODUCTION,
+    STATION,
     DayRecord,
     ForecastError,
     Sample,
@@ -54,6 +63,15 @@ class PlantComparison:
         if self.expected < MIN_EXPECTED:
             return None
         return round(self.produced / self.expected, 3)
+
+
+@dataclass(frozen=True)
+class Plant:
+    """The PV planes and their place, to compare production with."""
+
+    planes: tuple[PVPlane, ...]
+    latitude: float
+    longitude: float
 
 
 def expected_energy(
@@ -152,3 +170,38 @@ def energy_error(
             if forecast.lead == lead and forecast.energy
         )
     return error_of(chosen)
+
+
+def learning_samples(
+    records: Iterable[DayRecord], zone: tzinfo, plant: Plant | None = None
+) -> list[Sample]:
+    """Return the samples the correction learns from.
+
+    With a plant, a lead's sample of a day with every sunny hour produced
+    compares the production with the energy forecast; else, or for runs
+    recorded without energy, the measured with the forecast radiation.
+    """
+    result: list[Sample] = []
+    for record in records:
+        produced = produced_total(record) if plant and plant.planes else None
+        measured = record.measured_total()
+        for lead in record.lead_forecasts(zone):
+            if produced is not None and lead.energy:
+                forecast, actual, source = lead.energy, produced, PRODUCTION
+            elif measured is not None:
+                forecast, actual, source = lead.forecast.total, measured, STATION
+            else:
+                continue
+            result.append(
+                Sample(
+                    record.day,
+                    lead.lead,
+                    lead.forecast.day_class,
+                    forecast,
+                    actual,
+                    lead.factor,
+                    lead.share,
+                    source,
+                )
+            )
+    return result

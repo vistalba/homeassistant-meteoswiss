@@ -558,6 +558,68 @@ async def test_correction_is_applied(
     assert error.attributes["corrected_forecast_reached"] == 0
 
 
+async def test_correction_learns_from_the_production(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+) -> None:
+    """The station measured what was forecast; the system produced 40 %."""
+    entry = await setup_solar_entry(hass)
+    day_class = solar(entry).data.factors[TODAY].day_class
+    await hass.config_entries.async_remove(entry.entry_id)
+
+    entry = solar_entry(
+        hass,
+        subentries=[
+            solar_data(**{CONF_PRODUCTION_SENSOR: "sensor.pv_energy"}),
+            plane_subentry_data(),
+        ],
+    )
+    records = past_days(day_class, 1.0)
+    for record in records:
+        (noon,) = record.sunny
+        record.runs = {
+            run: replace(run_record, energy=5000.0)
+            for run, run_record in record.runs.items()
+        }
+        record.production = {noon: 2000.0}
+    # Ten days of runs recorded without energy learn from the station.
+    for record in records[-10:]:
+        record.runs = {
+            run: replace(run_record, energy=None)
+            for run, run_record in record.runs.items()
+        }
+    stored(hass_storage, entry.entry_id, records)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    factor = solar(entry).data.factors[TODAY]
+    assert factor.lead == MORNING
+    assert factor.days == 40
+    # Thirty days of 0.4 and ten of 1.0, by season and age.
+    assert 0.4 < factor.value < 0.6
+    recorded = state(hass, "sensor.solothurn_solar_recorded_days")
+    assert recorded.attributes["production_days"] == 30
+    # The forecast error stays that of the radiation: as measured, but on
+    # 2026-12-03 the recorded measurement of 51 W/m² at 09 UTC adds to it.
+    error = state(hass, "sensor.solothurn_solar_forecast_error")
+    assert float(error.state) < 1.0
+
+    # Without the production sensor, the station alone: no correction.
+    subentry = next(
+        s for s in entry.subentries.values() if s.subentry_type == "solar_forecast"
+    )
+    hass.config_entries.async_update_subentry(
+        entry, subentry, data=solar_data()["data"]
+    )
+    await hass.async_block_till_done()
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert entry is not None
+    factor = solar(entry).data.factors[TODAY]
+    assert factor.value == pytest.approx(1.0, abs=0.01)
+    recorded = state(hass, "sensor.solothurn_solar_recorded_days")
+    assert recorded.attributes["production_days"] == 0
+
+
 async def test_correction_off_keeps_the_forecast(
     hass: HomeAssistant,
     meteoswiss_api: MeteoSwissAPI,

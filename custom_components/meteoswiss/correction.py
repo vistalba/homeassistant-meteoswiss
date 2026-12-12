@@ -21,10 +21,12 @@ After RUNS_KEEP_DAYS days the runs of a day are reduced to what the
 samples need: per lead and class their medians and their share.
 
 Each complete day gives samples: the ratio of the measured to the
-forecast radiation of the day, for a lead (how long before the day the
-run was made) and a weather class.  A day gives at most one sample per
-lead and class, the median of its runs, weighted by the share of the
-runs of the lead in that class: each day counts once per lead.
+forecast radiation of the day (or, with a sensor of the production, of
+the produced to the forecast energy, see calibration.py), for a lead
+(how long before the day the run was made) and a weather class.  A day
+gives at most one sample per lead and class, the median of its runs,
+weighted by the share of the runs of the lead in that class: each day
+counts once per lead.
 
 For a day to forecast, the samples of the lead and the class of the run
 shown are weighted by the distance in the year (a Gaussian of 30 days,
@@ -47,6 +49,10 @@ from typing import Any
 
 from .const import CODE_TO_CONDITION_MAP, Condition
 from .solar import Radiation, sun_position
+
+# What the forecast of a sample is compared with.
+STATION = "station"  # The radiation measured at the weather station.
+PRODUCTION = "production"  # The energy the PV system produced.
 
 # Classes of weather of a day.
 FOG = "fog"
@@ -620,6 +626,8 @@ class Sample:
     factor: float
     # Share of the runs of the lead in this class: a day counts once.
     share: float = 1.0
+    # STATION: radiation in Wh/m²; PRODUCTION: energy in Wh.
+    source: str = STATION
 
     @property
     def ratio(self) -> float:

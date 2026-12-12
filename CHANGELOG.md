@@ -42,6 +42,11 @@ forecast or a PV plane is added.
   with the energy the planes should give with the radiation measured at
   the weather station; the energy forecast error compares the energy of
   the morning forecasts with the production.
+- With a sensor of the production, the correction learns from it: the
+  energy produced against the energy forecast, per weather class and
+  lead, instead of the radiation measured at the weather station.  Days
+  without production of every sunny hour, and runs recorded without
+  their energy, learn from the station as before.
 - The records hold the snow of each day: the precipitation the weather
   station measured at 2 °C or less, and the hours of snow symbols in
   the last forecast of the day.

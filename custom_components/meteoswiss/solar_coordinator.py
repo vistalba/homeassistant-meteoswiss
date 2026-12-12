@@ -37,6 +37,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .calibration import Plant
 from .const import (
     AUTOMATIC_POINT,
     CONF_AZIMUTH,
@@ -58,6 +59,7 @@ from .correction import (
     SNOW_MAX_TEMPERATURE,
     Factor,
     RunRecord,
+    Sample,
     Snapshot,
     correction_factor,
     day_forecast,
@@ -258,6 +260,21 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
         """Return whether forecasts and measurements are recorded."""
         return self.station is not None
 
+    @property
+    def plant(self) -> Plant | None:
+        """Return the planes to learn from the production, None without."""
+        if not self.production_sensor or not self.planes:
+            return None
+        return Plant(
+            tuple(self.planes.values()),
+            self.hass.config.latitude,
+            self.hass.config.longitude,
+        )
+
+    def learning_samples(self) -> list[Sample]:
+        """Return the samples the correction learns from."""
+        return self.history.samples(dt_util.get_default_time_zone(), self.plant)
+
     async def async_load(self) -> None:
         """Restore the records and the last forecast of the same point."""
         if self.records:
@@ -423,7 +440,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             return {}
         zone = dt_util.get_default_time_zone()
         today = dt_util.as_local(now).date()
-        all_samples = self.history.samples(zone)
+        all_samples = self.learning_samples()
         factors: dict[date, Factor] = {}
         for day, hours in self._days(data, now).items():
             forecast = day_forecast(
