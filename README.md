@@ -349,8 +349,11 @@ Snow on the modules lowers the production for a reason that is not the
 weather forecast.  A day with snow (1 mm of precipitation measured at
 the station at 2 °C or less, or 2 hours of snow symbols in the last
 forecast of the day) and the days after it learn from the station, until
-your system produces again at least 70 % of what the measured radiation
-gives (see *Plant factor*).  A day without snow always learns from the
+your system's plant factor of the day (see *Plant factor*) is again at
+least 50 % of its usual one: the median of the days without snow of the
+last 30 days, or 1 without such days.  Relative, because the plant
+factor of a system may be far from 1: a station with other weather, or
+planes set up too high or too low.  A day without snow always learns from the
 production, also a poor one: that is the weather at your home.
 
 To correct a day, the integration takes the samples of the class and
@@ -497,7 +500,7 @@ minutes keep it until it is changed.
 | Weighting of recorded days | by season, 30 days standard deviation; by age, half every 2.5 years |
 | Correction factor | drawn towards 1 by n / (n + 8) days; 0.1 to 1.5 |
 | Plant factor | the last 30 days, from 1 kWh expected |
-| Snow on the modules | 1 mm of precipitation at 2 °C or less, or 2 hours of snow symbols; until a plant factor of 0.7 |
+| Snow on the modules | 1 mm of precipitation at 2 °C or less, or 2 hours of snow symbols; until 50 % of the usual plant factor |
 | Forecast point list kept | for one day |
 
 ### YAML (deprecated)

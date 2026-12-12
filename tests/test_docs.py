@@ -153,8 +153,10 @@ def test_values_of_the_forecast_correction() -> None:
     assert f"{correction.SNOW_MIN_PRECIPITATION:g} mm of precipitation" in snow
     assert f"at {correction.SNOW_MAX_TEMPERATURE:g} °C or less" in snow
     assert f"{correction.SNOW_MIN_HOURS} hours of snow symbols" in snow
-    assert f"a plant factor of {calibration.SNOW_CLEAR_FACTOR:g}" in snow
-    assert f"{calibration.SNOW_CLEAR_FACTOR * 100:g} % of what" in README
+    share = f"{calibration.SNOW_CLEAR_SHARE * 100:g} %"
+    assert f"until {share} of the usual plant factor" in snow
+    assert f"least {share} of its usual one" in README
+    assert f"of the\nlast {calibration.COMPARISON_DAYS} days, or 1" in README
     factor = _row("Correction factor")
     assert f"n / (n + {correction.SHRINK_DAYS:g})" in factor
     assert f"{correction.MIN_FACTOR:g} to {correction.MAX_FACTOR:g}" in factor

@@ -10,7 +10,7 @@ import pytest
 from custom_components.meteoswiss.calibration import (
     COMPARISON_DAYS,
     MIN_EXPECTED,
-    SNOW_CLEAR_FACTOR,
+    SNOW_CLEAR_SHARE,
     Plant,
     PlantComparison,
     day_factor,
@@ -313,14 +313,14 @@ def test_day_factor() -> None:
 
 def test_snow_days() -> None:
     records = [
-        snow_record(10, 1.0),
+        snow_record(10, 1.0),  # The usual factor: 1.
         snow_record(9, 0.1, snowfall=5.0),  # Snow measured, modules covered.
         snow_record(8, 0.3),  # Still covered.
-        snow_record(7, SNOW_CLEAR_FACTOR - 0.01),  # Still covered.
-        snow_record(6, SNOW_CLEAR_FACTOR),  # Free again.
+        snow_record(7, SNOW_CLEAR_SHARE - 0.01),  # Still covered.
+        snow_record(6, SNOW_CLEAR_SHARE),  # Free again.
         snow_record(5, 0.3),  # Low without snow: the local weather.
         snow_record(4, 0.9, snow_forecast=6),  # Snow in the evening.
-        snow_record(3, 0.2),  # Covered the day after.
+        snow_record(3, 0.2),  # Covered the day after: usual now 0.5.
         snow_record(2, 1.0),
         snow_record(1, 0.2, snowfall=0.9, snow_forecast=1),  # Not enough.
     ]
@@ -328,6 +328,29 @@ def test_snow_days() -> None:
     assert snow_days(records, PLANT) == expected
     # In any order.
     assert snow_days(reversed(records), PLANT) == expected
+
+
+def test_snow_days_relative_to_the_usual_factor() -> None:
+    """A system that usually gives 40 % is free at 20 %."""
+    snowy = [
+        snow_record(4, 0.1, snowfall=2.0),
+        snow_record(3, 0.19),
+        snow_record(2, 0.2),
+        snow_record(1, 0.1),
+    ]
+    records = [snow_record(back, 0.4) for back in range(31, 4, -1)] + snowy
+    assert snow_days(records, PLANT) == {
+        TODAY - timedelta(days=back) for back in (4, 3)
+    }
+    # Only the last 30 days count: older days of 1.0 do not raise the limit.
+    records += [snow_record(back, 1.0) for back in range(60, 32, -1)]
+    assert snow_days(records, PLANT) == {
+        TODAY - timedelta(days=back) for back in (4, 3)
+    }
+    # Without days to compare, the limit is SNOW_CLEAR_SHARE.
+    assert snow_days(snowy, PLANT) == {
+        TODAY - timedelta(days=back) for back in (4, 3, 2, 1)
+    }
 
 
 def test_snow_days_without_measurement() -> None:

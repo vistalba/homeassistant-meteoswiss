@@ -25,13 +25,14 @@ samples of the station instead.
 Snow on the modules lowers the production for a reason the weather
 forecast does not hold.  From a day with snow (measured or forecast, see
 DayRecord.snowy) on, until the system produces again at least
-SNOW_CLEAR_FACTOR of the energy the measured radiation gives, the days
-learn from the station too.  Days without snow always learn from the
-production, also when it is low: that is the local weather.
+SNOW_CLEAR_SHARE of its usual plant factor, the days learn from the
+station too.  Days without snow always learn from the production, also
+when it is low: that is the local weather.
 """
 
 from __future__ import annotations
 
+import statistics
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
@@ -53,8 +54,12 @@ COMPARISON_DAYS = 30
 # Energy expected (Wh) below which no factor is given: night and fog
 # hours alone say little.
 MIN_EXPECTED = 1000.0
-# Plant factor of a day from which the modules are free of snow.
-SNOW_CLEAR_FACTOR = 0.7
+# Share of the usual plant factor (the median of the days without snow
+# of the last COMPARISON_DAYS days, else 1) from which the modules of a
+# day are free of snow.  Relative: the plant factor of a system is far
+# from 1 when the station sees other weather or the planes are set up
+# too high or too low.
+SNOW_CLEAR_SHARE = 0.5
 
 
 @dataclass(frozen=True)
@@ -175,16 +180,34 @@ def snow_days(records: Iterable[DayRecord], plant: Plant) -> set[date]:
     """Return the days snow may have lowered the production on.
 
     A day is covered when snow fell on it or the day before, or the day
-    before was covered; a covered day counts unless its plant factor
-    shows the modules free (SNOW_CLEAR_FACTOR).
+    before was covered; a covered day counts unless its plant factor is
+    at least SNOW_CLEAR_SHARE of the usual one, which ends the cover.
     """
+    ordered = sorted(records, key=lambda r: r.day)
+    factors: dict[date, float | None] = {}
+
+    def factor_of(record: DayRecord) -> float | None:
+        if record.day not in factors:
+            factors[record.day] = day_factor(record, plant)
+        return factors[record.day]
+
     result: set[date] = set()
     covered = snowed = False
-    for record in sorted(records, key=lambda r: r.day):
+    for index, record in enumerate(ordered):
         snowy = record.snowy()
         if snowy or snowed or covered:
-            factor = day_factor(record, plant)
-            covered = factor is None or factor < SNOW_CLEAR_FACTOR
+            first = record.day - timedelta(days=COMPARISON_DAYS)
+            usual = [
+                factor
+                for earlier in ordered[:index]
+                if earlier.day >= first
+                and earlier.day not in result
+                and not earlier.snowy()
+                and (factor := factor_of(earlier)) is not None
+            ]
+            limit = SNOW_CLEAR_SHARE * (statistics.median(usual) if usual else 1.0)
+            factor = factor_of(record)
+            covered = factor is None or factor < limit
             if covered:
                 result.add(record.day)
         snowed = snowy
