@@ -80,3 +80,14 @@ def test_no_escaped_line_breaks(language: str) -> None:
     """A doubly escaped \\n shows as a backslash and an n instead of a break."""
     for key, text in _load(language).items():
         assert "\\n" not in text, key
+
+
+def test_production_sensor_says_what_it_is_used_for() -> None:
+    """The correction learns from the production (1.7.0b6)."""
+    prefix = "config_subentries.solar_forecast.step"
+    for step in ("user", "reconfigure"):
+        text = ENGLISH[f"{prefix}.{step}.data_description.production_sensor"]
+        assert "not used" not in text
+        assert "learns from your production" in text
+        correction = ENGLISH[f"{prefix}.{step}.data_description.correction"]
+        assert "of your production" in correction

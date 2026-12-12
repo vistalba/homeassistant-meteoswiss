@@ -198,7 +198,20 @@ separately.
   day).  Snow (`calibration.snow_days`): a day is covered when it or the day
   before had snow (`DayRecord.snowy`), or the day before was covered;
   it learns from the station unless its plant factor is at least
-  `SNOW_CLEAR_FACTOR` (0.7), which also ends the cover.  Without a
+  `SNOW_CLEAR_SHARE` (0.5) of the usual one, which also ends the cover.
+  Usual: the median plant factor of the days of the last 30 without
+  snow and not covered, 1 without such days.  Relative, as plant
+  factors of single days ranged from 0.6 to 1.9 at one system; a
+  system set up too high could otherwise never end a cover.  An hour of
+  the setting `snow_clear_power` (5 to 80 %, default 20 %) of the peak
+  power of all planes ends the cover after its day (the day may have
+  begun covered): snow does not allow it, and a south plane gives some
+  60 % on a clear winter noon.  A setting, as partly covered modules may
+  give more at one system than at another.  The
+  hourly production is the mean power of the hour; no power sensor is
+  needed.  A cover ends at the latest `SNOW_MAX_DAYS` (14) after the
+  last snow, so that a long fog without a plant factor (too little
+  expected) does not cover a winter.  Days count by the date.  Without a
   plant factor (too little expected, no measurement) the cover goes on.
   The cause (snow) decides, not the effect alone: a poor day without
   snow is local weather and learned.

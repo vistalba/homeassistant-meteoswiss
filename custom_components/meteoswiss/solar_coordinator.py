@@ -45,9 +45,11 @@ from .const import (
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
     CONF_PRODUCTION_SENSOR,
+    CONF_SNOW_CLEAR_POWER,
     CONF_SOLAR_POINT,
     CONF_TEMPERATURE_CORRECTION,
     CONF_TILT,
+    DEFAULT_SNOW_CLEAR_POWER,
     DOMAIN,
     SUBENTRY_PV_PLANE,
     SUBENTRY_SOLAR,
@@ -239,6 +241,11 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
         self.production_sensor: str | None = (
             solar.data.get(CONF_PRODUCTION_SENSOR) or None if solar else None
         )
+        self.snow_clear_power = (
+            float(solar.data.get(CONF_SNOW_CLEAR_POWER, DEFAULT_SNOW_CLEAR_POWER))
+            if solar
+            else DEFAULT_SNOW_CLEAR_POWER
+        )
         self.history = SolarHistory(hass, entry.entry_id)
         self._checksums: dict[str, str | None] = {}
         self._failing = False
@@ -269,6 +276,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             tuple(self.planes.values()),
             self.hass.config.latitude,
             self.hass.config.longitude,
+            self.snow_clear_power / 100,
         )
 
     def learning_samples(self) -> list[Sample]:

@@ -10,7 +10,8 @@ import pytest
 from custom_components.meteoswiss.calibration import (
     COMPARISON_DAYS,
     MIN_EXPECTED,
-    SNOW_CLEAR_FACTOR,
+    SNOW_CLEAR_SHARE,
+    SNOW_MAX_DAYS,
     Plant,
     PlantComparison,
     day_factor,
@@ -21,6 +22,7 @@ from custom_components.meteoswiss.calibration import (
     produced_total,
     snow_days,
 )
+from custom_components.meteoswiss.const import DEFAULT_SNOW_CLEAR_POWER
 from custom_components.meteoswiss.correction import (
     ERROR_DAYS,
     FOG,
@@ -313,14 +315,14 @@ def test_day_factor() -> None:
 
 def test_snow_days() -> None:
     records = [
-        snow_record(10, 1.0),
+        snow_record(10, 1.0),  # The usual factor: 1.
         snow_record(9, 0.1, snowfall=5.0),  # Snow measured, modules covered.
         snow_record(8, 0.3),  # Still covered.
-        snow_record(7, SNOW_CLEAR_FACTOR - 0.01),  # Still covered.
-        snow_record(6, SNOW_CLEAR_FACTOR),  # Free again.
+        snow_record(7, SNOW_CLEAR_SHARE - 0.01),  # Still covered.
+        snow_record(6, SNOW_CLEAR_SHARE),  # Free again.
         snow_record(5, 0.3),  # Low without snow: the local weather.
         snow_record(4, 0.9, snow_forecast=6),  # Snow in the evening.
-        snow_record(3, 0.2),  # Covered the day after.
+        snow_record(3, 0.2),  # Covered the day after: usual now 0.5.
         snow_record(2, 1.0),
         snow_record(1, 0.2, snowfall=0.9, snow_forecast=1),  # Not enough.
     ]
@@ -328,6 +330,86 @@ def test_snow_days() -> None:
     assert snow_days(records, PLANT) == expected
     # In any order.
     assert snow_days(reversed(records), PLANT) == expected
+
+
+def test_snow_days_relative_to_the_usual_factor() -> None:
+    """A system that usually gives 40 % is free at 20 %."""
+    snowy = [
+        snow_record(4, 0.1, snowfall=2.0),
+        snow_record(3, 0.19),
+        snow_record(2, 0.2),
+        snow_record(1, 0.1),
+    ]
+    records = [snow_record(back, 0.4) for back in range(31, 4, -1)] + snowy
+    assert snow_days(records, PLANT) == {
+        TODAY - timedelta(days=back) for back in (4, 3)
+    }
+    # Only the last 30 days count: older days of 1.0 do not raise the limit.
+    records += [snow_record(back, 1.0) for back in range(60, 32, -1)]
+    assert snow_days(records, PLANT) == {
+        TODAY - timedelta(days=back) for back in (4, 3)
+    }
+    # Without days to compare, the limit is SNOW_CLEAR_SHARE.
+    assert snow_days(snowy, PLANT) == {
+        TODAY - timedelta(days=back) for back in (4, 3, 2, 1)
+    }
+
+
+def test_snow_days_end_with_an_hour_of_high_power() -> None:
+    """The snow slid off in an hour of 20 % of the peak power (default)."""
+    assert PLANT.snow_clear_power == DEFAULT_SNOW_CLEAR_POWER / 100
+    peak = PLANT.snow_clear_power * PLANE.peak_power * 1000
+    records = [
+        snow_record(4, 0.1, snowfall=2.0),
+        snow_record(3, 0.2),
+        snow_record(2, 0.2),
+        snow_record(1, 0.2),
+    ]
+    noon = max(records[1].production)
+    records[1].production[noon] = peak - 1
+    assert snow_days(records, PLANT) == {
+        TODAY - timedelta(days=back) for back in (4, 3, 2, 1)
+    }
+    # The day itself still counts as covered; the days after are free.
+    records[1].production[noon] = peak
+    assert snow_days(records, PLANT) == {
+        TODAY - timedelta(days=back) for back in (4, 3)
+    }
+    # The power is a setting: at 30 %, 20 % is not enough.
+    plant = Plant((PLANE,), LATITUDE, LONGITUDE, 0.3)
+    assert snow_days(records, plant) == {
+        TODAY - timedelta(days=back) for back in (4, 3, 2, 1)
+    }
+
+
+def test_snow_days_end_after_the_last_snow() -> None:
+    """Without a plant factor, a cover ends SNOW_MAX_DAYS after the snow."""
+    records = [snow_record(back, 0.0) for back in range(30, 0, -1)]
+    for record in records:
+        record.measured = {}
+    records[0].snowfall = 2.0
+    first = records[0].day
+    assert snow_days(records, PLANT) == {
+        first + timedelta(days=d) for d in range(SNOW_MAX_DAYS + 1)
+    }
+    # New snow starts a new cover.
+    records[10].snow_forecast = 5
+    assert snow_days(records, PLANT) == {
+        first + timedelta(days=d) for d in range(10 + SNOW_MAX_DAYS + 1)
+    }
+
+
+def test_snow_days_across_missing_days() -> None:
+    """Days count by the date, not by the records."""
+    records = [snow_record(5, 0.2, snowfall=2.0), snow_record(3, 0.2)]
+    records[0].production = {h: 0.0 for h in records[0].production}
+    assert snow_days(records, PLANT) == {
+        TODAY - timedelta(days=5),
+        TODAY - timedelta(days=3),
+    }
+    # A free day of snow in the evening covers the next day, not one later.
+    records = [snow_record(5, 1.0, snowfall=2.0), snow_record(3, 0.2)]
+    assert snow_days(records, PLANT) == set()
 
 
 def test_snow_days_without_measurement() -> None:

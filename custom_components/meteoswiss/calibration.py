@@ -25,17 +25,19 @@ samples of the station instead.
 Snow on the modules lowers the production for a reason the weather
 forecast does not hold.  From a day with snow (measured or forecast, see
 DayRecord.snowy) on, until the system produces again at least
-SNOW_CLEAR_FACTOR of the energy the measured radiation gives, the days
-learn from the station too.  Days without snow always learn from the
-production, also when it is low: that is the local weather.
+SNOW_CLEAR_SHARE of its usual plant factor, the days learn from the
+station too.  Days without snow always learn from the production, also
+when it is low: that is the local weather.
 """
 
 from __future__ import annotations
 
+import statistics
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
 
+from .const import DEFAULT_SNOW_CLEAR_POWER
 from .correction import (
     ERROR_DAYS,
     MIN_HOUR_VALUES,
@@ -53,8 +55,15 @@ COMPARISON_DAYS = 30
 # Energy expected (Wh) below which no factor is given: night and fog
 # hours alone say little.
 MIN_EXPECTED = 1000.0
-# Plant factor of a day from which the modules are free of snow.
-SNOW_CLEAR_FACTOR = 0.7
+# Share of the usual plant factor (the median of the days without snow
+# of the last COMPARISON_DAYS days, else 1) from which the modules of a
+# day are free of snow.  Relative: the plant factor of a system is far
+# from 1 when the station sees other weather or the planes are set up
+# too high or too low.
+SNOW_CLEAR_SHARE = 0.5
+# Days after the last snow a cover ends without either: a long fog, with
+# too little expected for a plant factor, must not cover a whole winter.
+SNOW_MAX_DAYS = 14
 
 
 @dataclass(frozen=True)
@@ -81,6 +90,9 @@ class Plant:
     planes: tuple[PVPlane, ...]
     latitude: float
     longitude: float
+    # Mean power of an hour, as a share of the peak power of the planes,
+    # that modules under snow cannot give (see snow_days).
+    snow_clear_power: float = DEFAULT_SNOW_CLEAR_POWER / 100
 
 
 def expected_energy(
@@ -175,19 +187,47 @@ def snow_days(records: Iterable[DayRecord], plant: Plant) -> set[date]:
     """Return the days snow may have lowered the production on.
 
     A day is covered when snow fell on it or the day before, or the day
-    before was covered; a covered day counts unless its plant factor
-    shows the modules free (SNOW_CLEAR_FACTOR).
+    before was covered; a covered day counts unless its plant factor is
+    at least SNOW_CLEAR_SHARE of the usual one, which ends the cover.  So
+    does an hour of at least the plant's snow_clear_power of the peak
+    power, after its day: the snow slid off, but the day may have begun
+    covered.  A cover
+    ends at the latest SNOW_MAX_DAYS after the last snow.
     """
+    peak = plant.snow_clear_power * sum(p.peak_power for p in plant.planes) * 1000
+    ordered = sorted(records, key=lambda r: r.day)
+    factors: dict[date, float | None] = {}
+
+    def factor_of(record: DayRecord) -> float | None:
+        if record.day not in factors:
+            factors[record.day] = day_factor(record, plant)
+        return factors[record.day]
+
     result: set[date] = set()
-    covered = snowed = False
-    for record in sorted(records, key=lambda r: r.day):
-        snowy = record.snowy()
-        if snowy or snowed or covered:
-            factor = day_factor(record, plant)
-            covered = factor is None or factor < SNOW_CLEAR_FACTOR
-            if covered:
+    covered = False
+    last_snow: date | None = None
+    for index, record in enumerate(ordered):
+        if record.snowy():
+            last_snow = record.day
+        since = None if last_snow is None else (record.day - last_snow).days
+        if since is None or since > SNOW_MAX_DAYS:
+            covered = False
+        if since is not None and since <= 1 or covered:
+            first = record.day - timedelta(days=COMPARISON_DAYS)
+            usual = [
+                factor
+                for earlier in ordered[:index]
+                if earlier.day >= first
+                and earlier.day not in result
+                and not earlier.snowy()
+                and (factor := factor_of(earlier)) is not None
+            ]
+            limit = SNOW_CLEAR_SHARE * (statistics.median(usual) if usual else 1.0)
+            factor = factor_of(record)
+            free = factor is not None and factor >= limit
+            if not free:
                 result.add(record.day)
-        snowed = snowy
+            covered = not free and max(record.production.values(), default=0.0) < peak
     return result
 
 
