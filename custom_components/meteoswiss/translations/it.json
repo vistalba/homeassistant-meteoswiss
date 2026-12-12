@@ -188,6 +188,12 @@
             },
             "forecast_error": {
                 "name": "Errore di previsione"
+            },
+            "plant_factor": {
+                "name": "Fattore dell’impianto"
+            },
+            "energy_forecast_error": {
+                "name": "Errore di previsione dell’energia"
             }
         }
     },

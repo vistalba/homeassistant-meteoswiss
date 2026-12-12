@@ -182,3 +182,34 @@ def plane_forecast(
         temperature = temperatures.get(start) if temperatures else None
         energy[start] = hour_energy(plane, irradiance, temperature)
     return energy
+
+
+SOLAR_CONSTANT = 1361.0  # W/m²
+
+
+def diffuse_share(global_radiation: float, elevation: float, day_of_year: int) -> float:
+    """Return the diffuse share of a measured global radiation (Erbs et al.).
+
+    Weather stations measure only the global radiation; the share follows
+    from the clearness index, the global radiation against that outside
+    the atmosphere.  With the sun low, all of it counts as diffuse.
+    """
+    if global_radiation <= 0 or elevation < MIN_ELEVATION:
+        return 1.0
+    outside = (
+        SOLAR_CONSTANT
+        * (1 + 0.033 * math.cos(2 * math.pi * day_of_year / 365))
+        * math.sin(math.radians(elevation))
+    )
+    clearness = min(global_radiation / outside, 1.0)
+    if clearness <= 0.22:
+        return 1 - 0.09 * clearness
+    if clearness <= 0.8:
+        return (
+            0.9511
+            - 0.1604 * clearness
+            + 4.388 * clearness**2
+            - 16.638 * clearness**3
+            + 12.336 * clearness**4
+        )
+    return 0.165

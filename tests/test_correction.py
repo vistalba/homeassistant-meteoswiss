@@ -293,7 +293,7 @@ def test_stored_record() -> None:
         "day": "2026-12-05",
         "station": "GRE",
         "first": "2026-12-05T06:00:00+00:00",
-        "runs": {"2026-12-05T05:00:00+00:00": "900 0.8 - fog 0.5"},
+        "runs": {"2026-12-05T05:00:00+00:00": "900 0.8 - fog 0.5 -"},
         "leads": [],
         "sunny": "- 1 1",
         "profiles": {
@@ -314,6 +314,33 @@ def test_stored_record() -> None:
     restored = DayRecord.from_dict(day.as_dict())
     assert restored.measured[HOURS[1]] == [612.3, 5.0]
     assert restored.profiles[PROFILE_MORNING].low_cloud == {HOURS[1]: 0.88}
+
+
+def test_run_with_energy() -> None:
+    run_record = RunRecord(DayForecast(900.0, None, 0.5, FOG), 0.8, 12345.6)
+    assert run_record.as_text() == "900 - 0.5 fog 0.8 12345.6"
+    assert RunRecord.from_text(run_record.as_text()) == run_record
+    # Runs of 1.7.0b3 have no energy.
+    assert RunRecord.from_text("900 - 0.5 fog 0.8").energy is None
+    lead = LeadForecast(MORNING, DayForecast(900.0, None, 0.5, FOG), 0.8, 0.5, 100.0)
+    assert lead.as_text() == "morning 900 - 0.5 fog 0.8 100 0.5"
+    assert LeadForecast.from_text(lead.as_text()) == lead
+    assert LeadForecast.from_text("morning 900 - 0.5 fog 0.8 0.5").energy is None
+
+
+def test_compacted_energy_is_the_median() -> None:
+    forecast = DayForecast(900.0, None, None, FOG)
+    day = record(
+        runs={
+            RUN_MORNING: RunRecord(forecast, 1.0, 3000.0),
+            RUN_MORNING + timedelta(hours=1): RunRecord(forecast, 1.0, 5000.0),
+            RUN_MORNING + timedelta(hours=2): RunRecord(forecast, 1.0, None),
+            RUN_DAY_BEFORE: RunRecord(forecast, 1.0, None),
+        }
+    )
+    day.compact(ZURICH)
+    energies = {lead.lead: lead.energy for lead in day.leads}
+    assert energies == {MORNING: 4000.0, DAY_BEFORE: None}
 
 
 def test_stored_empty_record() -> None:

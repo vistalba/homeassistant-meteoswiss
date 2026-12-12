@@ -37,8 +37,11 @@ forecast or a PV plane is added.
   30 % or 10 % quantile; *Off* records only.  Diagnostic sensors show
   the factors, the recorded days and the forecast error; the
   diagnostics export the records.
-- Optional sensor of the produced energy, recorded per hour for a later
-  calibration of the PV system.
+- Optional sensor of the produced energy, recorded per hour.  The plant
+  factor (diagnostic, beta) compares the production of the last 30 days
+  with the energy the planes should give with the radiation measured at
+  the weather station; the energy forecast error compares the energy of
+  the morning forecasts with the production.
 - Hourly forecasts have a condition, so cards show their symbols, and the
   probability of precipitation, both for each three hours.  They come
   from the detailed forecast of the MeteoSwiss app, which is only

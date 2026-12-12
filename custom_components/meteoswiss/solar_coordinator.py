@@ -447,7 +447,14 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             record = self.history.record(day, self.station)
             changed = data.run not in record.runs
             if changed:
-                record.runs[data.run] = RunRecord(factor.forecast, factor.value)
+                energy = data.total_energy(raw=True)
+                record.runs[data.run] = RunRecord(
+                    factor.forecast,
+                    factor.value,
+                    round(sum(energy.get(h, 0.0) for h in hours), 1)
+                    if self.planes
+                    else None,
+                )
             sunny = {
                 start
                 for start, hour in hours.items()

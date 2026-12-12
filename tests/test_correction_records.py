@@ -17,6 +17,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
+from custom_components.meteoswiss.calibration import expected_energy
 from custom_components.meteoswiss.const import (
     CONF_CORRECTION,
     CONF_PRODUCTION_SENSOR,
@@ -46,7 +47,10 @@ from custom_components.meteoswiss.diagnostics import (
 )
 from custom_components.meteoswiss.downloads import DATA_TTL
 from custom_components.meteoswiss.energy import async_get_solar_forecast
-from custom_components.meteoswiss.solar_coordinator import SolarForecastCoordinator
+from custom_components.meteoswiss.solar_coordinator import (
+    SolarForecastCoordinator,
+    plane_of,
+)
 from custom_components.meteoswiss.solar_history import SAVE_DELAY
 
 from .conftest import (
@@ -72,6 +76,16 @@ HOUR = timedelta(hours=1)
 @pytest.fixture(autouse=True)
 def _now(freezer: FrozenDateTimeFactory) -> None:
     freezer.move_to(SOLAR_NOW)
+
+
+def day_energy(coordinator: SolarForecastCoordinator, day: date) -> float:
+    """Return the uncorrected energy of all planes of a local day (Wh)."""
+    zone = ZoneInfo("Europe/Zurich")
+    start, end = day_start(day, zone), day_start(day + timedelta(days=1), zone)
+    energy = coordinator.data.total_energy(raw=True)
+    total = round(sum(v for h, v in energy.items() if start <= h < end), 1)
+    assert total > 0
+    return total
 
 
 def solar(entry: MockConfigEntry) -> SolarForecastCoordinator:
@@ -302,7 +316,9 @@ async def test_morning_forecast_is_recorded(
         if radiation[start].low_cloud is not None
     }
     # The forecast of the run, and the hours with sun.
-    assert record.runs == {RUN_05: RunRecord(factor.forecast, 1.0)}
+    assert record.runs == {
+        RUN_05: RunRecord(factor.forecast, 1.0, day_energy(coordinator, TODAY))
+    }
     assert factor.forecast is not None
     assert factor.forecast.low_cloud is not None
     assert record.sunny == {
@@ -326,7 +342,11 @@ async def test_runs_of_the_next_two_days_are_recorded(
     records = coordinator.history.records
     for day in (TODAY, date(2026, 12, 6), date(2026, 12, 7)):
         factor = coordinator.data.factors[day]
-        assert records[day].runs == {RUN_05: RunRecord(factor.forecast, factor.value)}
+        assert records[day].runs == {
+            RUN_05: RunRecord(
+                factor.forecast, factor.value, day_energy(coordinator, day)
+            )
+        }
         assert records[day].sunny
         # No profile out of its window.
         assert not records[day].profiles
@@ -895,3 +915,95 @@ def test_a_year_of_records_takes_less_than_a_megabyte() -> None:
         {"version": 1, "minor_version": 1, "key": key, "data": {"records": records}}
     )
     assert len(data) < 1_000_000
+
+
+async def test_plant_factor(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Production of 70 % of what the measured radiation gives."""
+    await hass.config.async_set_time_zone("Europe/Zurich")
+    entry = solar_entry(
+        hass,
+        subentries=[
+            solar_data(**{CONF_PRODUCTION_SENSOR: "sensor.pv_energy"}),
+            plane_subentry_data(),
+        ],
+    )
+    planes = [
+        plane_of(s) for s in entry.subentries.values() if s.subentry_type == "pv_plane"
+    ]
+    records = []
+    for back in range(1, 6):
+        day = TODAY - timedelta(days=back)
+        hours = [
+            datetime(day.year, day.month, day.day, h, tzinfo=UTC) for h in range(8, 15)
+        ]
+        expected = {
+            h: expected_energy(
+                planes, 300.0, h, hass.config.latitude, hass.config.longitude
+            )
+            for h in hours
+        }
+        produced = {h: 0.7 * e for h, e in expected.items()}
+        # The run of 05 UTC forecast twice the energy produced.
+        run = datetime(day.year, day.month, day.day, 5, tzinfo=UTC)
+        forecast = DayForecast(1500.0, None, None, "mixed")
+        records.append(
+            DayRecord(
+                day,
+                "GRE",
+                runs={run: RunRecord(forecast, 1.0, 2 * sum(produced.values()))},
+                sunny=set(hours),
+                measured={h: [1800.0, 6.0] for h in hours},
+                production=produced,
+            )
+        )
+    stored(hass_storage, entry.entry_id, records)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    sensor = state(hass, "sensor.solothurn_solar_plant_factor")
+    # The recorded measurement of 51 W/m² on 2026-12-03 at 09 UTC adds
+    # a little to the measured radiation of that hour.
+    assert float(sensor.state) == pytest.approx(0.7, abs=0.005)
+    assert sensor.attributes["days"] == 5
+    assert sensor.attributes["hours"] == 35
+    assert sensor.attributes["produced_energy"] == pytest.approx(
+        float(sensor.state) * sensor.attributes["expected_energy"], rel=0.001
+    )
+    error = state(hass, "sensor.solothurn_solar_energy_forecast_error")
+    assert float(error.state) == pytest.approx(100.0)
+    assert error.attributes["uncorrected_error"] == pytest.approx(100.0)
+    assert error.attributes["days"] == 5
+    assert error.attributes["corrected_forecast_reached"] == 0.0
+
+
+async def test_no_plant_factor_without_production_sensor(
+    hass: HomeAssistant, meteoswiss_api: MeteoSwissAPI
+) -> None:
+    sensor = "sensor.pv_energy"
+    entry = await setup_solar_entry(
+        hass,
+        subentries=[
+            solar_data(**{CONF_PRODUCTION_SENSOR: sensor}),
+            plane_subentry_data(),
+        ],
+    )
+    registry = er.async_get(hass)
+    entity_id = "sensor.solothurn_solar_plant_factor"
+    error_id = "sensor.solothurn_solar_energy_forecast_error"
+    assert registry.async_get(entity_id) is not None
+    # No records yet: no factor and no error.
+    assert state(hass, entity_id).state == "unknown"
+    assert state(hass, error_id).state == "unknown"
+    # The production sensor is removed from the settings: so is the factor.
+    (subentry,) = [
+        s for s in entry.subentries.values() if s.subentry_type == "solar_forecast"
+    ]
+    data = {k: v for k, v in subentry.data.items() if k != CONF_PRODUCTION_SENSOR}
+    hass.config_entries.async_update_subentry(entry, subentry, data=data)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get(entity_id) is None
+    assert registry.async_get(error_id) is None

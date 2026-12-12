@@ -28,6 +28,7 @@ waits until that library version is on PyPI.
 | `solar.py` | position of the sun and PV yield of an hour; pure functions, no Home Assistant |
 | `solar_coordinator.py` | solar forecast of an entry: new runs, checksums, stored forecast with 30 days of history, energy of the planes, repair issues |
 | `correction.py` | correction of the PV forecast by the weather situation (beta): day records, runs and their leads, weather classes, weighted quantiles; pure functions, no Home Assistant |
+| `calibration.py` | comparison of the production with the energy expected from the measured radiation (plant factor, beta); pure functions, no Home Assistant |
 | `solar_history.py` | records of the correction, one store per year, ten years |
 | `solar_sensor.py` | sensors of the solar forecast device and of each PV plane |
 | `energy.py` | forecast production of the energy dashboard |
@@ -145,6 +146,20 @@ waits until that library version is on PyPI.
 - Record new test data from the real services into `tests/fixtures`
   (with the time of recording); do not invent answers.  To compare two
   formats, record them at the same time, with a different URL each.
+
+## Knowledge about Home Assistant
+
+- **Stores** (`homeassistant.helpers.storage.Store`) are written as
+  indented JSON, one value of a list per line, and the whole file at
+  every save.  Keep data that grows, like the records of the correction,
+  compact: values by the hour as one string per series, not a key or a
+  line per hour (`correction.py`, `DayRecord.as_dict`); a test checks the
+  size of a year as Home Assistant writes it.  Save with a delay
+  (`async_delay_save`), not at every measurement.
+- **Weather forecasts** reach the cards through subscriptions, not
+  through the state: after each update the weather entity has to call
+  `async_update_listeners`, or the cards keep the first forecast until a
+  reload (upstream issues #76 and #85).
 
 ## Testing
 
