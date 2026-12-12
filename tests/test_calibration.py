@@ -33,7 +33,6 @@ from custom_components.meteoswiss.correction import (
     DayForecast,
     DayRecord,
     RunRecord,
-    samples,
 )
 from custom_components.meteoswiss.solar import (
     MIN_ELEVATION,
@@ -84,12 +83,17 @@ def test_expected_energy() -> None:
     energy = expected_energy([PLANE], 800.0, noon, LATITUDE, LONGITUDE)
     # A south roof of 30° at noon in June: about the global radiation.
     assert 10 * 800 * 0.8 * 0.85 < energy < 10 * 800 * 0.8 * 1.15
-    # Two planes, twice; a learned correction is not applied.
-    corrected = PVPlane(
-        peak_power=10.0, tilt=30.0, azimuth=180.0, performance_ratio=0.8, correction=0.5
+    # Two planes, twice; without temperatures of the past, no loss of
+    # hot cells.
+    hot = PVPlane(
+        peak_power=10.0,
+        tilt=30.0,
+        azimuth=180.0,
+        performance_ratio=0.8,
+        temperature_correction=True,
     )
     assert expected_energy(
-        [PLANE, corrected], 800.0, noon, LATITUDE, LONGITUDE
+        [PLANE, hot], 800.0, noon, LATITUDE, LONGITUDE
     ) == pytest.approx(2 * energy)
     # At night nothing.
     night = datetime(2026, 6, 21, 23, tzinfo=UTC)
@@ -254,12 +258,14 @@ def learning_record(
 
 def test_learning_samples_without_plant() -> None:
     records = [learning_record(TODAY - timedelta(days=d)) for d in range(1, 4)]
-    assert learning_samples(records, ZURICH) == samples(records, ZURICH)
+    station = learning_samples(records, ZURICH)
+    assert len(station) == 3
+    assert {s.source for s in station} == {STATION}
+    assert {s.ratio for s in station} == {1.0}
+    # A plant without planes cannot compare.
     assert learning_samples(records, ZURICH, Plant((), LATITUDE, LONGITUDE)) == (
-        samples(records, ZURICH)
+        station
     )
-    assert {s.source for s in samples(records, ZURICH)} == {STATION}
-    assert {s.ratio for s in samples(records, ZURICH)} == {1.0}
 
 
 def test_learning_samples_of_the_production() -> None:

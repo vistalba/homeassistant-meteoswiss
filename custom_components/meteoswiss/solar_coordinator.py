@@ -1,8 +1,9 @@
 """Coordinator of the solar forecast of a config entry.
 
 Downloads the radiation forecast of one point of the MeteoSwiss local
-forecasts, keeps the hours of the last 30 days (for a future calibration
-against measured production), and computes the PV yield of the planes.
+forecasts, keeps the hours of the last 30 days, computes the PV yield of
+the planes, and records forecasts, measurements and production for the
+correction of the forecast (solar_history.py).
 
 MeteoSwiss publishes a run every hour, a few minutes after the hour, and
 often with the same files as the run before.  The coordinator checks for a

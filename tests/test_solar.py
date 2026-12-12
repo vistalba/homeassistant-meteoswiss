@@ -120,13 +120,6 @@ def test_hour_energy_is_at_most_the_peak_power() -> None:
     assert hour_energy(plane, 1400) == 5000
 
 
-def test_hour_energy_with_correction_factor() -> None:
-    plane = PVPlane(
-        peak_power=10, tilt=30, azimuth=180, performance_ratio=0.8, correction=1.1
-    )
-    assert hour_energy(plane, 500) == pytest.approx(10 * 500 * 0.8 * 1.1)
-
-
 def test_temperature_correction() -> None:
     plane = PVPlane(
         peak_power=10,

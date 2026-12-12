@@ -47,8 +47,6 @@ class PVPlane:
     azimuth: float  # Degrees from north, clockwise: 180 is south.
     performance_ratio: float
     temperature_correction: bool = False
-    # Factor of a future calibration against measured production.
-    correction: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -142,7 +140,6 @@ def hour_energy(
         plane.peak_power
         * irradiance
         * plane.performance_ratio
-        * plane.correction
         * (1000 / STANDARD_IRRADIANCE)
     )
     if plane.temperature_correction and air_temperature is not None:

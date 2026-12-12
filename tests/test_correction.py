@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from custom_components.meteoswiss.calibration import learning_samples
 from custom_components.meteoswiss.correction import (
     CORRECTION_CAUTIOUS,
     CORRECTION_EXPECTED,
@@ -46,7 +47,6 @@ from custom_components.meteoswiss.correction import (
     lead_forecasts,
     lead_of,
     measurement_hour,
-    samples,
     snow_hours,
     weight,
     weighted_quantile,
@@ -514,7 +514,7 @@ def test_samples() -> None:
             RUN_INTRADAY: run(MIN_FORECAST - 1, OVERCAST),  # Too small.
         },
     )
-    found = {(s.lead, s.day_class): s for s in samples([day], ZURICH)}
+    found = {(s.lead, s.day_class): s for s in learning_samples([day], ZURICH)}
     assert set(found) == {
         (DAYS_AHEAD, SUNNY),
         (DAY_BEFORE, FOG),
@@ -546,10 +546,10 @@ def test_compacted_record_gives_the_same_samples() -> None:
         RUN_INTRADAY: run(MIN_FORECAST - 1, OVERCAST),
     }
     day = record(measured=30, runs=dict(runs))
-    before = samples([day], ZURICH)
+    before = learning_samples([day], ZURICH)
     assert day.compact(ZURICH)
     assert day.runs == {}
-    assert samples([day], ZURICH) == before
+    assert learning_samples([day], ZURICH) == before
     assert not day.compact(ZURICH)  # Once.
     fog = next(lead for lead in day.leads if lead.forecast.day_class == FOG)
     # Medians of the runs that know the values.
@@ -569,12 +569,12 @@ def test_lead_forecasts_without_runs() -> None:
 
 
 def test_samples_skip_incomplete_days() -> None:
-    assert samples([record(values=1)], ZURICH) == []
-    assert samples([record(runs={})], ZURICH) == []
+    assert learning_samples([record(values=1)], ZURICH) == []
+    assert learning_samples([record(runs={})], ZURICH) == []
 
 
 def test_samples_at_the_minimum_forecast() -> None:
-    assert len(samples([record(forecast=MIN_FORECAST)], ZURICH)) == 1
+    assert len(learning_samples([record(forecast=MIN_FORECAST)], ZURICH)) == 1
 
 
 def test_weight() -> None:

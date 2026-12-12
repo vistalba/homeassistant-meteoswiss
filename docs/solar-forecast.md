@@ -85,14 +85,15 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
   so a small error is not divided by a tiny sine.  Missing diffuse
   radiation counts the global radiation as diffuse.
 * Energy of an hour: peak power × irradiance / 1000 W/m² × performance
-  ratio × correction factor, at most the peak power (FR-3.5.1).
+  ratio, at most the peak power (FR-3.5.1).
 * Temperature correction (FR-3.5.2): cell temperature from the air
   temperature with NOCT 45 °C, −0.4 % per kelvin above 25 °C.  The
   temperature file of the local forecasts is sorted by time, not by
   point, so it cannot be read in parts; the hourly temperature of the
   app forecast, which the entry downloads anyway, is used instead.
-* The correction factor of a plane is 1.0 (FR-3.6.3); the correction by
-  the weather situation is applied after the model, see below.
+* A plane has no correction factor of its own (FR-3.6.3): the
+  correction by the weather situation, applied after the model, learns
+  what the model misses from the production (see below).
 
 ## Entities
 

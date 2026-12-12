@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import statistics
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 
 from .const import DEFAULT_SNOW_CLEAR_POWER
@@ -117,8 +117,8 @@ def expected_energy(
         irradiance = plane_irradiance(
             global_radiation, diffuse, elevation, sun_azimuth, plane.tilt, plane.azimuth
         )
-        # The plane as configured, without a correction learned from it.
-        total += hour_energy(replace(plane, correction=1.0), irradiance)
+        # The plane as configured, without temperature.
+        total += hour_energy(plane, irradiance)
     return total
 
 
