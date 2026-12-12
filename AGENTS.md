@@ -146,6 +146,20 @@ waits until that library version is on PyPI.
   (with the time of recording); do not invent answers.  To compare two
   formats, record them at the same time, with a different URL each.
 
+## Knowledge about Home Assistant
+
+- **Stores** (`homeassistant.helpers.storage.Store`) are written as
+  indented JSON, one value of a list per line, and the whole file at
+  every save.  Keep data that grows, like the records of the correction,
+  compact: values by the hour as one string per series, not a key or a
+  line per hour (`correction.py`, `DayRecord.as_dict`); a test checks the
+  size of a year as Home Assistant writes it.  Save with a delay
+  (`async_delay_save`), not at every measurement.
+- **Weather forecasts** reach the cards through subscriptions, not
+  through the state: after each update the weather entity has to call
+  `async_update_listeners`, or the cards keep the first forecast until a
+  reload (upstream issues #76 and #85).
+
 ## Testing
 
 - `pytest` runs offline against recorded answers (`tests/conftest.py`,
