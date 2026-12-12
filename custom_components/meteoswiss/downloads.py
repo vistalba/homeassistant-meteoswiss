@@ -37,11 +37,11 @@ DATA_DOWNLOADS: HassKey[SharedDownloads] = HassKey(f"{DOMAIN}_downloads")
 # gets fresh data, but long enough for entries updating together.
 DATA_TTL = timedelta(seconds=60)
 STATIONS_TTL = timedelta(days=1)
+# The points of the local forecasts change as rarely as the stations.
+POINTS_TTL = timedelta(days=1)
 # The detailed forecast is only downloaded for hourly forecasts, which the
 # frontend asks for at every update; its symbols cover three hours each.
 PLZ_DETAIL_TTL = timedelta(minutes=30)
-# The points of the local forecasts change as rarely as the stations.
-POINTS_TTL = timedelta(days=1)
 
 type Rows = tuple[list[dict[str, str]], list[dict[str, str]]]
 

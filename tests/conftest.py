@@ -144,15 +144,6 @@ def _forecast(url: str) -> tuple[int, dict[str, str], bytes]:
     return 200, {"Content-Type": "application/json"}, path.read_bytes()
 
 
-def _plz_detail(url: str) -> tuple[int, dict[str, str], bytes]:
-    match = PLZ_DETAIL_RE.match(url)
-    assert match is not None
-    path = FIXTURES / f"plzdetail_{match.group(1)}.json"
-    if not path.exists():
-        return 404, {"Content-Type": "text/plain"}, b"not recorded"
-    return 200, {"Content-Type": "application/json"}, path.read_bytes()
-
-
 _LOCAL_FORECAST_FILES: dict[str, bytes] = {}
 
 
@@ -169,6 +160,15 @@ def _local_forecast_file(url: str) -> tuple[int, dict[str, str], bytes]:
     match = LOCAL_FORECAST_FILE_RE.match(url)
     assert match is not None
     return 200, {"Content-Type": "text/csv"}, local_forecast_file(match.group(1))
+
+
+def _plz_detail(url: str) -> tuple[int, dict[str, str], bytes]:
+    match = PLZ_DETAIL_RE.match(url)
+    assert match is not None
+    path = FIXTURES / f"plzdetail_{match.group(1)}.json"
+    if not path.exists():
+        return 404, {"Content-Type": "text/plain"}, b"not recorded"
+    return 200, {"Content-Type": "application/json"}, path.read_bytes()
 
 
 def _nominatim(url: str) -> tuple[int, dict[str, str], bytes]:

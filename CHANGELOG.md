@@ -2,12 +2,7 @@
 
 ## Unreleased
 
-- Hourly forecasts have a condition, so cards show their symbols, and the
-  probability of precipitation, both for each three hours.  They come
-  from the detailed forecast of the MeteoSwiss app, which is only
-  downloaded when an hourly forecast is shown, and kept for 30 minutes.
-  Requires hamsclientfork 0.4.0.
-
+Requires hamsclientfork 0.4.0, with the local forecasts of MeteoSwiss.
 Existing entries are unchanged and download nothing more until a solar
 forecast or a PV plane is added.
 
@@ -44,12 +39,21 @@ forecast or a PV plane is added.
   diagnostics export the records.
 - Optional sensor of the produced energy, recorded per hour for a later
   calibration of the PV system.
+- Hourly forecasts have a condition, so cards show their symbols, and the
+  probability of precipitation, both for each three hours.  They come
+  from the detailed forecast of the MeteoSwiss app, which is only
+  downloaded when an hourly forecast is shown, and kept for 30 minutes.
 
 ### Changed
 - Only the rows of the forecast point are read from the files of the
   local forecasts (range requests), and only when MeteoSwiss published
   a run with new files.
 - Downloads kept for all entries are forgotten once expired.
+
+### Fixed
+- Weather cards showed the forecast of the first update until the entry
+  was reloaded: the forecasts the cards subscribe to are now sent after
+  each update (upstream issues #76 and #85).
 
 ## 1.5.0
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -17,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import async_get_platforms
 
 from custom_components.meteoswiss.const import DOMAIN
-from custom_components.meteoswiss.downloads import DATA_DOWNLOADS
+from custom_components.meteoswiss.downloads import DATA_DOWNLOADS, DATA_TTL
 
 from .conftest import FORECAST_RE, LOCATIONS, RECORDED_AT, MeteoSwissAPI, fixture_bytes
 from .helpers import setup_entry
@@ -229,3 +230,41 @@ async def test_forecast_answered_with_xml(
     assert from_json["state"] not in ("unavailable", "unknown")
     assert len(from_json["daily"]) == 8
     assert from_xml == from_json
+
+
+async def test_subscribed_forecasts_are_updated(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Cards subscribe to the forecasts; an update must reach them.
+
+    Upstream issues #76 and #85: the daily forecast of the cards stayed
+    as it was at the first update until the entry was reloaded.
+    """
+    freezer.move_to(RECORDED_AT)
+    entry = await setup_entry(hass)
+    (entity,) = [
+        e
+        for platform in async_get_platforms(hass, DOMAIN)
+        for e in platform.entities.values()
+        if e.entity_id == "weather.solothurn"
+    ]
+    received: dict[str, list[Any]] = {"daily": [], "hourly": []}
+    for kind, forecasts in received.items():
+        entity.async_subscribe_forecast(kind, forecasts.append)
+
+    data = json.loads(fixture_bytes("forecast_4500.json"))
+    data["regionForecast"][0]["temperatureMax"] = 42
+    meteoswiss_api.replace(
+        FORECAST_RE, body=json.dumps(data).encode(), content_type="application/json"
+    )
+    freezer.tick(DATA_TTL + timedelta(seconds=1))
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    (daily,) = received["daily"]
+    assert daily is not None
+    assert daily[0]["temperature"] == 42
+    (hourly,) = received["hourly"]
+    assert hourly
