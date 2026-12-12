@@ -52,9 +52,11 @@ reloads the entry.
    rows of its point, with range requests (FR-3.2.2): usually two small
    requests per file.  Downloads are shared by all entries for 60
    seconds; expired ones are forgotten.
-4. It merges the new hours into the stored ones, drops hours older than
-   30 days (FR-3.6.3), stores the result, and computes the energy of the
-   planes.
+4. It merges the new hours into the stored ones, drops hours before
+   the start of the local day, stores the result, and computes the
+   energy of the planes.  The FSD asked to keep 30 days for a
+   calibration (FR-3.6.3); the records of the correction keep what it
+   needs instead.
 
 At the start of each hour the sensors move to the new hour without a
 download.

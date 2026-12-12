@@ -1,8 +1,8 @@
 """Coordinator of the solar forecast of a config entry.
 
 Downloads the radiation forecast of one point of the MeteoSwiss local
-forecasts, keeps the hours of the last 30 days, computes the PV yield of
-the planes, and records forecasts, measurements and production for the
+forecasts from the start of the local day, computes the PV yield of the
+planes, and records forecasts, measurements and production for the
 correction of the forecast (solar_history.py).
 
 MeteoSwiss publishes a run every hour, a few minutes after the hour, and
@@ -87,8 +87,6 @@ CHECK_INTERVAL = timedelta(minutes=15)
 PUBLICATION_DELAY = timedelta(minutes=10)
 # A forecast whose run is older is no longer shown.
 FORECAST_MAX_AGE = timedelta(hours=6)
-# Hours of the past kept for a future calibration.
-HISTORY = timedelta(days=30)
 # Time for all downloads of an update: each request has ten seconds, and
 # a binary search in a file may take some fifteen requests.
 SOLAR_UPDATE_TIMEOUT = 180
@@ -697,7 +695,9 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
                 hours.setdefault(end - timedelta(hours=1), [None] * 5)[index] = value
             checksums[parameter] = asset["checksum"]
 
-        oldest = now - HISTORY
+        # The hours of today are needed for the day totals; older ones,
+        # nothing reads: the records keep what the correction needs.
+        oldest = dt_util.as_utc(dt_util.start_of_local_day(dt_util.as_local(now)))
         radiation = {
             start: radiation_of(values)
             for start, values in sorted(hours.items())

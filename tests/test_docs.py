@@ -93,7 +93,7 @@ def test_fixed_values_of_the_solar_forecast() -> None:
     )
     hours = solar_coordinator.FORECAST_MAX_AGE.total_seconds() / 3600
     assert f"until its run is {hours:g} hours old" in _row("Solar forecast shown")
-    assert f"| {solar_coordinator.HISTORY.days} days |" in _row(
+    assert "| from the start of the local day |" in _row(
         "Past hours of the solar forecast kept"
     )
     assert downloads.POINTS_TTL.days == 1

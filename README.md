@@ -497,7 +497,7 @@ minutes keep it until it is changed.
 | Solar forecast checked for a new run | every 15 minutes, from 10 minutes after the hour after the run shown |
 | Time the downloads of the solar forecast may take | 180 seconds per update |
 | Solar forecast shown | until its run is 6 hours old |
-| Past hours of the solar forecast kept | 30 days |
+| Past hours of the solar forecast kept | from the start of the local day |
 | Records of the forecast correction kept | 10 years |
 | Forecasts of a day recorded | each run, from 48 hours before the day until its end |
 | Single forecasts of a day kept | 30 days, then their medians per lead and class |

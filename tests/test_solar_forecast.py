@@ -23,9 +23,8 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.meteoswiss.const import DOMAIN
 from custom_components.meteoswiss.energy import async_get_solar_forecast
-from custom_components.meteoswiss.solar import Radiation, plane_forecast
+from custom_components.meteoswiss.solar import plane_forecast
 from custom_components.meteoswiss.solar_coordinator import (
-    HISTORY,
     SolarForecastCoordinator,
     plane_of,
 )
@@ -717,15 +716,16 @@ async def test_damaged_store_is_ignored(
     assert solar(entry).data.run == RUN_05
 
 
-async def test_history_of_thirty_days(
+async def test_past_hours_of_today_are_kept(
     hass: HomeAssistant,
     meteoswiss_api: MeteoSwissAPI,
     hass_storage: dict[str, Any],
 ) -> None:
-    """Past hours are kept for a calibration, up to 30 days."""
+    """Past hours of the local day are kept for the day totals, no older."""
     entry_id = "solar_entry"
-    old = datetime(2026, 11, 1, 12, tzinfo=UTC)
-    kept = datetime(2026, 11, 20, 12, tzinfo=UTC)
+    # The local day (CET) starts at 23 UTC of the day before.
+    old = datetime(2026, 12, 4, 22, tzinfo=UTC)
+    kept = datetime(2026, 12, 4, 23, tzinfo=UTC)
     hass_storage[f"{DOMAIN}.solar.{entry_id}"] = {
         "version": 1,
         "key": f"{DOMAIN}.solar.{entry_id}",
@@ -755,8 +755,9 @@ async def test_history_of_thirty_days(
     assert data is not None
     assert data.run == RUN_05
     assert old not in data.radiation
-    assert data.radiation[kept] == Radiation(250, 120, 20)
-    assert min(data.radiation) >= datetime(2026, 12, 5, 10, 20, tzinfo=UTC) - HISTORY
+    # The run of 05 UTC holds that hour too.
+    assert kept in data.radiation
+    assert min(data.radiation) == kept
     stored = hass_storage[f"{DOMAIN}.solar.{entry_id}"]["data"]
     assert kept.isoformat() in stored["hours"]
     assert old.isoformat() not in stored["hours"]

@@ -17,8 +17,7 @@ forecast or a PV plane is added.
   computed from the radiation forecast, the position of the sun and the
   orientation of the modules, optionally corrected for cell temperature.
 - Forecast production in the energy dashboard.
-- The forecast is stored and shown right after a restart, with the
-  hours of the last 30 days.
+- The forecast is stored and shown right after a restart.
 - Repair issues when the solar forecast is outdated or the chosen point
   no longer exists.
 - **Beta:** correction of the PV forecast by the weather situation.  The
