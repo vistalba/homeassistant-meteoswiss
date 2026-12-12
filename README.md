@@ -258,7 +258,8 @@ The forecast of a plane is a model: it knows neither shade, snow on the
 modules, nor the limit of your inverter.  Compare it with your
 production on some clear days and adjust the performance ratio.  The
 errors of the weather forecast itself are the task of the correction
-below.
+below; with a sensor of the production it also learns what the model
+misses.
 
 ### Forecast correction by the weather situation (beta)
 
@@ -444,7 +445,8 @@ station, but not your postal code or forecast point.
 
 **Limits.**  The station measures radiation on flat ground at its place;
 if it is far away or at another height, fog there and at your home may
-differ: choose the closest station.  Hours without measurement (Home
+differ: choose the closest station, or choose the sensor of your
+production, which the correction then learns from.  Hours without measurement (Home
 Assistant stopped, an update interval over 30 minutes) leave their day
 out.  Without a sensor of the production the correction is of the
 weather forecast, not of your system.
