@@ -159,6 +159,8 @@ def test_values_of_the_forecast_correction() -> None:
     peak = f"{calibration.SNOW_CLEAR_PEAK * 100:g} %"
     assert f"an hour of {peak} of the peak power" in snow
     assert f"at least {peak} of its peak power" in README.replace("\n", " ")
+    assert f"at most {calibration.SNOW_MAX_DAYS} days after the snow" in snow
+    assert f"{calibration.SNOW_MAX_DAYS} days after\nthe last snow" in README
     assert f"of the\nlast {calibration.COMPARISON_DAYS} days, or 1" in README
     factor = _row("Correction factor")
     assert f"n / (n + {correction.SHRINK_DAYS:g})" in factor

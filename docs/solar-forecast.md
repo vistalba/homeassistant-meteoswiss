@@ -207,7 +207,9 @@ separately.
   after its day (the day may have begun covered): snow does not allow
   it, and a south plane gives some 60 % on a clear winter noon.  The
   hourly production is the mean power of the hour; no power sensor is
-  needed.  Without a
+  needed.  A cover ends at the latest `SNOW_MAX_DAYS` (14) after the
+  last snow, so that a long fog without a plant factor (too little
+  expected) does not cover a winter.  Days count by the date.  Without a
   plant factor (too little expected, no measurement) the cover goes on.
   The cause (snow) decides, not the effect alone: a poor day without
   snow is local weather and learned.

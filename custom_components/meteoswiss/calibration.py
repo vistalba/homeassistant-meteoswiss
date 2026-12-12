@@ -64,6 +64,9 @@ SNOW_CLEAR_SHARE = 0.5
 # that modules under snow cannot give: the cover ends after that day.
 # A south plane gives some 60 % on a clear winter noon.
 SNOW_CLEAR_PEAK = 0.4
+# Days after the last snow a cover ends without either: a long fog, with
+# too little expected for a plant factor, must not cover a whole winter.
+SNOW_MAX_DAYS = 14
 
 
 @dataclass(frozen=True)
@@ -187,7 +190,8 @@ def snow_days(records: Iterable[DayRecord], plant: Plant) -> set[date]:
     before was covered; a covered day counts unless its plant factor is
     at least SNOW_CLEAR_SHARE of the usual one, which ends the cover.  So
     does an hour of at least SNOW_CLEAR_PEAK of the peak power, after its
-    day: the snow slid off, but the day may have begun covered.
+    day: the snow slid off, but the day may have begun covered.  A cover
+    ends at the latest SNOW_MAX_DAYS after the last snow.
     """
     peak = SNOW_CLEAR_PEAK * sum(p.peak_power for p in plant.planes) * 1000
     ordered = sorted(records, key=lambda r: r.day)
@@ -199,10 +203,15 @@ def snow_days(records: Iterable[DayRecord], plant: Plant) -> set[date]:
         return factors[record.day]
 
     result: set[date] = set()
-    covered = snowed = False
+    covered = False
+    last_snow: date | None = None
     for index, record in enumerate(ordered):
-        snowy = record.snowy()
-        if snowy or snowed or covered:
+        if record.snowy():
+            last_snow = record.day
+        since = None if last_snow is None else (record.day - last_snow).days
+        if since is None or since > SNOW_MAX_DAYS:
+            covered = False
+        if since is not None and since <= 1 or covered:
             first = record.day - timedelta(days=COMPARISON_DAYS)
             usual = [
                 factor
@@ -218,7 +227,6 @@ def snow_days(records: Iterable[DayRecord], plant: Plant) -> set[date]:
             if not free:
                 result.add(record.day)
             covered = not free and max(record.production.values(), default=0.0) < peak
-        snowed = snowy
     return result
 
 
