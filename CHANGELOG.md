@@ -31,6 +31,9 @@ history.  Requires hamsclientfork 0.3.0, which Home Assistant installs.
   Assistant's web session instead of blocking calls.
 
 ### Fixed
+- Weather cards showed the forecast of the first update until the entry
+  was reloaded: the forecasts the cards subscribe to are now sent after
+  each update (#76, #85).
 - The forecast failed with `JSONDecodeError` when MeteoSwiss answered
   with XML instead of JSON; hamsclientfork 0.3.0 reads either.
 - Setup flow: errors that were not shown or not translated, crashes with
