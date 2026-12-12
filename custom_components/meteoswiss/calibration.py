@@ -60,6 +60,10 @@ MIN_EXPECTED = 1000.0
 # from 1 when the station sees other weather or the planes are set up
 # too high or too low.
 SNOW_CLEAR_SHARE = 0.5
+# Mean power of an hour, as a share of the peak power of the planes,
+# that modules under snow cannot give: the cover ends after that day.
+# A south plane gives some 60 % on a clear winter noon.
+SNOW_CLEAR_PEAK = 0.4
 
 
 @dataclass(frozen=True)
@@ -181,8 +185,11 @@ def snow_days(records: Iterable[DayRecord], plant: Plant) -> set[date]:
 
     A day is covered when snow fell on it or the day before, or the day
     before was covered; a covered day counts unless its plant factor is
-    at least SNOW_CLEAR_SHARE of the usual one, which ends the cover.
+    at least SNOW_CLEAR_SHARE of the usual one, which ends the cover.  So
+    does an hour of at least SNOW_CLEAR_PEAK of the peak power, after its
+    day: the snow slid off, but the day may have begun covered.
     """
+    peak = SNOW_CLEAR_PEAK * sum(p.peak_power for p in plant.planes) * 1000
     ordered = sorted(records, key=lambda r: r.day)
     factors: dict[date, float | None] = {}
 
@@ -207,9 +214,10 @@ def snow_days(records: Iterable[DayRecord], plant: Plant) -> set[date]:
             ]
             limit = SNOW_CLEAR_SHARE * (statistics.median(usual) if usual else 1.0)
             factor = factor_of(record)
-            covered = factor is None or factor < limit
-            if covered:
+            free = factor is not None and factor >= limit
+            if not free:
                 result.add(record.day)
+            covered = not free and max(record.production.values(), default=0.0) < peak
         snowed = snowy
     return result
 

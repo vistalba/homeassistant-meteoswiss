@@ -202,7 +202,12 @@ separately.
   Usual: the median plant factor of the days of the last 30 without
   snow and not covered, 1 without such days.  Relative, as plant
   factors of single days ranged from 0.6 to 1.9 at one system; a
-  system set up too high could otherwise never end a cover.  Without a
+  system set up too high could otherwise never end a cover.  An hour of
+  `SNOW_CLEAR_PEAK` (0.4) of the peak power of all planes ends the cover
+  after its day (the day may have begun covered): snow does not allow
+  it, and a south plane gives some 60 % on a clear winter noon.  The
+  hourly production is the mean power of the hour; no power sensor is
+  needed.  Without a
   plant factor (too little expected, no measurement) the cover goes on.
   The cause (snow) decides, not the effect alone: a poor day without
   snow is local weather and learned.

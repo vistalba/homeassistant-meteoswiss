@@ -10,6 +10,7 @@ import pytest
 from custom_components.meteoswiss.calibration import (
     COMPARISON_DAYS,
     MIN_EXPECTED,
+    SNOW_CLEAR_PEAK,
     SNOW_CLEAR_SHARE,
     Plant,
     PlantComparison,
@@ -350,6 +351,27 @@ def test_snow_days_relative_to_the_usual_factor() -> None:
     # Without days to compare, the limit is SNOW_CLEAR_SHARE.
     assert snow_days(snowy, PLANT) == {
         TODAY - timedelta(days=back) for back in (4, 3, 2, 1)
+    }
+
+
+def test_snow_days_end_with_an_hour_of_high_power() -> None:
+    """The snow slid off in an hour of 40 % of the peak power."""
+    peak = SNOW_CLEAR_PEAK * PLANE.peak_power * 1000
+    records = [
+        snow_record(4, 0.1, snowfall=2.0),
+        snow_record(3, 0.2),
+        snow_record(2, 0.2),
+        snow_record(1, 0.2),
+    ]
+    noon = max(records[1].production)
+    records[1].production[noon] = peak - 1
+    assert snow_days(records, PLANT) == {
+        TODAY - timedelta(days=back) for back in (4, 3, 2, 1)
+    }
+    # The day itself still counts as covered; the days after are free.
+    records[1].production[noon] = peak
+    assert snow_days(records, PLANT) == {
+        TODAY - timedelta(days=back) for back in (4, 3)
     }
 
 

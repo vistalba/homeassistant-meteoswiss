@@ -156,6 +156,9 @@ def test_values_of_the_forecast_correction() -> None:
     share = f"{calibration.SNOW_CLEAR_SHARE * 100:g} %"
     assert f"until {share} of the usual plant factor" in snow
     assert f"least {share} of its usual one" in README
+    peak = f"{calibration.SNOW_CLEAR_PEAK * 100:g} %"
+    assert f"an hour of {peak} of the peak power" in snow
+    assert f"at least {peak} of its peak power" in README.replace("\n", " ")
     assert f"of the\nlast {calibration.COMPARISON_DAYS} days, or 1" in README
     factor = _row("Correction factor")
     assert f"n / (n + {correction.SHRINK_DAYS:g})" in factor
