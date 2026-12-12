@@ -78,6 +78,16 @@ def _now(freezer: FrozenDateTimeFactory) -> None:
     freezer.move_to(SOLAR_NOW)
 
 
+def day_energy(coordinator: SolarForecastCoordinator, day: date) -> float:
+    """Return the uncorrected energy of all planes of a local day (Wh)."""
+    zone = ZoneInfo("Europe/Zurich")
+    start, end = day_start(day, zone), day_start(day + timedelta(days=1), zone)
+    energy = coordinator.data.total_energy(raw=True)
+    total = round(sum(v for h, v in energy.items() if start <= h < end), 1)
+    assert total > 0
+    return total
+
+
 def solar(entry: MockConfigEntry) -> SolarForecastCoordinator:
     coordinator = entry.runtime_data.solar
     assert coordinator is not None
@@ -306,7 +316,9 @@ async def test_morning_forecast_is_recorded(
         if radiation[start].low_cloud is not None
     }
     # The forecast of the run, and the hours with sun.
-    assert record.runs == {RUN_05: RunRecord(factor.forecast, 1.0)}
+    assert record.runs == {
+        RUN_05: RunRecord(factor.forecast, 1.0, day_energy(coordinator, TODAY))
+    }
     assert factor.forecast is not None
     assert factor.forecast.low_cloud is not None
     assert record.sunny == {
@@ -330,7 +342,11 @@ async def test_runs_of_the_next_two_days_are_recorded(
     records = coordinator.history.records
     for day in (TODAY, date(2026, 12, 6), date(2026, 12, 7)):
         factor = coordinator.data.factors[day]
-        assert records[day].runs == {RUN_05: RunRecord(factor.forecast, factor.value)}
+        assert records[day].runs == {
+            RUN_05: RunRecord(
+                factor.forecast, factor.value, day_energy(coordinator, day)
+            )
+        }
         assert records[day].sunny
         # No profile out of its window.
         assert not records[day].profiles
@@ -930,12 +946,18 @@ async def test_plant_factor(
             )
             for h in hours
         }
+        produced = {h: 0.7 * e for h, e in expected.items()}
+        # The run of 05 UTC forecast twice the energy produced.
+        run = datetime(day.year, day.month, day.day, 5, tzinfo=UTC)
+        forecast = DayForecast(1500.0, None, None, "mixed")
         records.append(
             DayRecord(
                 day,
                 "GRE",
+                runs={run: RunRecord(forecast, 1.0, 2 * sum(produced.values()))},
+                sunny=set(hours),
                 measured={h: [1800.0, 6.0] for h in hours},
-                production={h: 0.7 * e for h, e in expected.items()},
+                production=produced,
             )
         )
     stored(hass_storage, entry.entry_id, records)
@@ -950,6 +972,11 @@ async def test_plant_factor(
     assert sensor.attributes["produced_energy"] == pytest.approx(
         float(sensor.state) * sensor.attributes["expected_energy"], rel=0.001
     )
+    error = state(hass, "sensor.solothurn_solar_energy_forecast_error")
+    assert float(error.state) == pytest.approx(100.0)
+    assert error.attributes["uncorrected_error"] == pytest.approx(100.0)
+    assert error.attributes["days"] == 5
+    assert error.attributes["corrected_forecast_reached"] == 0.0
 
 
 async def test_no_plant_factor_without_production_sensor(
@@ -965,9 +992,11 @@ async def test_no_plant_factor_without_production_sensor(
     )
     registry = er.async_get(hass)
     entity_id = "sensor.solothurn_solar_plant_factor"
+    error_id = "sensor.solothurn_solar_energy_forecast_error"
     assert registry.async_get(entity_id) is not None
-    # No records yet: no factor.
+    # No records yet: no factor and no error.
     assert state(hass, entity_id).state == "unknown"
+    assert state(hass, error_id).state == "unknown"
     # The production sensor is removed from the settings: so is the factor.
     (subentry,) = [
         s for s in entry.subentries.values() if s.subentry_type == "solar_forecast"
@@ -977,3 +1006,4 @@ async def test_no_plant_factor_without_production_sensor(
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert registry.async_get(entity_id) is None
+    assert registry.async_get(error_id) is None

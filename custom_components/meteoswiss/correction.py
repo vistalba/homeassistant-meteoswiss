@@ -217,18 +217,24 @@ class RunRecord:
 
     forecast: DayForecast
     factor: float
+    # The energy of the day of all PV planes (Wh), uncorrected; None
+    # without planes and in the records of 1.7.0b3.
+    energy: float | None = None
 
     def as_text(self) -> str:
-        """Return total, low cloud, fog symbols, class and factor as text."""
+        """Return total, low cloud, fog symbols, class, factor, energy as text."""
         f = self.forecast
         return " ".join(
             [_value(f.total), _value(f.low_cloud), _value(f.fog_symbols)]
-            + [f.day_class, _value(self.factor)]
+            + [f.day_class, _value(self.factor), _value(self.energy)]
         )
 
     @classmethod
     def from_text(cls, text: str) -> RunRecord:
-        total, low_cloud, fog_symbols, day_class, factor = str(text).split(" ")
+        values = str(text).split(" ")
+        if len(values) == 5:  # 1.7.0b3: without the energy.
+            values.append("-")
+        total, low_cloud, fog_symbols, day_class, factor, energy = values
         if day_class not in CLASSES:
             raise ValueError(f"unknown class {day_class!r}")
         return cls(
@@ -236,6 +242,7 @@ class RunRecord:
                 float(total), _number(low_cloud), _number(fog_symbols), day_class
             ),
             float(factor),
+            _number(energy),
         )
 
 
@@ -248,10 +255,12 @@ class LeadForecast:
     factor: float
     # Share of the runs of the lead in this class.
     share: float
+    # Median energy of the runs (Wh), uncorrected.
+    energy: float | None = None
 
     def as_text(self) -> str:
         """Return the lead, the run as text and the share."""
-        run = RunRecord(self.forecast, self.factor).as_text()
+        run = RunRecord(self.forecast, self.factor, self.energy).as_text()
         return f"{self.lead} {run} {_value(self.share)}"
 
     @classmethod
@@ -260,12 +269,12 @@ class LeadForecast:
         if lead not in LEADS:
             raise ValueError(f"unknown lead {lead!r}")
         run = RunRecord.from_text(" ".join(run_values))
-        return cls(lead, run.forecast, run.factor, float(share))
+        return cls(lead, run.forecast, run.factor, float(share), run.energy)
 
 
-def _median(values: list[float | None]) -> float | None:
+def _median(values: list[float | None], digits: int = 2) -> float | None:
     known = [v for v in values if v is not None]
-    return round(statistics.median(known), 2) if known else None
+    return round(statistics.median(known), digits) if known else None
 
 
 def lead_forecasts(
@@ -298,6 +307,7 @@ def lead_forecasts(
                     forecast,
                     round(statistics.median(r.factor for r in chosen), 3),
                     round(len(chosen) / len(lead_runs), 3),
+                    _median([r.energy for r in chosen], 1),
                 )
             )
     return result
@@ -700,7 +710,12 @@ def forecast_error(
 ) -> ForecastError:
     """Return the error of the forecasts of the last ERROR_DAYS days."""
     first = today - timedelta(days=ERROR_DAYS)
-    chosen = [s for s in all_samples if s.lead == lead and first <= s.day < today]
+    return error_of(s for s in all_samples if s.lead == lead and first <= s.day < today)
+
+
+def error_of(chosen_samples: Iterable[Sample]) -> ForecastError:
+    """Return the error of the forecasts of samples, each day counted once."""
+    chosen = list(chosen_samples)
     days = len({s.day for s in chosen})
     measured = sum(s.measured * s.share for s in chosen)
     if not chosen or measured <= 0:

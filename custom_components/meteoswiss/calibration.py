@@ -6,7 +6,11 @@ With a sensor of the produced energy, each hour of the records has the
 energy produced and the global radiation measured at the weather station.
 From the measured radiation, the planes as configured give the energy
 expected; the plant factor is the energy produced over that expected, in
-the hours both are known of the last COMPARISON_DAYS days.  It shows what
+the hours both are known of the last COMPARISON_DAYS days.
+
+The energy forecast error compares the energy each run forecast for a
+day, as recorded, with the energy produced that day, for the days with
+every sunny hour produced.  It shows what
 the weather station cannot see: shade, snow, soiling, ageing, or a
 performance ratio set too high or too low.  Without temperatures of the
 past, the expected energy is without the loss of hot cells.
@@ -16,9 +20,17 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, tzinfo
 
-from .correction import MIN_HOUR_VALUES, DayRecord
+from .correction import (
+    ERROR_DAYS,
+    MIN_HOUR_VALUES,
+    MORNING,
+    DayRecord,
+    ForecastError,
+    Sample,
+    error_of,
+)
 from .solar import PVPlane, diffuse_share, hour_energy, plane_irradiance, sun_position
 
 COMPARISON_DAYS = 30
@@ -102,3 +114,41 @@ def plant_comparison(
             hours += 1
             days.add(record.day)
     return PlantComparison(len(days), hours, round(produced, 1), round(expected, 1))
+
+
+def produced_total(record: DayRecord) -> float | None:
+    """Return the energy produced on a day (Wh), None if an hour is missing.
+
+    Every hour a forecast expected sun in must have its production.
+    """
+    if not record.sunny or not record.sunny <= set(record.production):
+        return None
+    return sum(record.production.values())
+
+
+def energy_error(
+    records: Iterable[DayRecord], zone: tzinfo, today: date, lead: str = MORNING
+) -> ForecastError:
+    """Return the error of the energy forecasts of a lead of the last days."""
+    first = today - timedelta(days=ERROR_DAYS)
+    chosen: list[Sample] = []
+    for record in records:
+        if not first <= record.day < today:
+            continue
+        produced = produced_total(record)
+        if produced is None:
+            continue
+        chosen.extend(
+            Sample(
+                record.day,
+                forecast.lead,
+                forecast.forecast.day_class,
+                forecast.energy,
+                produced,
+                forecast.factor,
+                forecast.share,
+            )
+            for forecast in record.lead_forecasts(zone)
+            if forecast.lead == lead and forecast.energy
+        )
+    return error_of(chosen)

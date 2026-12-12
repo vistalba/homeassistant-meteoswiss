@@ -191,6 +191,9 @@
             },
             "plant_factor": {
                 "name": "Facteur de l’installation"
+            },
+            "energy_forecast_error": {
+                "name": "Erreur de prévision d’énergie"
             }
         }
     },

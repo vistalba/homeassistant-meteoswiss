@@ -281,7 +281,8 @@ network do not), the integration records for each day:
 * the forecast of the day by each hourly run of MeteoSwiss from 48
   hours before the day until its end: the radiation of the day, the low
   cloud cover and the share of fog symbols while the sun is up, the
-  weather class and the correction then applied.  After 30 days only
+  weather class, the correction then applied and, with PV planes, the
+  uncorrected energy of the day.  After 30 days only
   what the correction needs is kept: per lead and weather class (see
   below) the median of these runs and their share;
 * the forecast hour by hour as it was the evening before (taken at
@@ -293,7 +294,8 @@ network do not), the integration records for each day:
 * optionally, the energy your PV system produced per hour, if you
   choose its sensor (a meter of the energy produced, in Wh, kWh or MWh).
   It is compared with what the measured radiation should give (*Plant
-  factor*, below); it does not change the forecast yet.
+  factor*) and with the energy forecast (*Energy forecast error*, both
+  below); it does not change the forecast yet.
 
 The records stay on your Home Assistant, at most ten years, in a file
 per year of less than one megabyte.  They are recorded whether the
@@ -397,6 +399,12 @@ diagnostic sensors show how it does:
   estimated (Erbs et al.), and hot cells are not taken into account.
   Attributes: `days`, `hours`, `produced_energy` and `expected_energy`
   (kWh).  No factor below 1 kWh expected.
+* *Energy forecast error* (with a sensor of the produced energy): like
+  the forecast error, but of the energy of the morning forecasts against
+  the energy produced, for the days of the last 30 with the production
+  of every sunny hour; corrected (state) and uncorrected
+  (`uncorrected_error`), and `corrected_forecast_reached`.  It includes
+  the errors of the weather forecast and of your system.
 
 The downloaded diagnostics of the entry contain all records and the
 factors, for you to check and for bug reports.  They contain the
@@ -412,7 +420,7 @@ out.  The correction is of the weather forecast, not of your system.
 
 | Device | Sensors |
 |---|---|
-| Solar forecast | global radiation (W/m², the hour in progress, with the hours ahead in the attribute `forecast`), irradiation today and tomorrow (kWh/m²), forecast run (diagnostic: when MeteoSwiss computed the forecast and for which point), diffuse radiation and sunshine duration (disabled by default); with a weather station, forecast correction today and tomorrow, recorded days and forecast error (diagnostic, beta), and with a sensor of the produced energy the plant factor (diagnostic, beta); with PV planes, the energy of all planes as below |
+| Solar forecast | global radiation (W/m², the hour in progress, with the hours ahead in the attribute `forecast`), irradiation today and tomorrow (kWh/m²), forecast run (diagnostic: when MeteoSwiss computed the forecast and for which point), diffuse radiation and sunshine duration (disabled by default); with a weather station, forecast correction today and tomorrow, recorded days and forecast error (diagnostic, beta), and with a sensor of the produced energy the plant factor and the energy forecast error (diagnostic, beta); with PV planes, the energy of all planes as below |
 | PV plane | energy production today, tomorrow and remaining today (kWh), this hour (Wh, with the hours ahead in the attribute `forecast`) and next hour (Wh) |
 
 Forecasts are not measurements: these sensors keep no long-term

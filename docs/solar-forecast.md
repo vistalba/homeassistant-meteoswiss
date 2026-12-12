@@ -176,7 +176,11 @@ separately.
   part of the measured global radiation by Erbs et al. (clearness index
   against the extraterrestrial radiation, all diffuse below 3°
   elevation); the planes as configured, without a learned correction and
-  without temperature loss.  No factor below 1 kWh expected.
+  without temperature loss.  No factor below 1 kWh expected.  The energy
+  forecast error: each recorded run also holds the uncorrected energy of
+  the day of all planes (Wh, median per lead after 30 days); compared
+  with the production of the days with every hour of `sunny` produced,
+  like the forecast error of the radiation (`correction.error_of`).
 * Later: apply the plant factor (shade, snow, soiling, low light) to the
   forecast; `PVPlane` has its `correction` factor ready.
 

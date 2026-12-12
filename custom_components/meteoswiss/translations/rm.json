@@ -191,6 +191,9 @@
             },
             "plant_factor": {
                 "name": "Factur da l’implant"
+            },
+            "energy_forecast_error": {
+                "name": "Sbagl da la prognosa d’energia"
             }
         }
     },

@@ -39,7 +39,7 @@ from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .calibration import PlantComparison, plant_comparison
+from .calibration import PlantComparison, energy_error, plant_comparison
 from .const import DOMAIN
 from .correction import (
     CLASSES,
@@ -287,7 +287,14 @@ PLANT_FACTOR_SENSOR = SensorEntityDescription(
     entity_category=EntityCategory.DIAGNOSTIC,
     suggested_display_precision=2,
 )
-PRODUCTION_SENSORS = (PLANT_FACTOR_SENSOR,)
+ENERGY_ERROR_SENSOR = SensorEntityDescription(
+    key="energy_forecast_error",
+    translation_key="energy_forecast_error",
+    entity_category=EntityCategory.DIAGNOSTIC,
+    native_unit_of_measurement=PERCENTAGE,
+    suggested_display_precision=0,
+)
+PRODUCTION_SENSORS = (PLANT_FACTOR_SENSOR, ENERGY_ERROR_SENSOR)
 
 RUN_SENSOR = SensorEntityDescription(
     key="forecast_run",
@@ -324,6 +331,7 @@ def async_add_solar_entities(
             _remove_entities(hass, entry_id, RECORD_SENSORS)
         if solar.records and solar.production_sensor and solar.planes:
             entities.append(PlantFactorSensor(solar, device, f"{entry_id}-solar"))
+            entities.append(EnergyErrorSensor(solar, device, f"{entry_id}-solar"))
         else:
             _remove_entities(hass, entry_id, PRODUCTION_SENSORS)
         if solar.planes:
@@ -689,4 +697,46 @@ class PlantFactorSensor(_SolarEntity):
             "hours": comparison.hours,
             "produced_energy": round(comparison.produced / 1000, 2),
             "expected_energy": round(comparison.expected / 1000, 2),
+        }
+
+
+class EnergyErrorSensor(_SolarEntity):
+    """The error of the morning energy forecasts against the production."""
+
+    def __init__(
+        self,
+        coordinator: SolarForecastCoordinator,
+        device: DeviceInfo,
+        unique_prefix: str,
+    ) -> None:
+        super().__init__(coordinator, device, ENERGY_ERROR_SENSOR, unique_prefix)
+
+    @property
+    def suggested_object_id(self) -> str | None:
+        return "energy forecast error"
+
+    @property
+    def available(self) -> bool:
+        """Records do not depend on the forecast shown."""
+        return True
+
+    def _error(self) -> ForecastError:
+        return energy_error(
+            self.coordinator.history.records.values(),
+            dt_util.get_default_time_zone(),
+            dt_util.now().date(),
+            MORNING,
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        return self._error().corrected_error
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        error = self._error()
+        return {
+            "days": error.days,
+            "uncorrected_error": error.raw_error,
+            "corrected_forecast_reached": error.reached,
         }
