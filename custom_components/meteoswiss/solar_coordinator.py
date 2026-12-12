@@ -37,6 +37,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .calibration import Plant, snow_days
 from .const import (
     AUTOMATIC_POINT,
     CONF_AZIMUTH,
@@ -55,8 +56,10 @@ from .correction import (
     CORRECTION_OFF,
     DEFAULT_CORRECTION,
     RECORD_HOURS,
+    SNOW_MAX_TEMPERATURE,
     Factor,
     RunRecord,
+    Sample,
     Snapshot,
     correction_factor,
     day_forecast,
@@ -64,6 +67,7 @@ from .correction import (
     due_profile,
     lead_of,
     measurement_hour,
+    snow_hours,
 )
 from .downloads import async_get_downloads
 from .solar import PVPlane, Radiation, plane_forecast
@@ -256,6 +260,28 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
         """Return whether forecasts and measurements are recorded."""
         return self.station is not None
 
+    @property
+    def plant(self) -> Plant | None:
+        """Return the planes to learn from the production, None without."""
+        if not self.production_sensor or not self.planes:
+            return None
+        return Plant(
+            tuple(self.planes.values()),
+            self.hass.config.latitude,
+            self.hass.config.longitude,
+        )
+
+    def learning_samples(self) -> list[Sample]:
+        """Return the samples the correction learns from."""
+        return self.history.samples(dt_util.get_default_time_zone(), self.plant)
+
+    def snow_days(self) -> set[date]:
+        """Return the days learned from the station for snow."""
+        plant = self.plant
+        if plant is None:
+            return set()
+        return snow_days(self.history.records.values(), plant)
+
     async def async_load(self) -> None:
         """Restore the records and the last forecast of the same point."""
         if self.records:
@@ -320,19 +346,26 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
 
     @callback
     def _record_measurement(self) -> None:
-        """Record the global radiation the weather station measured last."""
+        """Record what the weather station measured last.
+
+        The global radiation, and the precipitation as snow when the air
+        was cold enough.
+        """
         data = self._main.data
         if not data or self.station is None:
             return
         condition = (data.get("condition_by_station") or {}).get(self.station)
-        if not condition or condition.get("gre000z0") is None:
+        if not condition:
             return
         try:
             measured = datetime.strptime(str(condition["date"]), "%Y%m%d%H%M").replace(
                 tzinfo=dt_util.UTC
             )
-            value = float(condition["gre000z0"])  # type: ignore[arg-type]
         except (KeyError, TypeError, ValueError):
+            return
+        radiation = _measured_value(condition, "gre000z0")
+        precipitation = _measured_value(condition, "rre150z0")
+        if radiation is None and precipitation is None:
             return
         history = self.history
         if history.last_measurement is not None and measured <= (
@@ -341,9 +374,19 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             return  # Recorded already.
         hour = measurement_hour(measured)
         day = dt_util.as_local(hour).date()
-        values = history.record(day, self.station).measured.setdefault(hour, [0, 0])
-        values[0] += max(value, 0.0)
-        values[1] += 1
+        record = history.record(day, self.station)
+        if radiation is not None:
+            values = record.measured.setdefault(hour, [0, 0])
+            values[0] += max(radiation, 0.0)
+            values[1] += 1
+        if precipitation is not None:
+            temperature = _measured_value(condition, "tre200s0")
+            snow = (
+                max(precipitation, 0.0)
+                if temperature is not None and temperature <= SNOW_MAX_TEMPERATURE
+                else 0.0
+            )
+            record.snowfall = round((record.snowfall or 0.0) + snow, 1)
         history.last_measurement = measured
         history.changed(day)
 
@@ -404,7 +447,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             return {}
         zone = dt_util.get_default_time_zone()
         today = dt_util.as_local(now).date()
-        all_samples = self.history.samples(zone)
+        all_samples = self.learning_samples()
         factors: dict[date, Factor] = {}
         for day, hours in self._days(data, now).items():
             forecast = day_forecast(
@@ -455,6 +498,10 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
                     if self.planes
                     else None,
                 )
+            if changed:
+                snow = snow_hours(hours, self._icon(day))
+                if snow is not None:
+                    record.snow_forecast = snow
             sunny = {
                 start
                 for start, hour in hours.items()
@@ -701,6 +748,14 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             )
         else:
             ir.async_delete_issue(self.hass, DOMAIN, self._point_issue_id)
+
+
+def _measured_value(condition: Mapping[str, Any], key: str) -> float | None:
+    """Return a measured value, None if it is missing."""
+    try:
+        return float(condition[key])
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 def hours_between(

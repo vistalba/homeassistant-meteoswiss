@@ -16,8 +16,9 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
+from .calibration import Plant, learning_samples
 from .const import DOMAIN
-from .correction import KEEP_DAYS, RUNS_KEEP_DAYS, DayRecord, Sample, samples
+from .correction import KEEP_DAYS, RUNS_KEEP_DAYS, DayRecord, Sample
 
 _LOGGER = logging.getLogger(__package__)
 
@@ -45,8 +46,7 @@ class SolarHistory:
         self.last_measurement: datetime | None = None
         # Time (start of the hour, UTC) and meter reading in Wh.
         self.last_production: tuple[datetime, float] | None = None
-        self._samples: list[Sample] | None = None
-        self._zone: tzinfo | None = None
+        self._samples: dict[tuple[tzinfo, Plant | None], list[Sample]] = {}
 
     def _year_store(self, year: int) -> Store[dict[str, Any]]:
         if year not in self._years:
@@ -105,7 +105,7 @@ class SolarHistory:
 
     def changed(self, day: date) -> None:
         """Save the year of a changed day, soon."""
-        self._samples = None
+        self._samples = {}
         year = day.year
         new = year not in self._years
         store = self._year_store(year)
@@ -141,12 +141,16 @@ class SolarHistory:
             ]
         }
 
-    def samples(self, zone: tzinfo) -> list[Sample]:
-        """Return the samples of the complete days."""
-        if self._samples is None or self._zone != zone:
-            self._samples = samples(self.records.values(), zone)
-            self._zone = zone
-        return self._samples
+    def samples(self, zone: tzinfo, plant: Plant | None = None) -> list[Sample]:
+        """Return the samples of the complete days.
+
+        Of the production where the plant has it (see learning_samples),
+        else of the measured radiation.
+        """
+        key = (zone, plant)
+        if key not in self._samples:
+            self._samples[key] = learning_samples(self.records.values(), zone, plant)
+        return self._samples[key]
 
 
 async def async_remove_history(hass: HomeAssistant, entry_id: str) -> None:

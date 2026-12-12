@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -31,6 +32,7 @@ from custom_components.meteoswiss.correction import (
     DAY_BEFORE,
     INTRADAY,
     KEEP_DAYS,
+    MIXED,
     MORNING,
     PROFILE_EVENING,
     PROFILE_MORNING,
@@ -41,6 +43,7 @@ from custom_components.meteoswiss.correction import (
     RunRecord,
     Snapshot,
     day_start,
+    snow_hours,
 )
 from custom_components.meteoswiss.diagnostics import (
     async_get_config_entry_diagnostics,
@@ -100,7 +103,12 @@ def state(hass: HomeAssistant, entity_id: str) -> Any:
     return current
 
 
-def measurements(time: str, radiation: str) -> bytes:
+def measurements(
+    time: str,
+    radiation: str,
+    temperature: str | None = None,
+    precipitation: str | None = None,
+) -> bytes:
     """Return the recorded weather network with another row of Grenchen."""
     lines = fixture_bytes("VQHA80.csv").decode("latin-1").splitlines()
     for index, line in enumerate(lines):
@@ -108,6 +116,10 @@ def measurements(time: str, radiation: str) -> bytes:
             fields = line.split(";")
             fields[1] = time
             fields[5] = radiation
+            if temperature is not None:
+                fields[2] = temperature
+            if precipitation is not None:
+                fields[3] = precipitation
             lines[index] = ";".join(fields)
     return ("\n".join(lines) + "\n").encode("latin-1")
 
@@ -120,12 +132,18 @@ def measure(
 ) -> Callable[[MockConfigEntry, str, str], Awaitable[None]]:
     """Return a function that lets Grenchen measure, as of time, radiation."""
 
-    async def measure(entry: MockConfigEntry, time: str, radiation: str) -> None:
+    async def measure(
+        entry: MockConfigEntry,
+        time: str,
+        radiation: str,
+        temperature: str | None = None,
+        precipitation: str | None = None,
+    ) -> None:
         # The shared download of the last measurement has to expire.
         freezer.tick(DATA_TTL + timedelta(seconds=1))
         meteoswiss_api.replace(
             CURRENT_CONDITION_URL,
-            body=measurements(time, radiation),
+            body=measurements(time, radiation, temperature, precipitation),
             content_type="binary/octet-stream",
         )
         await entry.runtime_data.async_refresh()
@@ -134,7 +152,7 @@ def measure(
     return measure
 
 
-type Measure = Callable[[MockConfigEntry, str, str], Awaitable[None]]
+type Measure = Callable[..., Awaitable[None]]
 
 
 def solar_data(**data: Any) -> Any:
@@ -217,6 +235,54 @@ async def test_measurements_are_recorded_once(
         datetime(2026, 12, 5, 10, tzinfo=UTC): [350.0, 4]
     }
     assert history.last_measurement == datetime(2026, 12, 5, 11, tzinfo=UTC)
+
+
+async def test_snowfall_is_measured(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    measure: Measure,
+) -> None:
+    """Precipitation counts as snow up to SNOW_MAX_TEMPERATURE."""
+    entry = await setup_solar_entry(hass)
+    history = solar(entry).history
+    # The recording: no precipitation at -0.2 °C.
+    assert history.records[date(2026, 12, 3)].snowfall == 0.0
+    await measure(entry, "202612051010", "20.0", "-1.0", "0.6")
+    await measure(entry, "202612051020", "20.0", "2.0", "0.5")  # At the limit.
+    await measure(entry, "202612051030", "20.0", "2.1", "3.0")  # Rain.
+    await measure(entry, "202612051040", "20.0", "-", "3.0")  # No temperature.
+    await measure(entry, "202612051050", "20.0", "-3.0", "-")  # No precipitation.
+    await measure(entry, "202612051100", "-", "-3.0", "0.2")  # No radiation.
+    record = history.records[TODAY]
+    assert record.snowfall == 1.3
+    assert record.snowy()
+    assert record.measured[datetime(2026, 12, 5, 10, tzinfo=UTC)] == [100.0, 5]
+    assert history.last_measurement == datetime(2026, 12, 5, 11, tzinfo=UTC)
+    # Nothing measured: nothing recorded.
+    await measure(entry, "202612051110", "-", "-3.0", "-")
+    assert history.last_measurement == datetime(2026, 12, 5, 11, tzinfo=UTC)
+
+
+async def test_snow_forecast_is_recorded(
+    hass: HomeAssistant, meteoswiss_api: MeteoSwissAPI
+) -> None:
+    """The snow symbols of the last run recorded for a day."""
+    entry = await setup_solar_entry(hass)
+    coordinator = solar(entry)
+    data = coordinator.data
+    record = coordinator.history.records[TODAY]
+    zone = ZoneInfo("Europe/Zurich")
+    start, end = day_start(TODAY, zone), day_start(TODAY + timedelta(days=1), zone)
+    hours = {h: r for h, r in data.radiation.items() if start <= h < end}
+    assert record.snow_forecast == snow_hours(hours, 35)
+    assert not record.snowy()
+    # A later run forecasts snow in three hours.
+    for hour in list(hours)[10:13]:
+        data.radiation[hour] = replace(data.radiation[hour], symbol=22)
+    data.run += HOUR
+    coordinator._record_forecasts(data.run + timedelta(minutes=20), data)
+    assert record.snow_forecast == (snow_hours(hours, 35) or 0) + 3
+    assert record.snowy()
 
 
 async def test_measurement_at_local_midnight(
@@ -491,6 +557,111 @@ async def test_correction_is_applied(
     assert error.attributes["uncorrected_error"] == pytest.approx(expected, abs=0.1)
     assert error.attributes["days"] == 30
     assert error.attributes["corrected_forecast_reached"] == 0
+
+
+async def test_correction_learns_from_the_production(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+) -> None:
+    """The station measured what was forecast; the system produced 40 %."""
+    entry = await setup_solar_entry(hass)
+    day_class = solar(entry).data.factors[TODAY].day_class
+    await hass.config_entries.async_remove(entry.entry_id)
+
+    entry = solar_entry(
+        hass,
+        subentries=[
+            solar_data(**{CONF_PRODUCTION_SENSOR: "sensor.pv_energy"}),
+            plane_subentry_data(),
+        ],
+    )
+    records = past_days(day_class, 1.0)
+    for record in records:
+        (noon,) = record.sunny
+        record.runs = {
+            run: replace(run_record, energy=5000.0)
+            for run, run_record in record.runs.items()
+        }
+        record.production = {noon: 2000.0}
+    # Ten days of runs recorded without energy learn from the station.
+    for record in records[-10:]:
+        record.runs = {
+            run: replace(run_record, energy=None)
+            for run, run_record in record.runs.items()
+        }
+    stored(hass_storage, entry.entry_id, records)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    factor = solar(entry).data.factors[TODAY]
+    assert factor.lead == MORNING
+    assert factor.days == 40
+    # Thirty days of 0.4 and ten of 1.0, by season and age.
+    assert 0.4 < factor.value < 0.6
+    recorded = state(hass, "sensor.solothurn_solar_recorded_days")
+    assert recorded.attributes["production_days"] == 30
+    assert recorded.attributes["snow_days"] == 0
+    # The forecast error stays that of the radiation: as measured, but on
+    # 2026-12-03 the recorded measurement of 51 W/m² at 09 UTC adds to it.
+    error = state(hass, "sensor.solothurn_solar_forecast_error")
+    assert float(error.state) < 1.0
+
+    # Without the production sensor, the station alone: no correction.
+    subentry = next(
+        s for s in entry.subentries.values() if s.subentry_type == "solar_forecast"
+    )
+    hass.config_entries.async_update_subentry(
+        entry, subentry, data=solar_data()["data"]
+    )
+    await hass.async_block_till_done()
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+    assert entry is not None
+    factor = solar(entry).data.factors[TODAY]
+    assert factor.value == pytest.approx(1.0, abs=0.01)
+    recorded = state(hass, "sensor.solothurn_solar_recorded_days")
+    assert recorded.attributes["production_days"] == 0
+    assert recorded.attributes["snow_days"] == 0
+
+
+async def test_snow_days_learn_from_the_station(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Days of snow with low production learn from the station."""
+    entry = solar_entry(
+        hass,
+        subentries=[
+            solar_data(**{CONF_PRODUCTION_SENSOR: "sensor.pv_energy"}),
+            plane_subentry_data(),
+        ],
+    )
+    planes = [
+        plane_of(s) for s in entry.subentries.values() if s.subentry_type == "pv_plane"
+    ]
+    records = past_days(MIXED, 1.0, 5)
+    for record in records:
+        (noon,) = record.sunny
+        record.runs = {
+            run: replace(run_record, energy=5000.0)
+            for run, run_record in record.runs.items()
+        }
+        expected = expected_energy(
+            planes, 500.0, noon, hass.config.latitude, hass.config.longitude
+        )
+        # Free modules produce what the radiation gives; covered ones little.
+        record.production = {noon: expected if record is records[0] else 0.1 * expected}
+    records[-1].snowfall = 4.0  # Five days ago; the modules free yesterday.
+    stored(hass_storage, entry.entry_id, records)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = solar(entry)
+    assert coordinator.snow_days() == {
+        TODAY - timedelta(days=back) for back in range(2, 6)
+    }
+    recorded = state(hass, "sensor.solothurn_solar_recorded_days")
+    assert recorded.attributes["snow_days"] == 4
+    assert recorded.attributes["production_days"] == 1
 
 
 async def test_correction_off_keeps_the_forecast(

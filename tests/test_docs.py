@@ -149,6 +149,12 @@ def test_values_of_the_forecast_correction() -> None:
     assert f"the last {calibration.COMPARISON_DAYS} days" in plant
     assert f"from {calibration.MIN_EXPECTED / 1000:g} kWh expected" in plant
     assert f"No factor below {calibration.MIN_EXPECTED / 1000:g} kWh" in README
+    snow = _row("Snow on the modules")
+    assert f"{correction.SNOW_MIN_PRECIPITATION:g} mm of precipitation" in snow
+    assert f"at {correction.SNOW_MAX_TEMPERATURE:g} °C or less" in snow
+    assert f"{correction.SNOW_MIN_HOURS} hours of snow symbols" in snow
+    assert f"a plant factor of {calibration.SNOW_CLEAR_FACTOR:g}" in snow
+    assert f"{calibration.SNOW_CLEAR_FACTOR * 100:g} % of what" in README
     factor = _row("Correction factor")
     assert f"n / (n + {correction.SHRINK_DAYS:g})" in factor
     assert f"{correction.MIN_FACTOR:g} to {correction.MAX_FACTOR:g}" in factor

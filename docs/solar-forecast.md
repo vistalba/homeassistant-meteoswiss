@@ -137,7 +137,12 @@ separately.
   run, weather symbol of the app, class, factor and low cloud cover; the
   ten-minute global radiation of the weather station, summed per UTC
   hour; optionally the produced energy per hour (from a meter sensor,
-  read at the start of each hour, resets handled).  Stored compactly,
+  read at the start of each hour, resets handled); `snowfall`, the
+  precipitation (mm) of the station's ten-minute values at
+  `SNOW_MAX_TEMPERATURE` (2 °C) or less, and `snow_forecast`, the hours
+  of the day with snow symbols (the codes the weather entity shows as
+  snowy) in the last run recorded, the app symbol of the day without
+  symbols.  A day had snow with 1 mm or 2 hours (`DayRecord.snowy`).  Stored compactly,
   as Home Assistant writes a list one value per line: values by the hour
   as series (one string from the record's first hour, `-` for none),
   runs and leads as one string each; a year takes less than one megabyte
@@ -181,8 +186,22 @@ separately.
   the day of all planes (Wh, median per lead after 30 days); compared
   with the production of the days with every hour of `sunny` produced,
   like the forecast error of the radiation (`correction.error_of`).
-* Later: apply the plant factor (shade, snow, soiling, low light) to the
-  forecast; `PVPlane` has its `correction` factor ready.
+* With a sensor of the production, the correction learns from it
+  (`calibration.learning_samples`): per day and lead the production of
+  the day over the median uncorrected energy of the runs, if every hour
+  of `sunny` has its production and the runs their energy; else the
+  sample of the station.  The samples keep their `source`; the forecast
+  error of the radiation uses the station samples only.  The production
+  holds the local weather (fog at the station and at home differ: in
+  December 2026 the plant factor of single days ranged from 0.6 to 1.9)
+  and what the plane model misses (about 25 % too low on a clear cold
+  day).  Snow (`calibration.snow_days`): a day is covered when it or the day
+  before had snow (`DayRecord.snowy`), or the day before was covered;
+  it learns from the station unless its plant factor is at least
+  `SNOW_CLEAR_FACTOR` (0.7), which also ends the cover.  Without a
+  plant factor (too little expected, no measurement) the cover goes on.
+  The cause (snow) decides, not the effect alone: a poor day without
+  snow is local weather and learned.
 
 ## Privacy and security
 
@@ -196,5 +215,6 @@ separately.
 
 * Forecast quantiles (FR-3.6.1): MeteoSwiss publishes none for
   radiation; the correction gives quantiles learned from the records.
-* Calibration against measured production (FR-3.6.2): the plant factor
-  is shown, not yet applied to the forecast.
+* Calibration against measured production (FR-3.6.2): not as a factor
+  of the plant, but through the correction, which learns from the
+  production per weather class and lead.

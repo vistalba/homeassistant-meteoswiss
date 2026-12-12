@@ -10,20 +10,28 @@ import pytest
 from custom_components.meteoswiss.calibration import (
     COMPARISON_DAYS,
     MIN_EXPECTED,
+    SNOW_CLEAR_FACTOR,
+    Plant,
     PlantComparison,
+    day_factor,
     energy_error,
     expected_energy,
+    learning_samples,
     plant_comparison,
     produced_total,
+    snow_days,
 )
 from custom_components.meteoswiss.correction import (
     ERROR_DAYS,
     FOG,
     MIXED,
     MORNING,
+    PRODUCTION,
+    STATION,
     DayForecast,
     DayRecord,
     RunRecord,
+    samples,
 )
 from custom_components.meteoswiss.solar import (
     MIN_ELEVATION,
@@ -220,3 +228,130 @@ def test_energy_error_of_compacted_days() -> None:
 def test_no_energy_error_without_records() -> None:
     error = energy_error([], ZURICH, DECEMBER)
     assert (error.days, error.corrected_error) == (0, None)
+
+
+PLANT = Plant((PLANE,), LATITUDE, LONGITUDE)
+ZURICH = ZoneInfo("Europe/Zurich")
+
+
+def learning_record(
+    day: date, energy: float | None = 20000.0, produced_share: float = 0.5
+) -> DayRecord:
+    """A day measuring what its run forecast; producing half its energy."""
+    record = day_record(day, produced_share)
+    record.sunny = set(record.production)
+    run = datetime(day.year, day.month, day.day, 5, tzinfo=UTC)
+    total = round(sum(v[0] / v[1] for v in record.measured.values()), 1)
+    record.runs = {run: RunRecord(DayForecast(total, None, None, MIXED), 1.0, energy)}
+    record.production = {
+        h: produced_share * (energy or 20000.0) / len(record.production)
+        for h in record.production
+    }
+    return record
+
+
+def test_learning_samples_without_plant() -> None:
+    records = [learning_record(TODAY - timedelta(days=d)) for d in range(1, 4)]
+    assert learning_samples(records, ZURICH) == samples(records, ZURICH)
+    assert learning_samples(records, ZURICH, Plant((), LATITUDE, LONGITUDE)) == (
+        samples(records, ZURICH)
+    )
+    assert {s.source for s in samples(records, ZURICH)} == {STATION}
+    assert {s.ratio for s in samples(records, ZURICH)} == {1.0}
+
+
+def test_learning_samples_of_the_production() -> None:
+    day = TODAY - timedelta(days=1)
+    (sample,) = learning_samples([learning_record(day)], ZURICH, PLANT)
+    assert sample.source == PRODUCTION
+    assert sample.forecast == 20000.0
+    assert sample.measured == pytest.approx(10000.0)
+    assert sample.ratio == pytest.approx(0.5)
+    assert (sample.lead, sample.day_class, sample.share) == (MORNING, MIXED, 1.0)
+
+
+def test_learning_samples_fall_back_to_the_station() -> None:
+    day = TODAY - timedelta(days=1)
+    # A run without energy (recorded before 1.7.0b5, or of zero energy).
+    for energy in (None, 0.0):
+        (sample,) = learning_samples([learning_record(day, energy)], ZURICH, PLANT)
+        assert sample.source == STATION
+        assert sample.ratio == 1.0
+    # A sunny hour without production.
+    record = learning_record(day)
+    del record.production[min(record.production)]
+    (sample,) = learning_samples([record], ZURICH, PLANT)
+    assert sample.source == STATION
+    # Neither production nor measurement of every sunny hour.
+    del record.measured[min(record.measured)]
+    assert learning_samples([record], ZURICH, PLANT) == []
+    # Production without measurement is enough.
+    record = learning_record(day)
+    record.measured = {}
+    (sample,) = learning_samples([record], ZURICH, PLANT)
+    assert sample.source == PRODUCTION
+
+
+def snow_record(
+    back: int,
+    produced_share: float,
+    snowfall: float | None = None,
+    snow_forecast: int | None = None,
+) -> DayRecord:
+    record = day_record(TODAY - timedelta(days=back), produced_share)
+    record.snowfall = snowfall
+    record.snow_forecast = snow_forecast
+    return record
+
+
+def test_day_factor() -> None:
+    record = snow_record(1, 0.4)
+    assert day_factor(record, PLANT) == pytest.approx(0.4)
+    record.measured = {}
+    assert day_factor(record, PLANT) is None
+
+
+def test_snow_days() -> None:
+    records = [
+        snow_record(10, 1.0),
+        snow_record(9, 0.1, snowfall=5.0),  # Snow measured, modules covered.
+        snow_record(8, 0.3),  # Still covered.
+        snow_record(7, SNOW_CLEAR_FACTOR - 0.01),  # Still covered.
+        snow_record(6, SNOW_CLEAR_FACTOR),  # Free again.
+        snow_record(5, 0.3),  # Low without snow: the local weather.
+        snow_record(4, 0.9, snow_forecast=6),  # Snow in the evening.
+        snow_record(3, 0.2),  # Covered the day after.
+        snow_record(2, 1.0),
+        snow_record(1, 0.2, snowfall=0.9, snow_forecast=1),  # Not enough.
+    ]
+    expected = {TODAY - timedelta(days=back) for back in (9, 8, 7, 3)}
+    assert snow_days(records, PLANT) == expected
+    # In any order.
+    assert snow_days(reversed(records), PLANT) == expected
+
+
+def test_snow_days_without_measurement() -> None:
+    """Without a plant factor, the modules count as covered."""
+    records = [snow_record(3, 1.0, snowfall=2.0), snow_record(2, 1.0)]
+    records[0].measured = {}
+    records[1].measured = {}
+    assert snow_days(records, PLANT) == {
+        TODAY - timedelta(days=3),
+        TODAY - timedelta(days=2),
+    }
+    assert snow_days([snow_record(1, 1.0, snowfall=2.0)], PLANT) == set()
+
+
+def test_snow_days_learn_from_the_station() -> None:
+    day = TODAY - timedelta(days=1)
+    record = learning_record(day)
+    record.snowfall = 3.0
+    record.production = {h: 0.0 for h in record.production}
+    (sample,) = learning_samples([record], ZURICH, PLANT)
+    assert sample.source == STATION
+    assert sample.ratio == 1.0
+    # Without snow, the low production is learned.
+    record.snowfall = 0.0
+    (sample,) = learning_samples([record], ZURICH, PLANT)
+    assert sample.source == PRODUCTION
+    assert sample.ratio == 0.0

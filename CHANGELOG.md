@@ -42,6 +42,16 @@ forecast or a PV plane is added.
   with the energy the planes should give with the radiation measured at
   the weather station; the energy forecast error compares the energy of
   the morning forecasts with the production.
+- With a sensor of the production, the correction learns from it: the
+  energy produced against the energy forecast, per weather class and
+  lead, instead of the radiation measured at the weather station.  Days
+  without production of every sunny hour, and runs recorded without
+  their energy, learn from the station as before.  So do days of snow
+  and the days after them, until the system produces again at least
+  70 % of what the measured radiation gives.
+- The records hold the snow of each day: the precipitation the weather
+  station measured at 2 °C or less, and the hours of snow symbols in
+  the last forecast of the day.
 - Hourly forecasts have a condition, so cards show their symbols, and the
   probability of precipitation, both for each three hours.  They come
   from the detailed forecast of the MeteoSwiss app, which is only

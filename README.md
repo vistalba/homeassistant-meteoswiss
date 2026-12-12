@@ -291,11 +291,14 @@ network do not), the integration records for each day:
   symbol of the day and the low cloud cover of each hour;
 * the global radiation your weather station measured, every ten
   minutes, summed per hour;
+* snow: the precipitation the station measured at 2 °C or less, and the
+  hours with snow symbols in the last forecast of the day;
 * optionally, the energy your PV system produced per hour, if you
   choose its sensor (a meter of the energy produced, in Wh, kWh or MWh).
-  It is compared with what the measured radiation should give (*Plant
-  factor*) and with the energy forecast (*Energy forecast error*, both
-  below); it does not change the forecast yet.
+  The correction then learns from it instead of from the station (see
+  below); it is also compared with what the measured radiation should
+  give (*Plant factor*) and with the energy forecast (*Energy forecast
+  error*).
 
 The records stay on your Home Assistant, at most ten years, in a file
 per year of less than one megabyte.  They are recorded whether the
@@ -332,6 +335,23 @@ lead and class: the measured radiation of the day divided by the
 forecast one, the median of the runs.  If the runs of a lead disagree on
 the class, each class gets its share of the day, so a day counts once.
 Days with less than 0.1 kWh/m² forecast are left out.
+
+**With a sensor of the production** the correction learns from your
+system instead: a sample is the energy produced on the day divided by
+the energy the runs forecast, uncorrected.  This includes the weather at
+your home, which may differ from the station's (fog is local), and what
+the model of your planes misses (cold modules, the performance ratio).
+A day without the production of every sunny hour, and the runs recorded
+before 1.7.0b6 without their energy, give samples of the station as
+before, so the change happens day by day.
+
+Snow on the modules lowers the production for a reason that is not the
+weather forecast.  A day with snow (1 mm of precipitation measured at
+the station at 2 °C or less, or 2 hours of snow symbols in the last
+forecast of the day) and the days after it learn from the station, until
+your system produces again at least 70 % of what the measured radiation
+gives (see *Plant factor*).  A day without snow always learns from the
+production, also a poor one: that is the weather at your home.
 
 To correct a day, the integration takes the samples of the class and
 the lead of the run shown and weights them:
@@ -382,13 +402,16 @@ diagnostic sensors show how it does:
   forecasts: `forecast_irradiation` (kWh/m²), `low_cloud_cover` and
   `fog_symbols` (shares of the hours with sun);
 * *Recorded days*: the complete days recorded, per lead and class
-  (`morning_fog` and so on), and the number of single forecasts
-  kept, those of the last 30 days (`forecast_runs`);
+  (`morning_fog` and so on), the number of single forecasts
+  kept, those of the last 30 days (`forecast_runs`), and the days
+  learned from the production (`production_days`) or, for snow, from
+  the station (`snow_days`);
 * *Forecast error*: of the morning forecasts of the last 30 days, the
   sum of the differences to the measured radiation in percent of it,
   corrected (state) and uncorrected; and in how many percent of the
   days at least the corrected forecast was measured (with *Cautious*
-  it should come close to 70 %).
+  it should come close to 70 %).  Always of the radiation, also when
+  the correction learns from the production.
 * *Plant factor* (with a sensor of the produced energy): the energy
   your system produced in the last 30 days, in percent of the energy
   your PV planes, as configured, would give with the radiation the
@@ -414,7 +437,8 @@ station, but not your postal code or forecast point.
 if it is far away or at another height, fog there and at your home may
 differ: choose the closest station.  Hours without measurement (Home
 Assistant stopped, an update interval over 30 minutes) leave their day
-out.  The correction is of the weather forecast, not of your system.
+out.  Without a sensor of the production the correction is of the
+weather forecast, not of your system.
 
 ### Sensors of the solar forecast
 
@@ -473,6 +497,7 @@ minutes keep it until it is changed.
 | Weighting of recorded days | by season, 30 days standard deviation; by age, half every 2.5 years |
 | Correction factor | drawn towards 1 by n / (n + 8) days; 0.1 to 1.5 |
 | Plant factor | the last 30 days, from 1 kWh expected |
+| Snow on the modules | 1 mm of precipitation at 2 °C or less, or 2 hours of snow symbols; until a plant factor of 0.7 |
 | Forecast point list kept | for one day |
 
 ### YAML (deprecated)

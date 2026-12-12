@@ -45,6 +45,7 @@ from .correction import (
     CLASSES,
     LEADS,
     MORNING,
+    PRODUCTION,
     Factor,
     ForecastError,
     Sample,
@@ -511,7 +512,8 @@ class SolarRunSensor(_SolarEntity):
         }
 
 
-def _samples(coordinator: SolarForecastCoordinator) -> list[Sample]:
+def _station_samples(coordinator: SolarForecastCoordinator) -> list[Sample]:
+    """Return the samples of the measured radiation only."""
     return coordinator.history.samples(dt_util.get_default_time_zone())
 
 
@@ -593,12 +595,12 @@ class RecordedDaysSensor(_SolarEntity):
 
     @property
     def native_value(self) -> int:
-        return len({s.day for s in _samples(self.coordinator)})
+        return len({s.day for s in self.coordinator.learning_samples()})
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         history = self.coordinator.history
-        all_samples = _samples(self.coordinator)
+        all_samples = self.coordinator.learning_samples()
         counts = {
             f"{lead}_{day_class}": round(
                 sum(
@@ -615,6 +617,13 @@ class RecordedDaysSensor(_SolarEntity):
             "first_day": min(history.records).isoformat() if history.records else None,
             "days_with_records": len(history.records),
             "forecast_runs": sum(len(r.runs) for r in history.records.values()),
+            # Days learned from the production instead of the station.
+            "production_days": len(
+                {s.day for s in all_samples if s.source == PRODUCTION}
+            ),
+            # Days learned from the station as snow may have lowered the
+            # production.
+            "snow_days": len(self.coordinator.snow_days()),
             **counts,
         }
 
@@ -643,7 +652,9 @@ class ForecastErrorSensor(_SolarEntity):
         return self._error().corrected_error
 
     def _error(self) -> ForecastError:
-        return forecast_error(_samples(self.coordinator), dt_util.now().date(), MORNING)
+        return forecast_error(
+            _station_samples(self.coordinator), dt_util.now().date(), MORNING
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
