@@ -232,8 +232,8 @@
                     "data_description": {
                         "name": "Name of the device; the entity IDs are made from it.",
                         "point": "Point of the MeteoSwiss forecast: postal codes, weather stations and mountain points nearby.",
-                        "correction": "Corrects the energy forecast with the errors of past forecasts at the weather station of this entry, by weather situation and season. Needs some weeks of records; until then the forecast stays almost uncorrected. See the README.",
-                        "production_sensor": "Energy meter of your PV system (kWh). Recorded hourly for a future calibration of the system; not used yet."
+                        "correction": "Corrects the energy forecast with the errors of past forecasts, by weather situation and season: of your production if you choose its sensor, else at the weather station of this entry. Needs some weeks of records; until then the forecast stays almost uncorrected. See the README.",
+                        "production_sensor": "Energy meter of your PV system (kWh), recorded hourly. The correction then learns from your production instead of the weather station; it is also compared with the measured radiation."
                     }
                 },
                 "reconfigure": {
@@ -248,8 +248,8 @@
                     "data_description": {
                         "name": "Name of the device; the entity IDs are made from it.",
                         "point": "Point of the MeteoSwiss forecast: postal codes, weather stations and mountain points nearby.",
-                        "correction": "Corrects the energy forecast with the errors of past forecasts at the weather station of this entry, by weather situation and season. Needs some weeks of records; until then the forecast stays almost uncorrected. See the README.",
-                        "production_sensor": "Energy meter of your PV system (kWh). Recorded hourly for a future calibration of the system; not used yet."
+                        "correction": "Corrects the energy forecast with the errors of past forecasts, by weather situation and season: of your production if you choose its sensor, else at the weather station of this entry. Needs some weeks of records; until then the forecast stays almost uncorrected. See the README.",
+                        "production_sensor": "Energy meter of your PV system (kWh), recorded hourly. The correction then learns from your production instead of the weather station; it is also compared with the measured radiation."
                     }
                 }
             },

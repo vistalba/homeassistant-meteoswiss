@@ -232,8 +232,8 @@
                     "data_description": {
                         "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
                         "point": "Punto della previsione di MeteoSvizzera: numeri postali, stazioni meteo e punti di montagna vicini.",
-                        "correction": "Corregge la previsione di produzione con gli errori delle previsioni passate alla stazione meteo di questa voce, secondo la situazione meteo e la stagione. Richiede alcune settimane di registrazioni; fino ad allora la previsione resta quasi non corretta. Vedi il README.",
-                        "production_sensor": "Contatore di energia del tuo impianto FV (kWh). Registrato ogni ora per una futura calibrazione dell'impianto; non ancora usato."
+                        "correction": "Corregge la previsione di produzione con gli errori delle previsioni passate, secondo la situazione meteo e la stagione: della tua produzione se scegli il suo sensore, altrimenti alla stazione meteo di questa voce. Richiede alcune settimane di registrazioni; fino ad allora la previsione resta quasi non corretta. Vedi il README.",
+                        "production_sensor": "Contatore di energia del tuo impianto FV (kWh), registrato ogni ora. La correzione impara allora dalla tua produzione invece che dalla stazione meteo; è anche confrontata con la radiazione misurata."
                     }
                 },
                 "reconfigure": {
@@ -248,8 +248,8 @@
                     "data_description": {
                         "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
                         "point": "Punto della previsione di MeteoSvizzera: numeri postali, stazioni meteo e punti di montagna vicini.",
-                        "correction": "Corregge la previsione di produzione con gli errori delle previsioni passate alla stazione meteo di questa voce, secondo la situazione meteo e la stagione. Richiede alcune settimane di registrazioni; fino ad allora la previsione resta quasi non corretta. Vedi il README.",
-                        "production_sensor": "Contatore di energia del tuo impianto FV (kWh). Registrato ogni ora per una futura calibrazione dell'impianto; non ancora usato."
+                        "correction": "Corregge la previsione di produzione con gli errori delle previsioni passate, secondo la situazione meteo e la stagione: della tua produzione se scegli il suo sensore, altrimenti alla stazione meteo di questa voce. Richiede alcune settimane di registrazioni; fino ad allora la previsione resta quasi non corretta. Vedi il README.",
+                        "production_sensor": "Contatore di energia del tuo impianto FV (kWh), registrato ogni ora. La correzione impara allora dalla tua produzione invece che dalla stazione meteo; è anche confrontata con la radiazione misurata."
                     }
                 }
             },
