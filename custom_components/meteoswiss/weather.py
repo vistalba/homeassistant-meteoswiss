@@ -157,10 +157,17 @@ class MeteoSwissWeather(MeteoSwissEntity, WeatherEntity):
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """Handle data update."""
+        """Handle data update.
+
+        Cards subscribe to the forecasts: tell them of the new ones too, or
+        they show the forecast of their first update until a reload.
+        """
         data = self.coordinator.data
         self.__set_data(data)
         self.async_write_ha_state()
+        entry = self.platform.config_entry
+        assert entry is not None
+        entry.async_create_task(self.hass, self.async_update_listeners(None))
 
     def _recent_conditions(self) -> list[CurrentCondition]:
         """Return the measurements younger than the maximum age."""

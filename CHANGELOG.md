@@ -50,6 +50,11 @@ forecast or a PV plane is added.
   a run with new files.
 - Downloads kept for all entries are forgotten once expired.
 
+### Fixed
+- Weather cards showed the forecast of the first update until the entry
+  was reloaded: the forecasts the cards subscribe to are now sent after
+  each update (upstream issues #76 and #85).
+
 ## 1.5.0
 
 Existing installations keep their entity IDs, unique IDs, units and
