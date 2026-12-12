@@ -70,6 +70,10 @@ def test_settings_of_the_solar_forecast() -> None:
     azimuth = _row("Azimuth")
     assert f"| {const.DEFAULT_AZIMUTH}° (south) |" in azimuth
     assert f"{const.MIN_AZIMUTH}° to {const.MAX_AZIMUTH}°" in azimuth
+    snow = _row("Snow gone at")
+    assert f"| {const.DEFAULT_SNOW_CLEAR_POWER} % |" in snow
+    assert f"{const.MIN_SNOW_CLEAR_POWER} to {const.MAX_SNOW_CLEAR_POWER} %" in snow
+    assert f"({const.DEFAULT_SNOW_CLEAR_POWER} % by\ndefault)" in README
     ratio = _row("Performance ratio")
     assert f"| {const.DEFAULT_PERFORMANCE_RATIO:g} |" in ratio
     assert (
@@ -156,9 +160,7 @@ def test_values_of_the_forecast_correction() -> None:
     share = f"{calibration.SNOW_CLEAR_SHARE * 100:g} %"
     assert f"until {share} of the usual plant factor" in snow
     assert f"least {share} of its usual one" in README
-    peak = f"{calibration.SNOW_CLEAR_PEAK * 100:g} %"
-    assert f"an hour of {peak} of the peak power" in snow
-    assert f"at least {peak} of its peak power" in README.replace("\n", " ")
+    assert "an hour of *Snow gone at* of the peak power" in snow
     assert f"at most {calibration.SNOW_MAX_DAYS} days after the snow" in snow
     assert f"{calibration.SNOW_MAX_DAYS} days after\nthe last snow" in README
     assert f"of the\nlast {calibration.COMPARISON_DAYS} days, or 1" in README

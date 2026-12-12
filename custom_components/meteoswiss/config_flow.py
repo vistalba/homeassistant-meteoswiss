@@ -1,6 +1,7 @@
 """Config flow to configure the Meteo-Swiss integration."""
 
 import logging
+import math
 import re
 from collections.abc import Mapping
 from typing import Any
@@ -46,6 +47,7 @@ from .const import (
     CONF_PRODUCTION_SENSOR,
     CONF_REAL_TIME_NAME,
     CONF_REAL_TIME_PRECIPITATION_NAME,
+    CONF_SNOW_CLEAR_POWER,
     CONF_SOLAR_POINT,
     CONF_STATION,
     CONF_TEMPERATURE_CORRECTION,
@@ -53,6 +55,7 @@ from .const import (
     CONF_UPDATE_INTERVAL,
     DEFAULT_AZIMUTH,
     DEFAULT_PERFORMANCE_RATIO,
+    DEFAULT_SNOW_CLEAR_POWER,
     DEFAULT_TILT,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
@@ -61,11 +64,13 @@ from .const import (
     MAX_PEAK_POWER,
     MAX_PERFORMANCE_RATIO,
     MAX_PV_PLANES,
+    MAX_SNOW_CLEAR_POWER,
     MAX_TILT,
     MIN_AZIMUTH,
     MIN_MAX_AGE,
     MIN_PEAK_POWER,
     MIN_PERFORMANCE_RATIO,
+    MIN_SNOW_CLEAR_POWER,
     MIN_TILT,
     MIN_UPDATE_INTERVAL,
     POINT_CHOICES,
@@ -849,6 +854,7 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 CONF_NAME: f"{entry.data.get(CONF_FORECAST_NAME) or entry.title} solar",
                 CONF_SOLAR_POINT: AUTOMATIC_POINT,
                 CONF_CORRECTION: DEFAULT_CORRECTION,
+                CONF_SNOW_CLEAR_POWER: DEFAULT_SNOW_CLEAR_POWER,
             },
         )
 
@@ -863,6 +869,9 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 CONF_NAME: subentry.title,
                 CONF_SOLAR_POINT: subentry.data.get(CONF_SOLAR_POINT, AUTOMATIC_POINT),
                 CONF_CORRECTION: subentry.data.get(CONF_CORRECTION, DEFAULT_CORRECTION),
+                CONF_SNOW_CLEAR_POWER: subentry.data.get(
+                    CONF_SNOW_CLEAR_POWER, DEFAULT_SNOW_CLEAR_POWER
+                ),
                 **(
                     {CONF_PRODUCTION_SENSOR: sensor}
                     if (sensor := subentry.data.get(CONF_PRODUCTION_SENSOR))
@@ -900,10 +909,19 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 errors[CONF_NAME] = "empty_name"
             # The selector allows only the known settings.
             correction = str(user_input[CONF_CORRECTION])
+            try:
+                snow_clear_power = float(
+                    user_input.get(CONF_SNOW_CLEAR_POWER, DEFAULT_SNOW_CLEAR_POWER)
+                )
+            except (TypeError, ValueError):
+                snow_clear_power = math.nan
+            if not MIN_SNOW_CLEAR_POWER <= snow_clear_power <= MAX_SNOW_CLEAR_POWER:
+                errors[CONF_SNOW_CLEAR_POWER] = "snow_clear_power_out_of_range"
             if not errors:
                 data: dict[str, Any] = {
                     CONF_SOLAR_POINT: current,
                     CONF_CORRECTION: correction,
+                    CONF_SNOW_CLEAR_POWER: snow_clear_power,
                 }
                 if sensor := user_input.get(CONF_PRODUCTION_SENSOR):
                     data[CONF_PRODUCTION_SENSOR] = sensor
@@ -934,13 +952,18 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 vol.Optional(CONF_PRODUCTION_SENSOR): EntitySelector(
                     EntitySelectorConfig(domain="sensor", device_class="energy")
                 ),
+                vol.Optional(CONF_SNOW_CLEAR_POWER): _number(1, "%"),
             }
         )
         return self.async_show_form(
             step_id=step_id,
             data_schema=self.add_suggested_values_to_schema(schema, suggested),
             errors=errors,
-            description_placeholders={"automatic": automatic},
+            description_placeholders={
+                "automatic": automatic,
+                "min_snow_clear_power": str(MIN_SNOW_CLEAR_POWER),
+                "max_snow_clear_power": str(MAX_SNOW_CLEAR_POWER),
+            },
         )
 
 

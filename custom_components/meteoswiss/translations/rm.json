@@ -227,13 +227,15 @@
                         "name": "Num",
                         "point": "Punct da prognosa",
                         "correction": "Correctura tenor la situaziun da l'aura (beta)",
-                        "production_sensor": "Energia producida (facultativ)"
+                        "production_sensor": "Energia producida (facultativ)",
+                        "snow_clear_power": "Naiv davent a partir da (% da la prestaziun maximala)"
                     },
                     "data_description": {
                         "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
                         "point": "Punct da la prognosa da MeteoSvizra: numers postals, staziuns meteorologicas e puncts da muntogna en la vischinanza.",
                         "correction": "Curregia la prognosa da la producziun cun ils sbagls da prognosas passadas, tenor la situaziun da l'aura e la stagiun: da Vossa producziun sche Vus tschernis ses sensor, uschiglio a la staziun meteorologica da questa endataziun. Basegna intginas emnas da registraziun; fin lura resta la prognosa quasi nuncurregida. Vesair il README.",
-                        "production_sensor": "Dumbrader d'energia da Voss implant FV (kWh), registrà mintga ura. La correctura emprenda lura da Vossa producziun empè da la staziun meteorologica; ella vegn era cumparegliada cun la radiaziun mesirada."
+                        "production_sensor": "Dumbrader d'energia da Voss implant FV (kWh), registrà mintga ura. La correctura emprenda lura da Vossa producziun empè da la staziun meteorologica; ella vegn era cumparegliada cun la radiaziun mesirada.",
+                        "snow_clear_power": "Cun il sensor da l'energia producida: ina ura, en la quala Voss implant porta almain questa part da sia prestaziun maximala, mussa ils moduls libers da naiv. Dis cun naiv sin ils moduls emprendan da la staziun meteorologica."
                     }
                 },
                 "reconfigure": {
@@ -243,18 +245,21 @@
                         "name": "Num",
                         "point": "Punct da prognosa",
                         "correction": "Correctura tenor la situaziun da l'aura (beta)",
-                        "production_sensor": "Energia producida (facultativ)"
+                        "production_sensor": "Energia producida (facultativ)",
+                        "snow_clear_power": "Naiv davent a partir da (% da la prestaziun maximala)"
                     },
                     "data_description": {
                         "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
                         "point": "Punct da la prognosa da MeteoSvizra: numers postals, staziuns meteorologicas e puncts da muntogna en la vischinanza.",
                         "correction": "Curregia la prognosa da la producziun cun ils sbagls da prognosas passadas, tenor la situaziun da l'aura e la stagiun: da Vossa producziun sche Vus tschernis ses sensor, uschiglio a la staziun meteorologica da questa endataziun. Basegna intginas emnas da registraziun; fin lura resta la prognosa quasi nuncurregida. Vesair il README.",
-                        "production_sensor": "Dumbrader d'energia da Voss implant FV (kWh), registrà mintga ura. La correctura emprenda lura da Vossa producziun empè da la staziun meteorologica; ella vegn era cumparegliada cun la radiaziun mesirada."
+                        "production_sensor": "Dumbrader d'energia da Voss implant FV (kWh), registrà mintga ura. La correctura emprenda lura da Vossa producziun empè da la staziun meteorologica; ella vegn era cumparegliada cun la radiaziun mesirada.",
+                        "snow_clear_power": "Cun il sensor da l'energia producida: ina ura, en la quala Voss implant porta almain questa part da sia prestaziun maximala, mussa ils moduls libers da naiv. Dis cun naiv sin ils moduls emprendan da la staziun meteorologica."
                     }
                 }
             },
             "error": {
-                "empty_name": "Il num è vid"
+                "empty_name": "Il num è vid",
+                "snow_clear_power_out_of_range": "La prestaziun che termina la naiv sto esser tranter {min_snow_clear_power} e {max_snow_clear_power} %"
             },
             "abort": {
                 "already_configured": "Questa endataziun ha gia ina prognosa solara",

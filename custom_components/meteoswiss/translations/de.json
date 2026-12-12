@@ -227,13 +227,15 @@
                         "name": "Name",
                         "point": "Prognosepunkt",
                         "correction": "Korrektur nach Wetterlage (Beta)",
-                        "production_sensor": "Produzierte Energie (optional)"
+                        "production_sensor": "Produzierte Energie (optional)",
+                        "snow_clear_power": "Schnee weg ab (% der Spitzenleistung)"
                     },
                     "data_description": {
                         "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
                         "point": "Punkt der MeteoSchweiz-Prognose: Postleitzahlen, Wetterstationen und Bergpunkte in der Nähe.",
                         "correction": "Korrigiert die Ertragsprognose mit den Fehlern früherer Prognosen, nach Wetterlage und Jahreszeit: deiner Produktion, wenn du ihren Sensor wählst, sonst an der Wetterstation dieses Eintrags. Braucht einige Wochen Aufzeichnung; bis dahin bleibt die Prognose fast unkorrigiert. Siehe README.",
-                        "production_sensor": "Energiezähler deiner PV-Anlage (kWh), stündlich aufgezeichnet. Die Korrektur lernt dann aus deiner Produktion statt aus der Wetterstation; sie wird zudem mit der gemessenen Strahlung verglichen."
+                        "production_sensor": "Energiezähler deiner PV-Anlage (kWh), stündlich aufgezeichnet. Die Korrektur lernt dann aus deiner Produktion statt aus der Wetterstation; sie wird zudem mit der gemessenen Strahlung verglichen.",
+                        "snow_clear_power": "Mit dem Sensor der produzierten Energie: Eine Stunde, in der deine Anlage mindestens diesen Anteil ihrer Spitzenleistung bringt, zeigt die Module schneefrei. Tage mit Schnee auf den Modulen lernen aus der Wetterstation."
                     }
                 },
                 "reconfigure": {
@@ -243,18 +245,21 @@
                         "name": "Name",
                         "point": "Prognosepunkt",
                         "correction": "Korrektur nach Wetterlage (Beta)",
-                        "production_sensor": "Produzierte Energie (optional)"
+                        "production_sensor": "Produzierte Energie (optional)",
+                        "snow_clear_power": "Schnee weg ab (% der Spitzenleistung)"
                     },
                     "data_description": {
                         "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
                         "point": "Punkt der MeteoSchweiz-Prognose: Postleitzahlen, Wetterstationen und Bergpunkte in der Nähe.",
                         "correction": "Korrigiert die Ertragsprognose mit den Fehlern früherer Prognosen, nach Wetterlage und Jahreszeit: deiner Produktion, wenn du ihren Sensor wählst, sonst an der Wetterstation dieses Eintrags. Braucht einige Wochen Aufzeichnung; bis dahin bleibt die Prognose fast unkorrigiert. Siehe README.",
-                        "production_sensor": "Energiezähler deiner PV-Anlage (kWh), stündlich aufgezeichnet. Die Korrektur lernt dann aus deiner Produktion statt aus der Wetterstation; sie wird zudem mit der gemessenen Strahlung verglichen."
+                        "production_sensor": "Energiezähler deiner PV-Anlage (kWh), stündlich aufgezeichnet. Die Korrektur lernt dann aus deiner Produktion statt aus der Wetterstation; sie wird zudem mit der gemessenen Strahlung verglichen.",
+                        "snow_clear_power": "Mit dem Sensor der produzierten Energie: Eine Stunde, in der deine Anlage mindestens diesen Anteil ihrer Spitzenleistung bringt, zeigt die Module schneefrei. Tage mit Schnee auf den Modulen lernen aus der Wetterstation."
                     }
                 }
             },
             "error": {
-                "empty_name": "Der Name ist leer"
+                "empty_name": "Der Name ist leer",
+                "snow_clear_power_out_of_range": "Die Leistung, ab der der Schnee weg ist, muss zwischen {min_snow_clear_power} und {max_snow_clear_power} % liegen"
             },
             "abort": {
                 "already_configured": "Dieser Eintrag hat bereits eine Solarprognose",

@@ -37,6 +37,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
 
+from .const import DEFAULT_SNOW_CLEAR_POWER
 from .correction import (
     ERROR_DAYS,
     MIN_HOUR_VALUES,
@@ -60,10 +61,6 @@ MIN_EXPECTED = 1000.0
 # from 1 when the station sees other weather or the planes are set up
 # too high or too low.
 SNOW_CLEAR_SHARE = 0.5
-# Mean power of an hour, as a share of the peak power of the planes,
-# that modules under snow cannot give: the cover ends after that day.
-# A south plane gives some 60 % on a clear winter noon.
-SNOW_CLEAR_PEAK = 0.4
 # Days after the last snow a cover ends without either: a long fog, with
 # too little expected for a plant factor, must not cover a whole winter.
 SNOW_MAX_DAYS = 14
@@ -93,6 +90,9 @@ class Plant:
     planes: tuple[PVPlane, ...]
     latitude: float
     longitude: float
+    # Mean power of an hour, as a share of the peak power of the planes,
+    # that modules under snow cannot give (see snow_days).
+    snow_clear_power: float = DEFAULT_SNOW_CLEAR_POWER / 100
 
 
 def expected_energy(
@@ -189,11 +189,12 @@ def snow_days(records: Iterable[DayRecord], plant: Plant) -> set[date]:
     A day is covered when snow fell on it or the day before, or the day
     before was covered; a covered day counts unless its plant factor is
     at least SNOW_CLEAR_SHARE of the usual one, which ends the cover.  So
-    does an hour of at least SNOW_CLEAR_PEAK of the peak power, after its
-    day: the snow slid off, but the day may have begun covered.  A cover
+    does an hour of at least the plant's snow_clear_power of the peak
+    power, after its day: the snow slid off, but the day may have begun
+    covered.  A cover
     ends at the latest SNOW_MAX_DAYS after the last snow.
     """
-    peak = SNOW_CLEAR_PEAK * sum(p.peak_power for p in plant.planes) * 1000
+    peak = plant.snow_clear_power * sum(p.peak_power for p in plant.planes) * 1000
     ordered = sorted(records, key=lambda r: r.day)
     factors: dict[date, float | None] = {}
 

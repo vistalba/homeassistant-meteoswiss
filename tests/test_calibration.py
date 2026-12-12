@@ -10,7 +10,6 @@ import pytest
 from custom_components.meteoswiss.calibration import (
     COMPARISON_DAYS,
     MIN_EXPECTED,
-    SNOW_CLEAR_PEAK,
     SNOW_CLEAR_SHARE,
     SNOW_MAX_DAYS,
     Plant,
@@ -23,6 +22,7 @@ from custom_components.meteoswiss.calibration import (
     produced_total,
     snow_days,
 )
+from custom_components.meteoswiss.const import DEFAULT_SNOW_CLEAR_POWER
 from custom_components.meteoswiss.correction import (
     ERROR_DAYS,
     FOG,
@@ -356,8 +356,9 @@ def test_snow_days_relative_to_the_usual_factor() -> None:
 
 
 def test_snow_days_end_with_an_hour_of_high_power() -> None:
-    """The snow slid off in an hour of 40 % of the peak power."""
-    peak = SNOW_CLEAR_PEAK * PLANE.peak_power * 1000
+    """The snow slid off in an hour of 20 % of the peak power (default)."""
+    assert PLANT.snow_clear_power == DEFAULT_SNOW_CLEAR_POWER / 100
+    peak = PLANT.snow_clear_power * PLANE.peak_power * 1000
     records = [
         snow_record(4, 0.1, snowfall=2.0),
         snow_record(3, 0.2),
@@ -373,6 +374,11 @@ def test_snow_days_end_with_an_hour_of_high_power() -> None:
     records[1].production[noon] = peak
     assert snow_days(records, PLANT) == {
         TODAY - timedelta(days=back) for back in (4, 3)
+    }
+    # The power is a setting: at 30 %, 20 % is not enough.
+    plant = Plant((PLANE,), LATITUDE, LONGITUDE, 0.3)
+    assert snow_days(records, plant) == {
+        TODAY - timedelta(days=back) for back in (4, 3, 2, 1)
     }
 
 

@@ -73,6 +73,13 @@ CONF_TEMPERATURE_CORRECTION: Final = "temperature_correction"
 # optional sensor of the produced energy recorded for a later calibration.
 CONF_CORRECTION: Final = "correction"
 CONF_PRODUCTION_SENSOR: Final = "production_sensor"
+# Mean power of an hour, in % of the peak power of the planes, that
+# modules under snow cannot give: it ends the snow cover (see
+# calibration.snow_days).
+CONF_SNOW_CLEAR_POWER: Final = "snow_clear_power"
+MIN_SNOW_CLEAR_POWER: Final = 5
+MAX_SNOW_CLEAR_POWER: Final = 80
+DEFAULT_SNOW_CLEAR_POWER: Final = 20
 
 MIN_PEAK_POWER: Final = 0.1
 MAX_PEAK_POWER: Final = 100.0

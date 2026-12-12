@@ -48,8 +48,8 @@ forecast or a PV plane is added.
   without production of every sunny hour, and runs recorded without
   their energy, learn from the station as before.  So do days of snow
   and the days after them, until the plant factor of a day is again at
-  least 50 % of the usual one, or the system gave 40 % of its peak
-  power in an hour, at the latest 14 days after the snow.
+  least 50 % of the usual one, or the system gave a set share of its
+  peak power in an hour (*Snow gone at*, 20 % by default), at the latest 14 days after the snow.
 - The records hold the snow of each day: the precipitation the weather
   station measured at 2 °C or less, and the hours of snow symbols in
   the last forecast of the day.

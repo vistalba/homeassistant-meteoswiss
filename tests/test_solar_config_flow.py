@@ -21,11 +21,15 @@ from custom_components.meteoswiss.const import (
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
     CONF_PRODUCTION_SENSOR,
+    CONF_SNOW_CLEAR_POWER,
     CONF_SOLAR_POINT,
     CONF_TEMPERATURE_CORRECTION,
     CONF_TILT,
+    DEFAULT_SNOW_CLEAR_POWER,
     DOMAIN,
     MAX_PV_PLANES,
+    MAX_SNOW_CLEAR_POWER,
+    MIN_SNOW_CLEAR_POWER,
     POINT_CHOICES,
     SUBENTRY_PV_PLANE,
     SUBENTRY_SOLAR,
@@ -105,7 +109,9 @@ async def test_add_solar_forecast(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     assert result["description_placeholders"] == {
-        "automatic": "Solothurn (4500) · 435 m"
+        "automatic": "Solothurn (4500) · 435 m",
+        "min_snow_clear_power": "5",
+        "max_snow_clear_power": "80",
     }
     options = options_of(result, CONF_SOLAR_POINT)
     assert options[0] == {
@@ -135,6 +141,7 @@ async def test_add_solar_forecast(
     assert dict(subentry.data) == {
         CONF_SOLAR_POINT: "1:774",
         CONF_CORRECTION: CORRECTION_CAUTIOUS,
+        CONF_SNOW_CLEAR_POWER: DEFAULT_SNOW_CLEAR_POWER,
     }
     # The entry reloads with the new device and its sensors.
     state = hass.states.get("sensor.home_solar_forecast_run")
@@ -156,6 +163,7 @@ async def test_suggested_name(
         CONF_SOLAR_POINT: AUTOMATIC_POINT,
         CONF_CORRECTION: CORRECTION_CAUTIOUS,
         CONF_PRODUCTION_SENSOR: None,
+        CONF_SNOW_CLEAR_POWER: DEFAULT_SNOW_CLEAR_POWER,
     }
 
 
@@ -555,6 +563,7 @@ async def test_correction_and_production_sensor(
             CONF_SOLAR_POINT: AUTOMATIC_POINT,
             CONF_CORRECTION: CORRECTION_PESSIMISTIC,
             CONF_PRODUCTION_SENSOR: "sensor.pv_energy",
+            CONF_SNOW_CLEAR_POWER: 15,
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -564,8 +573,10 @@ async def test_correction_and_production_sensor(
         CONF_SOLAR_POINT: AUTOMATIC_POINT,
         CONF_CORRECTION: CORRECTION_PESSIMISTIC,
         CONF_PRODUCTION_SENSOR: "sensor.pv_energy",
+        CONF_SNOW_CLEAR_POWER: 15.0,
     }
     solar = entry.runtime_data.solar
+    assert solar.snow_clear_power == 15.0
     assert solar.correction == CORRECTION_PESSIMISTIC
     assert solar.production_sensor == "sensor.pv_energy"
 
@@ -578,6 +589,7 @@ async def test_correction_and_production_sensor(
     }
     assert suggested[CONF_CORRECTION] == CORRECTION_PESSIMISTIC
     assert suggested[CONF_PRODUCTION_SENSOR] == "sensor.pv_energy"
+    assert suggested[CONF_SNOW_CLEAR_POWER] == 15.0
     # Without the sensor and with the correction off.
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
@@ -592,8 +604,47 @@ async def test_correction_and_production_sensor(
     assert dict(entry.subentries[subentry.subentry_id].data) == {
         CONF_SOLAR_POINT: AUTOMATIC_POINT,
         CONF_CORRECTION: CORRECTION_OFF,
+        CONF_SNOW_CLEAR_POWER: DEFAULT_SNOW_CLEAR_POWER,
     }
     assert entry.runtime_data.solar.production_sensor is None
+
+
+@pytest.mark.parametrize(
+    ("power", "valid"),
+    [
+        (MIN_SNOW_CLEAR_POWER - 1, False),
+        (MIN_SNOW_CLEAR_POWER, True),
+        (MAX_SNOW_CLEAR_POWER, True),
+        (MAX_SNOW_CLEAR_POWER + 0.5, False),
+        ("many", False),
+    ],
+)
+async def test_snow_clear_power_limits(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    power: object,
+    valid: bool,
+) -> None:
+    entry = await setup_solar_entry(hass, subentries=[])
+    result = await _start(hass, entry.entry_id, SUBENTRY_SOLAR)
+    flow = hass.config_entries.subentries._progress[result["flow_id"]]
+    result = await flow.async_step_user(
+        {
+            "name": "Home solar",
+            CONF_SOLAR_POINT: AUTOMATIC_POINT,
+            CONF_CORRECTION: CORRECTION_CAUTIOUS,
+            CONF_SNOW_CLEAR_POWER: power,
+        }
+    )
+    if valid:
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert result["data"][CONF_SNOW_CLEAR_POWER] == power
+    else:
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"] == {
+            CONF_SNOW_CLEAR_POWER: "snow_clear_power_out_of_range"
+        }
+        assert_subentry_errors_translated(SUBENTRY_SOLAR, result)
 
 
 async def test_reconfigure_of_an_older_solar_forecast(
@@ -605,6 +656,8 @@ async def test_reconfigure_of_an_older_solar_forecast(
         s for s in entry.subentries.values() if s.subentry_type == SUBENTRY_SOLAR
     )
     assert CONF_CORRECTION not in subentry.data
+    assert CONF_SNOW_CLEAR_POWER not in subentry.data
+    assert entry.runtime_data.solar.snow_clear_power == DEFAULT_SNOW_CLEAR_POWER
     assert entry.runtime_data.solar.correction == CORRECTION_CAUTIOUS
     result = await _reconfigure(
         hass, entry.entry_id, subentry.subentry_id, SUBENTRY_SOLAR
@@ -616,4 +669,8 @@ async def test_reconfigure_of_an_older_solar_forecast(
     await hass.async_block_till_done()
     assert entry.subentries[subentry.subentry_id].data[CONF_CORRECTION] == (
         CORRECTION_CAUTIOUS
+    )
+    # Nor a power that ends the snow cover: the default.
+    assert entry.subentries[subentry.subentry_id].data[CONF_SNOW_CLEAR_POWER] == (
+        DEFAULT_SNOW_CLEAR_POWER
     )

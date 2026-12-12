@@ -632,7 +632,9 @@ async def test_snow_days_learn_from_the_station(
     entry = solar_entry(
         hass,
         subentries=[
-            solar_data(**{CONF_PRODUCTION_SENSOR: "sensor.pv_energy"}),
+            solar_data(
+                **{CONF_PRODUCTION_SENSOR: "sensor.pv_energy", "snow_clear_power": 15}
+            ),
             plane_subentry_data(),
         ],
     )
@@ -656,6 +658,8 @@ async def test_snow_days_learn_from_the_station(
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     coordinator = solar(entry)
+    assert coordinator.plant is not None
+    assert coordinator.plant.snow_clear_power == 0.15
     assert coordinator.snow_days() == {
         TODAY - timedelta(days=back) for back in range(2, 6)
     }

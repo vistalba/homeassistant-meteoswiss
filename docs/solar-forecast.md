@@ -203,9 +203,11 @@ separately.
   snow and not covered, 1 without such days.  Relative, as plant
   factors of single days ranged from 0.6 to 1.9 at one system; a
   system set up too high could otherwise never end a cover.  An hour of
-  `SNOW_CLEAR_PEAK` (0.4) of the peak power of all planes ends the cover
-  after its day (the day may have begun covered): snow does not allow
-  it, and a south plane gives some 60 % on a clear winter noon.  The
+  the setting `snow_clear_power` (5 to 80 %, default 20 %) of the peak
+  power of all planes ends the cover after its day (the day may have
+  begun covered): snow does not allow it, and a south plane gives some
+  60 % on a clear winter noon.  A setting, as partly covered modules may
+  give more at one system than at another.  The
   hourly production is the mean power of the hour; no power sensor is
   needed.  A cover ends at the latest `SNOW_MAX_DAYS` (14) after the
   last snow, so that a long fog without a plant factor (too little

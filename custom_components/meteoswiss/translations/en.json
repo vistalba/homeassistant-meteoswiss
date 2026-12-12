@@ -227,13 +227,15 @@
                         "name": "Name",
                         "point": "Forecast point",
                         "correction": "Correction by the weather situation (beta)",
-                        "production_sensor": "Produced energy (optional)"
+                        "production_sensor": "Produced energy (optional)",
+                        "snow_clear_power": "Snow gone at (% of peak power)"
                     },
                     "data_description": {
                         "name": "Name of the device; the entity IDs are made from it.",
                         "point": "Point of the MeteoSwiss forecast: postal codes, weather stations and mountain points nearby.",
                         "correction": "Corrects the energy forecast with the errors of past forecasts, by weather situation and season: of your production if you choose its sensor, else at the weather station of this entry. Needs some weeks of records; until then the forecast stays almost uncorrected. See the README.",
-                        "production_sensor": "Energy meter of your PV system (kWh), recorded hourly. The correction then learns from your production instead of the weather station; it is also compared with the measured radiation."
+                        "production_sensor": "Energy meter of your PV system (kWh), recorded hourly. The correction then learns from your production instead of the weather station; it is also compared with the measured radiation.",
+                        "snow_clear_power": "With the sensor of the produced energy: an hour in which your system gives at least this share of its peak power shows the modules free of snow. Days covered with snow learn from the weather station."
                     }
                 },
                 "reconfigure": {
@@ -243,18 +245,21 @@
                         "name": "Name",
                         "point": "Forecast point",
                         "correction": "Correction by the weather situation (beta)",
-                        "production_sensor": "Produced energy (optional)"
+                        "production_sensor": "Produced energy (optional)",
+                        "snow_clear_power": "Snow gone at (% of peak power)"
                     },
                     "data_description": {
                         "name": "Name of the device; the entity IDs are made from it.",
                         "point": "Point of the MeteoSwiss forecast: postal codes, weather stations and mountain points nearby.",
                         "correction": "Corrects the energy forecast with the errors of past forecasts, by weather situation and season: of your production if you choose its sensor, else at the weather station of this entry. Needs some weeks of records; until then the forecast stays almost uncorrected. See the README.",
-                        "production_sensor": "Energy meter of your PV system (kWh), recorded hourly. The correction then learns from your production instead of the weather station; it is also compared with the measured radiation."
+                        "production_sensor": "Energy meter of your PV system (kWh), recorded hourly. The correction then learns from your production instead of the weather station; it is also compared with the measured radiation.",
+                        "snow_clear_power": "With the sensor of the produced energy: an hour in which your system gives at least this share of its peak power shows the modules free of snow. Days covered with snow learn from the weather station."
                     }
                 }
             },
             "error": {
-                "empty_name": "The name is empty"
+                "empty_name": "The name is empty",
+                "snow_clear_power_out_of_range": "The power that ends the snow cover must be between {min_snow_clear_power} and {max_snow_clear_power} %"
             },
             "abort": {
                 "already_configured": "This entry already has a solar forecast",

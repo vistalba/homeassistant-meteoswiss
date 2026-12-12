@@ -226,7 +226,8 @@ delete it there.
 | Performance ratio | *Add PV plane*; *Reconfigure* | 0.8 | 0.5 to 1 |
 | Correct for cell temperature | *Add PV plane*; *Reconfigure* | off | on or off |
 | Correction by the weather situation (beta) | *Add solar forecast*; *Reconfigure* | *Cautious* | *Off*, *Expected*, *Cautious*, *Pessimistic*; see [below](#forecast-correction-by-the-weather-situation-beta) |
-| Produced energy | *Add solar forecast*; *Reconfigure* | none | optional: an energy sensor (Wh, kWh or MWh) of your PV system, recorded for a later calibration |
+| Produced energy | *Add solar forecast*; *Reconfigure* | none | optional: an energy sensor (Wh, kWh or MWh) of your PV system; the correction learns from it |
+| Snow gone at | *Add solar forecast*; *Reconfigure* | 20 % | 5 to 80 % of the peak power of the planes; an hour with this mean power ends a snow cover, see [below](#forecast-correction-by-the-weather-situation-beta) |
 | PV planes of an entry | | | at most 4 |
 
 The *performance ratio* is the share of the energy that is left after
@@ -354,8 +355,10 @@ least 50 % of its usual one: the median of the days without snow of the
 last 30 days, or 1 without such days.  Relative, because the plant
 factor of a system may be far from 1: a station with other weather, or
 planes set up too high or too low.  An hour in which your system gives
-at least 40 % of its peak power also ends the cover, after its day:
-modules under snow cannot.  At the latest, a cover ends 14 days after
+at least the share of its peak power set as *Snow gone at* (20 % by
+default) also ends the cover, after its day: modules under snow cannot.
+Partly covered modules may still give more; choose the share your
+system does not reach under snow.  At the latest, a cover ends 14 days after
 the last snow.  A day without snow always learns from the
 production, also a poor one: that is the weather at your home.
 
@@ -503,7 +506,7 @@ minutes keep it until it is changed.
 | Weighting of recorded days | by season, 30 days standard deviation; by age, half every 2.5 years |
 | Correction factor | drawn towards 1 by n / (n + 8) days; 0.1 to 1.5 |
 | Plant factor | the last 30 days, from 1 kWh expected |
-| Snow on the modules | 1 mm of precipitation at 2 °C or less, or 2 hours of snow symbols; until 50 % of the usual plant factor, or an hour of 40 % of the peak power; at most 14 days after the snow |
+| Snow on the modules | 1 mm of precipitation at 2 °C or less, or 2 hours of snow symbols; until 50 % of the usual plant factor, or an hour of *Snow gone at* of the peak power; at most 14 days after the snow |
 | Forecast point list kept | for one day |
 
 ### YAML (deprecated)
