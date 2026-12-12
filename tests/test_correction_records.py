@@ -263,6 +263,33 @@ async def test_snowfall_is_measured(
     assert history.last_measurement == datetime(2026, 12, 5, 11, tzinfo=UTC)
 
 
+async def test_measurements_without_station_or_time(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    freezer: FrozenDateTimeFactory,
+    measure: Measure,
+) -> None:
+    """A station that stops reporting, or a row without time, records nothing."""
+    entry = await setup_solar_entry(hass)
+    history = solar(entry).history
+    before = {day: record.as_dict() for day, record in history.records.items()}
+    last = history.last_measurement
+    await measure(entry, "-", "20.0", "-3.0", "2.0")
+    lines = measurements("202612051010", "20.0").decode("latin-1").splitlines()
+    freezer.tick(DATA_TTL + timedelta(seconds=1))
+    meteoswiss_api.replace(
+        CURRENT_CONDITION_URL,
+        body=("\n".join(x for x in lines if not x.startswith("GRE;")) + "\n").encode(
+            "latin-1"
+        ),
+        content_type="binary/octet-stream",
+    )
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert {day: r.as_dict() for day, r in history.records.items()} == before
+    assert history.last_measurement == last
+
+
 async def test_snow_forecast_is_recorded(
     hass: HomeAssistant, meteoswiss_api: MeteoSwissAPI
 ) -> None:
