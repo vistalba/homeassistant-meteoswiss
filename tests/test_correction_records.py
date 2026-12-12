@@ -32,6 +32,7 @@ from custom_components.meteoswiss.correction import (
     DAY_BEFORE,
     INTRADAY,
     KEEP_DAYS,
+    MIXED,
     MORNING,
     PROFILE_EVENING,
     PROFILE_MORNING,
@@ -599,6 +600,7 @@ async def test_correction_learns_from_the_production(
     assert 0.4 < factor.value < 0.6
     recorded = state(hass, "sensor.solothurn_solar_recorded_days")
     assert recorded.attributes["production_days"] == 30
+    assert recorded.attributes["snow_days"] == 0
     # The forecast error stays that of the radiation: as measured, but on
     # 2026-12-03 the recorded measurement of 51 W/m² at 09 UTC adds to it.
     error = state(hass, "sensor.solothurn_solar_forecast_error")
@@ -618,6 +620,48 @@ async def test_correction_learns_from_the_production(
     assert factor.value == pytest.approx(1.0, abs=0.01)
     recorded = state(hass, "sensor.solothurn_solar_recorded_days")
     assert recorded.attributes["production_days"] == 0
+    assert recorded.attributes["snow_days"] == 0
+
+
+async def test_snow_days_learn_from_the_station(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Days of snow with low production learn from the station."""
+    entry = solar_entry(
+        hass,
+        subentries=[
+            solar_data(**{CONF_PRODUCTION_SENSOR: "sensor.pv_energy"}),
+            plane_subentry_data(),
+        ],
+    )
+    planes = [
+        plane_of(s) for s in entry.subentries.values() if s.subentry_type == "pv_plane"
+    ]
+    records = past_days(MIXED, 1.0, 5)
+    for record in records:
+        (noon,) = record.sunny
+        record.runs = {
+            run: replace(run_record, energy=5000.0)
+            for run, run_record in record.runs.items()
+        }
+        expected = expected_energy(
+            planes, 500.0, noon, hass.config.latitude, hass.config.longitude
+        )
+        # Free modules produce what the radiation gives; covered ones little.
+        record.production = {noon: expected if record is records[0] else 0.1 * expected}
+    records[-1].snowfall = 4.0  # Five days ago; the modules free yesterday.
+    stored(hass_storage, entry.entry_id, records)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = solar(entry)
+    assert coordinator.snow_days() == {
+        TODAY - timedelta(days=back) for back in range(2, 6)
+    }
+    recorded = state(hass, "sensor.solothurn_solar_recorded_days")
+    assert recorded.attributes["snow_days"] == 4
+    assert recorded.attributes["production_days"] == 1
 
 
 async def test_correction_off_keeps_the_forecast(

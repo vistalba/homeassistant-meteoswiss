@@ -37,7 +37,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .calibration import Plant
+from .calibration import Plant, snow_days
 from .const import (
     AUTOMATIC_POINT,
     CONF_AZIMUTH,
@@ -274,6 +274,13 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
     def learning_samples(self) -> list[Sample]:
         """Return the samples the correction learns from."""
         return self.history.samples(dt_util.get_default_time_zone(), self.plant)
+
+    def snow_days(self) -> set[date]:
+        """Return the days learned from the station for snow."""
+        plant = self.plant
+        if plant is None:
+            return set()
+        return snow_days(self.history.records.values(), plant)
 
     async def async_load(self) -> None:
         """Restore the records and the last forecast of the same point."""

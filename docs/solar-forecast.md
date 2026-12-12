@@ -195,7 +195,13 @@ separately.
   holds the local weather (fog at the station and at home differ: in
   December 2026 the plant factor of single days ranged from 0.6 to 1.9)
   and what the plane model misses (about 25 % too low on a clear cold
-  day).
+  day).  Snow (`calibration.snow_days`): a day is covered when it or the day
+  before had snow (`DayRecord.snowy`), or the day before was covered;
+  it learns from the station unless its plant factor is at least
+  `SNOW_CLEAR_FACTOR` (0.7), which also ends the cover.  Without a
+  plant factor (too little expected, no measurement) the cover goes on.
+  The cause (snow) decides, not the effect alone: a poor day without
+  snow is local weather and learned.
 
 ## Privacy and security
 

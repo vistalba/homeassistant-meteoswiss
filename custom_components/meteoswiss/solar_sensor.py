@@ -621,6 +621,9 @@ class RecordedDaysSensor(_SolarEntity):
             "production_days": len(
                 {s.day for s in all_samples if s.source == PRODUCTION}
             ),
+            # Days learned from the station as snow may have lowered the
+            # production.
+            "snow_days": len(self.coordinator.snow_days()),
             **counts,
         }
 

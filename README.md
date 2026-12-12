@@ -345,6 +345,14 @@ A day without the production of every sunny hour, and the runs recorded
 before 1.7.0b6 without their energy, give samples of the station as
 before, so the change happens day by day.
 
+Snow on the modules lowers the production for a reason that is not the
+weather forecast.  A day with snow (1 mm of precipitation measured at
+the station at 2 °C or less, or 2 hours of snow symbols in the last
+forecast of the day) and the days after it learn from the station, until
+your system produces again at least 70 % of what the measured radiation
+gives (see *Plant factor*).  A day without snow always learns from the
+production, also a poor one: that is the weather at your home.
+
 To correct a day, the integration takes the samples of the class and
 the lead of the run shown and weights them:
 
@@ -396,7 +404,8 @@ diagnostic sensors show how it does:
 * *Recorded days*: the complete days recorded, per lead and class
   (`morning_fog` and so on), the number of single forecasts
   kept, those of the last 30 days (`forecast_runs`), and the days
-  learned from the production (`production_days`);
+  learned from the production (`production_days`) or, for snow, from
+  the station (`snow_days`);
 * *Forecast error*: of the morning forecasts of the last 30 days, the
   sum of the differences to the measured radiation in percent of it,
   corrected (state) and uncorrected; and in how many percent of the
@@ -488,6 +497,7 @@ minutes keep it until it is changed.
 | Weighting of recorded days | by season, 30 days standard deviation; by age, half every 2.5 years |
 | Correction factor | drawn towards 1 by n / (n + 8) days; 0.1 to 1.5 |
 | Plant factor | the last 30 days, from 1 kWh expected |
+| Snow on the modules | 1 mm of precipitation at 2 °C or less, or 2 hours of snow symbols; until a plant factor of 0.7 |
 | Forecast point list kept | for one day |
 
 ### YAML (deprecated)

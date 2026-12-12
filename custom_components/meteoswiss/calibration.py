@@ -21,6 +21,13 @@ uncorrected.  This holds the local weather, which the station may not
 see, and what the model of the planes misses.  Days without the
 production of every sunny hour, and runs recorded without energy, give
 samples of the station instead.
+
+Snow on the modules lowers the production for a reason the weather
+forecast does not hold.  From a day with snow (measured or forecast, see
+DayRecord.snowy) on, until the system produces again at least
+SNOW_CLEAR_FACTOR of the energy the measured radiation gives, the days
+learn from the station too.  Days without snow always learn from the
+production, also when it is low: that is the local weather.
 """
 
 from __future__ import annotations
@@ -46,6 +53,8 @@ COMPARISON_DAYS = 30
 # Energy expected (Wh) below which no factor is given: night and fog
 # hours alone say little.
 MIN_EXPECTED = 1000.0
+# Plant factor of a day from which the modules are free of snow.
+SNOW_CLEAR_FACTOR = 0.7
 
 
 @dataclass(frozen=True)
@@ -101,6 +110,28 @@ def expected_energy(
     return total
 
 
+def _compare(
+    record: DayRecord, planes: list[PVPlane], latitude: float, longitude: float
+) -> tuple[int, float, float]:
+    """Return the hours, produced and expected energy of a day.
+
+    Only hours with the production and at least MIN_HOUR_VALUES
+    measurements count.
+    """
+    hours = 0
+    produced = expected = 0.0
+    for start, energy in record.production.items():
+        values = record.measured.get(start)
+        if values is None or values[1] < MIN_HOUR_VALUES:
+            continue
+        produced += energy
+        expected += expected_energy(
+            planes, values[0] / values[1], start, latitude, longitude
+        )
+        hours += 1
+    return hours, produced, expected
+
+
 def plant_comparison(
     records: Iterable[DayRecord],
     planes: Mapping[str, PVPlane] | Iterable[PVPlane],
@@ -121,17 +152,43 @@ def plant_comparison(
     for record in records:
         if not first <= record.day < today or not plane_list:
             continue
-        for start, energy in record.production.items():
-            values = record.measured.get(start)
-            if values is None or values[1] < MIN_HOUR_VALUES:
-                continue
-            produced += energy
-            expected += expected_energy(
-                plane_list, values[0] / values[1], start, latitude, longitude
-            )
-            hours += 1
+        day_hours, day_produced, day_expected = _compare(
+            record, plane_list, latitude, longitude
+        )
+        if day_hours:
             days.add(record.day)
+        hours += day_hours
+        produced += day_produced
+        expected += day_expected
     return PlantComparison(len(days), hours, round(produced, 1), round(expected, 1))
+
+
+def day_factor(record: DayRecord, plant: Plant) -> float | None:
+    """Return the plant factor of a day, None with too little expected."""
+    hours, produced, expected = _compare(
+        record, list(plant.planes), plant.latitude, plant.longitude
+    )
+    return PlantComparison(1, hours, produced, expected).factor
+
+
+def snow_days(records: Iterable[DayRecord], plant: Plant) -> set[date]:
+    """Return the days snow may have lowered the production on.
+
+    A day is covered when snow fell on it or the day before, or the day
+    before was covered; a covered day counts unless its plant factor
+    shows the modules free (SNOW_CLEAR_FACTOR).
+    """
+    result: set[date] = set()
+    covered = snowed = False
+    for record in sorted(records, key=lambda r: r.day):
+        snowy = record.snowy()
+        if snowy or snowed or covered:
+            factor = day_factor(record, plant)
+            covered = factor is None or factor < SNOW_CLEAR_FACTOR
+            if covered:
+                result.add(record.day)
+        snowed = snowy
+    return result
 
 
 def produced_total(record: DayRecord) -> float | None:
@@ -178,12 +235,16 @@ def learning_samples(
     """Return the samples the correction learns from.
 
     With a plant, a lead's sample of a day with every sunny hour produced
-    compares the production with the energy forecast; else, or for runs
-    recorded without energy, the measured with the forecast radiation.
+    compares the production with the energy forecast; else, for runs
+    recorded without energy, and on days of snow (snow_days), the
+    measured with the forecast radiation.
     """
     result: list[Sample] = []
-    for record in records:
-        produced = produced_total(record) if plant and plant.planes else None
+    record_list = list(records)
+    learn = plant is not None and bool(plant.planes)
+    snow = snow_days(record_list, plant) if plant and learn else set()
+    for record in record_list:
+        produced = produced_total(record) if learn and record.day not in snow else None
         measured = record.measured_total()
         for lead in record.lead_forecasts(zone):
             if produced is not None and lead.energy:

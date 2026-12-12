@@ -28,7 +28,7 @@ waits until that library version is on PyPI.
 | `solar.py` | position of the sun and PV yield of an hour; pure functions, no Home Assistant |
 | `solar_coordinator.py` | solar forecast of an entry: new runs, checksums, stored forecast with 30 days of history, energy of the planes, repair issues |
 | `correction.py` | correction of the PV forecast by the weather situation (beta): day records, runs and their leads, weather classes, weighted quantiles; pure functions, no Home Assistant |
-| `calibration.py` | comparison of the production with the energy expected from the measured radiation (plant factor, beta); pure functions, no Home Assistant |
+| `calibration.py` | comparison of the production with the energy expected from the measured radiation (plant factor, beta); samples of the correction from the production, days of snow; pure functions, no Home Assistant |
 | `solar_history.py` | records of the correction, one store per year, ten years |
 | `solar_sensor.py` | sensors of the solar forecast device and of each PV plane |
 | `energy.py` | forecast production of the energy dashboard |
