@@ -436,6 +436,7 @@ minutes keep it until it is changed.
 | Forecast shown while it cannot be updated | up to 3 hours |
 | Measurement files shared between entries | for 60 seconds |
 | Station list kept | for one day |
+| Detailed forecast (hourly conditions) kept | for 30 minutes |
 | Station without data, or postal code without forecast, before a repair issue | 1 hour |
 | Solar forecast checked for a new run | every 15 minutes, from 10 minutes after the hour after the run shown |
 | Time the downloads of the solar forecast may take | 180 seconds per update |
@@ -467,7 +468,7 @@ real-time station:
 
 | Device | Entities |
 |---|---|
-| Forecast (named after the forecast name) | `weather.<forecast name>`: current condition, daily and hourly forecasts |
+| Forecast (named after the forecast name) | `weather.<forecast name>`: current condition, daily and hourly forecasts; hourly forecasts have the condition and the probability of precipitation of each three hours |
 | Weather station (named after the real-time name) | 12 sensors: temperature, 10 minute rain, 10 minute sun, sun irradiation, humidity, dew point, wind direction, wind speed, wind speed max, pressure, pressure QFF, pressure QNH |
 | Precipitation station | the same 12 sensors; stations of the precipitation network only measure rain, so their other 11 sensors are disabled when they are created (you can enable them) |
 

@@ -39,6 +39,10 @@ forecast or a PV plane is added.
   diagnostics export the records.
 - Optional sensor of the produced energy, recorded per hour for a later
   calibration of the PV system.
+- Hourly forecasts have a condition, so cards show their symbols, and the
+  probability of precipitation, both for each three hours.  They come
+  from the detailed forecast of the MeteoSwiss app, which is only
+  downloaded when an hourly forecast is shown, and kept for 30 minutes.
 
 ### Changed
 - Only the rows of the forecast point are read from the files of the
