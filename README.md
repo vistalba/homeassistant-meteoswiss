@@ -271,7 +271,10 @@ plane: the direct part on the tilted modules, the diffuse light, and
 of the diffuse light comes from the bright ring around the sun; it
 falls on the modules like the direct part, the rest from the sky they
 see (Hay and Davies).  This matters for steep modules and a low winter
-sun; a flat roof gets nearly the same as from an even sky.  The energy of
+sun; a flat roof gets nearly the same as from an even sky.  The module
+glass reflects some of the light, more of what falls in flat: of a low
+sun, on planes facing away from it, and of the sky and the ground
+(Martin and Ruiz); about 2 to 5 % of a winter day.  The energy of
 an hour is the peak power × that radiation / 1000 W/m² × the performance
 ratio, at most the peak power.
 

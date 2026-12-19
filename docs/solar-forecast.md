@@ -92,7 +92,14 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
   the rest from an isotropic sky; ground reflection with an albedo of
   0.2.  The isotropic model of 1.7.0b7 and before gave clear winter days
   at 40° tilt about 12 % too little (recorded plant factors of 1.21 to
-  1.23 against 1.07 to 1.09 with Hay and Davies).  Below 3° of elevation all radiation counts as diffuse,
+  1.23 against 1.07 to 1.09 with Hay and Davies).  Reflection of the
+  module glass (incidence angle modifier of Martin and Ruiz, angular
+  loss coefficient 0.16): the direct and the circumsolar light by their
+  angle of incidence, the isotropic sky and the ground by the tilt
+  (Martin and Ruiz's approximation, as pvlib's `martin_ruiz_diffuse`);
+  relative to light falling in straight, for which the peak power is
+  rated.  It lowers the expected energy of the recorded December days by
+  2 to 5 % (clear days: plant factor 1.09 to 1.11).  Below 3° of elevation all radiation counts as diffuse,
   so a small error is not divided by a tiny sine.  Missing diffuse
   radiation counts the global radiation as diffuse.
 * Energy of an hour: peak power × irradiance / 1000 W/m² × performance
@@ -265,9 +272,6 @@ separately.
 Improvements of the PV model, to be checked one by one against recorded
 days (the plant factor of clear days should come near 1):
 
-* Reflection of the module glass at flat angles of incidence (incidence
-  angle modifier, Martin and Ruiz): less light at a low sun and on
-  planes facing away.
 * Cell temperature with the wind (Faiman) instead of NOCT without wind.
 * A factor per position of the sun (azimuth and elevation in steps),
   learned hour by hour from the production: shade of trees, houses and

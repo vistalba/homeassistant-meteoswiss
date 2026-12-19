@@ -61,6 +61,11 @@ forecast or a PV plane is added.
   direct light.  Clear winter days on steep planes are forecast about
   12 % higher, planes facing away from the sun a little lower;
   overcast days and horizontal planes stay the same.
+- The PV forecast counts the light the module glass reflects (Martin
+  and Ruiz): little of the light that falls in straight, a third at 80°
+  from the plane's normal, about 5 % of the diffuse light.  The
+  forecast of a winter day is about 2 to 5 % lower, of a low sun on a
+  plane facing away more; the plant factor rises accordingly.
 - Hourly forecasts have a condition, so cards show their symbols, and the
   probability of precipitation, both for each three hours.  They come
   from the detailed forecast of the MeteoSwiss app, which is only

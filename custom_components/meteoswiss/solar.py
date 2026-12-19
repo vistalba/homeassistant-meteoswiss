@@ -16,6 +16,12 @@ array) is the sum of three parts, with the sun at the middle of the hour:
   this is the isotropic sky of Liu and Jordan;
 - reflected: the global radiation reflected by the ground (albedo 0.2).
 
+The module glass reflects more of the light that falls in flat (Martin and
+Ruiz, angular loss coefficient 0.16): the direct and the circumsolar light
+by their angle of incidence, the light of the sky and of the ground by
+the tilt.  Relative to light falling in straight, for which the peak
+power is rated.
+
 The energy of an hour is peak power × irradiance / 1000 W/m² ×
 performance ratio × correction factor, optionally with the loss of hot
 cells, and never more than the peak power for an hour.
@@ -40,6 +46,8 @@ MAX_DIRECT_NORMAL = 1100.0
 NOCT = 45.0
 TEMPERATURE_COEFFICIENT = -0.004
 STANDARD_IRRADIANCE = 1000.0
+# Angular loss coefficient of Martin and Ruiz, for glass of usual modules.
+ANGULAR_LOSS = 0.16
 SOLAR_CONSTANT = 1361.0  # W/m²
 
 
@@ -136,21 +144,60 @@ def plane_irradiance(
         return 0.0
     diffuse = min(max(diffuse_radiation, 0.0), global_radiation)
     cos_tilt = math.cos(math.radians(tilt))
-    reflected = global_radiation * ALBEDO * (1 - cos_tilt) / 2
+    sky_loss, ground_loss = diffuse_angular_losses(tilt)
+    reflected = global_radiation * ALBEDO * (1 - cos_tilt) / 2 * ground_loss
     if elevation < MIN_ELEVATION:
-        return global_radiation * (1 + cos_tilt) / 2 + reflected
+        return global_radiation * (1 + cos_tilt) / 2 * sky_loss + reflected
     sin_elevation = math.sin(math.radians(elevation))
     direct_normal = min((global_radiation - diffuse) / sin_elevation, MAX_DIRECT_NORMAL)
     cos_incidence = sin_elevation * cos_tilt + math.cos(
         math.radians(elevation)
     ) * math.sin(math.radians(tilt)) * math.cos(math.radians(sun_azimuth - azimuth))
-    direct = direct_normal * max(0.0, cos_incidence)
+    beam_loss = angular_loss(cos_incidence)
+    direct = direct_normal * max(0.0, cos_incidence) * beam_loss
     # Hay and Davies: the anisotropy index is the share of the diffuse
     # radiation that comes from the sun's direction.
     anisotropy = min(max(direct_normal / outside_radiation(day_of_year), 0.0), 1.0)
     beam_ratio = max(0.0, cos_incidence) / sin_elevation
-    sky = anisotropy * beam_ratio + (1 - anisotropy) * (1 + cos_tilt) / 2
+    sky = (
+        anisotropy * beam_ratio * beam_loss
+        + (1 - anisotropy) * (1 + cos_tilt) / 2 * sky_loss
+    )
     return direct + diffuse * sky + reflected
+
+
+def angular_loss(cos_incidence: float) -> float:
+    """Return the share of direct light the glass lets through (Martin and Ruiz).
+
+    1 for light falling in straight, 0 for light along the glass or from
+    behind.
+    """
+    if cos_incidence <= 0:
+        return 0.0
+    return (1 - math.exp(-cos_incidence / ANGULAR_LOSS)) / (
+        1 - math.exp(-1 / ANGULAR_LOSS)
+    )
+
+
+def diffuse_angular_losses(tilt: float) -> tuple[float, float]:
+    """Return the share of the light of the sky and of the ground let through.
+
+    Martin and Ruiz's approximation for an isotropic sky and ground seen by
+    a plane of this tilt.  A horizontal plane sees no ground: 1.
+    """
+    beta = math.radians(min(max(tilt, 0.0), 180.0))
+    first = 4 / (3 * math.pi)
+    second = ANGULAR_LOSS / 2 - 0.154
+
+    def loss(term: float) -> float:
+        return 1 - math.exp(-(first + second * term) * term / ANGULAR_LOSS)
+
+    sin_beta = math.sin(beta)
+    sky = loss(sin_beta + (math.pi - beta - sin_beta) / (1 + math.cos(beta)))
+    if beta < 1e-6:
+        return sky, 1.0
+    ground = loss(sin_beta + (beta - sin_beta) / (1 - math.cos(beta)))
+    return sky, ground
 
 
 def hour_energy(
