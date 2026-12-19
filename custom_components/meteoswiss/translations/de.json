@@ -229,7 +229,9 @@
                         "correction": "Korrektur nach Wetterlage (Beta)",
                         "production_sensor": "Produzierte Energie (optional)",
                         "snow_clear_power": "Schnee weg ab (% der Spitzenleistung)",
-                        "dashboard_days": "Vergangene Tage im Energie-Dashboard"
+                        "dashboard_days": "Vergangene Tage im Energie-Dashboard",
+                        "dashboard_forecast_day": "Dashboard-Prognose gespeichert am",
+                        "dashboard_forecast_time": "Dashboard-Prognose gespeichert um"
                     },
                     "data_description": {
                         "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
@@ -237,7 +239,9 @@
                         "correction": "Korrigiert die Ertragsprognose mit den Fehlern früherer Prognosen, nach Wetterlage und Jahreszeit: deiner Produktion, wenn du ihren Sensor wählst, sonst an der Wetterstation dieses Eintrags. Braucht einige Wochen Aufzeichnung; bis dahin bleibt die Prognose fast unkorrigiert. Siehe README.",
                         "production_sensor": "Energiezähler deiner PV-Anlage (kWh), stündlich aufgezeichnet. Die Korrektur lernt dann aus deiner Produktion statt aus der Wetterstation; sie wird zudem mit der gemessenen Strahlung verglichen.",
                         "snow_clear_power": "Mit dem Sensor der produzierten Energie: Eine Stunde, in der deine Anlage mindestens diesen Anteil ihrer Spitzenleistung bringt, zeigt die Module schneefrei. Tage mit Schnee auf den Modulen lernen aus der Wetterstation.",
-                        "dashboard_days": "Das Energie-Dashboard zeigt so viele vergangene Tage mit der Prognose vom Vorabend, damit du siehst, wie gut sie zur Produktion passte; 0 zeigt nur heute. Braucht die Aufzeichnungen der Korrektur (eine Wetterstation)."
+                        "dashboard_days": "Das Energie-Dashboard zeigt so viele vergangene Tage mit der für sie gespeicherten Prognose (siehe unten), unverändert, damit du siehst, wie gut sie zur Produktion passte; 0 zeigt nur heute. Braucht die Aufzeichnungen der Korrektur (eine Wetterstation).",
+                        "dashboard_forecast_day": "Das Energie-Dashboard zeigt für jeden Tag die Prognose, wie sie zu dieser Zeit war: am Vortag (um zu sehen, wie gut die Prognose passte, mit der du geplant hast) oder am Tag selbst. Bis dahin zeigt heute die aktuelle Prognose.",
+                        "dashboard_forecast_time": "Lokale Zeit; die Prognose wird innerhalb von 15 Minuten danach gespeichert."
                     }
                 },
                 "reconfigure": {
@@ -249,7 +253,9 @@
                         "correction": "Korrektur nach Wetterlage (Beta)",
                         "production_sensor": "Produzierte Energie (optional)",
                         "snow_clear_power": "Schnee weg ab (% der Spitzenleistung)",
-                        "dashboard_days": "Vergangene Tage im Energie-Dashboard"
+                        "dashboard_days": "Vergangene Tage im Energie-Dashboard",
+                        "dashboard_forecast_day": "Dashboard-Prognose gespeichert am",
+                        "dashboard_forecast_time": "Dashboard-Prognose gespeichert um"
                     },
                     "data_description": {
                         "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
@@ -257,14 +263,17 @@
                         "correction": "Korrigiert die Ertragsprognose mit den Fehlern früherer Prognosen, nach Wetterlage und Jahreszeit: deiner Produktion, wenn du ihren Sensor wählst, sonst an der Wetterstation dieses Eintrags. Braucht einige Wochen Aufzeichnung; bis dahin bleibt die Prognose fast unkorrigiert. Siehe README.",
                         "production_sensor": "Energiezähler deiner PV-Anlage (kWh), stündlich aufgezeichnet. Die Korrektur lernt dann aus deiner Produktion statt aus der Wetterstation; sie wird zudem mit der gemessenen Strahlung verglichen.",
                         "snow_clear_power": "Mit dem Sensor der produzierten Energie: Eine Stunde, in der deine Anlage mindestens diesen Anteil ihrer Spitzenleistung bringt, zeigt die Module schneefrei. Tage mit Schnee auf den Modulen lernen aus der Wetterstation.",
-                        "dashboard_days": "Das Energie-Dashboard zeigt so viele vergangene Tage mit der Prognose vom Vorabend, damit du siehst, wie gut sie zur Produktion passte; 0 zeigt nur heute. Braucht die Aufzeichnungen der Korrektur (eine Wetterstation)."
+                        "dashboard_days": "Das Energie-Dashboard zeigt so viele vergangene Tage mit der für sie gespeicherten Prognose (siehe unten), unverändert, damit du siehst, wie gut sie zur Produktion passte; 0 zeigt nur heute. Braucht die Aufzeichnungen der Korrektur (eine Wetterstation).",
+                        "dashboard_forecast_day": "Das Energie-Dashboard zeigt für jeden Tag die Prognose, wie sie zu dieser Zeit war: am Vortag (um zu sehen, wie gut die Prognose passte, mit der du geplant hast) oder am Tag selbst. Bis dahin zeigt heute die aktuelle Prognose.",
+                        "dashboard_forecast_time": "Lokale Zeit; die Prognose wird innerhalb von 15 Minuten danach gespeichert."
                     }
                 }
             },
             "error": {
                 "empty_name": "Der Name ist leer",
                 "snow_clear_power_out_of_range": "Die Leistung, ab der der Schnee weg ist, muss zwischen {min_snow_clear_power} und {max_snow_clear_power} % liegen",
-                "dashboard_days_out_of_range": "Die Tage im Energie-Dashboard müssen eine ganze Zahl zwischen {min_dashboard_days} und {max_dashboard_days} sein"
+                "dashboard_days_out_of_range": "Die Tage im Energie-Dashboard müssen eine ganze Zahl zwischen {min_dashboard_days} und {max_dashboard_days} sein",
+                "invalid_time": "Gib eine Zeit als HH:MM ein"
             },
             "abort": {
                 "already_configured": "Dieser Eintrag hat bereits eine Solarprognose",
@@ -331,6 +340,12 @@
                 "expected": "Erwartet (Median)",
                 "cautious": "Vorsichtig (30-%-Quantil)",
                 "pessimistic": "Pessimistisch (10-%-Quantil)"
+            }
+        },
+        "dashboard_forecast_day": {
+            "options": {
+                "day_before": "Am Vortag",
+                "same_day": "Am Tag selbst"
             }
         }
     }

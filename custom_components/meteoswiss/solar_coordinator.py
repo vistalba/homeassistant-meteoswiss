@@ -44,6 +44,8 @@ from .const import (
     CONF_AZIMUTH,
     CONF_CORRECTION,
     CONF_DASHBOARD_DAYS,
+    CONF_DASHBOARD_FORECAST_DAY,
+    CONF_DASHBOARD_FORECAST_TIME,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
     CONF_PRODUCTION_SENSOR,
@@ -51,23 +53,28 @@ from .const import (
     CONF_SOLAR_POINT,
     CONF_TEMPERATURE_CORRECTION,
     CONF_TILT,
+    DASHBOARD_DAY_BEFORE,
     DEFAULT_DASHBOARD_DAYS,
+    DEFAULT_DASHBOARD_FORECAST_DAY,
+    DEFAULT_DASHBOARD_FORECAST_TIME,
     DEFAULT_SNOW_CLEAR_POWER,
     DOMAIN,
     SUBENTRY_PV_PLANE,
     SUBENTRY_SOLAR,
+    dashboard_time,
 )
 from .correction import (
     CORRECTION_OFF,
     DEFAULT_CORRECTION,
-    PROFILE_EVENING,
     RECORD_HOURS,
     SNOW_MAX_TEMPERATURE,
+    DashboardForecast,
     Factor,
     RunRecord,
     Sample,
     Snapshot,
     correction_factor,
+    dashboard_due,
     day_forecast,
     day_start,
     due_profile,
@@ -254,6 +261,25 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             if solar
             else DEFAULT_DASHBOARD_DAYS
         )
+        # When the forecast the dashboard shows for a day is taken.
+        self.dashboard_day_before = (
+            solar.data.get(CONF_DASHBOARD_FORECAST_DAY, DEFAULT_DASHBOARD_FORECAST_DAY)
+            if solar
+            else DEFAULT_DASHBOARD_FORECAST_DAY
+        ) == DASHBOARD_DAY_BEFORE
+        try:
+            self.dashboard_time = dashboard_time(
+                str(
+                    solar.data.get(
+                        CONF_DASHBOARD_FORECAST_TIME, DEFAULT_DASHBOARD_FORECAST_TIME
+                    )
+                )
+                if solar
+                else DEFAULT_DASHBOARD_FORECAST_TIME
+            )
+        except ValueError:
+            # Not set through the flow, which checks it.
+            self.dashboard_time = dashboard_time(DEFAULT_DASHBOARD_FORECAST_TIME)
         self.history = SolarHistory(hass, entry.entry_id)
         self._checksums: dict[str, str | None] = {}
         self._failing = False
@@ -528,8 +554,6 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
                 changed = True
             profile = due_profile(day, local_now)
             if profile is not None and profile not in record.profiles:
-                # The dashboard shows the forecast of the evening before.
-                energy = data.total_energy() if profile == PROFILE_EVENING else {}
                 record.profiles[profile] = Snapshot(
                     taken_at=now,
                     run=data.run,
@@ -546,11 +570,20 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
                         for start, hour in hours.items()
                         if hour.low_cloud is not None
                     },
-                    energy={
-                        start: round(value)
-                        for start, value in energy.items()
-                        if start in hours
-                    },
+                )
+                changed = True
+            if (
+                self.planes
+                and record.dashboard is None
+                and dashboard_due(
+                    day, local_now, self.dashboard_day_before, self.dashboard_time
+                )
+            ):
+                energy = data.total_energy()
+                record.dashboard = DashboardForecast(
+                    taken_at=now,
+                    run=data.run,
+                    energy={start: round(energy.get(start, 0.0)) for start in hours},
                 )
                 changed = True
             if changed:

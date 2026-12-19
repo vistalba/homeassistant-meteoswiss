@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -32,6 +32,7 @@ from custom_components.meteoswiss.correction import (
     SNOW_MIN_HOURS,
     SNOW_MIN_PRECIPITATION,
     SUNNY,
+    DashboardForecast,
     DayForecast,
     DayRecord,
     LeadForecast,
@@ -40,6 +41,7 @@ from custom_components.meteoswiss.correction import (
     Snapshot,
     clear_sky,
     correction_factor,
+    dashboard_due,
     day_forecast,
     day_start,
     due_profile,
@@ -266,9 +268,13 @@ def test_record_round_trip() -> None:
             factor=0.5,
             hours=dict.fromkeys(HOURS, 100.0),
             low_cloud=dict.fromkeys(HOURS, 0.9),
-            energy=dict.fromkeys(HOURS, 2500.0),
         )
     }
+    day.dashboard = DashboardForecast(
+        taken_at=RUN_DAY_BEFORE + timedelta(hours=1),
+        run=RUN_DAY_BEFORE,
+        energy=dict.fromkeys(HOURS, 2500.0),
+    )
     assert DayRecord.from_dict(day.as_dict()) == day
 
 
@@ -288,7 +294,6 @@ def test_stored_record() -> None:
                 factor=0.5,
                 hours={HOURS[0]: 12.0, HOURS[1]: 101.25},
                 low_cloud={HOURS[1]: 0.875},
-                energy={HOURS[0]: 250.04, HOURS[1]: 2101.25},
             )
         },
         measured={
@@ -313,7 +318,6 @@ def test_stored_record() -> None:
                 "factor": 0.5,
                 "radiation": "- 12 101.2",
                 "low_cloud": "- - 0.88",
-                "energy": "- 250 2101",
             }
         },
         "measured": "0 - 612.3",
@@ -325,16 +329,80 @@ def test_stored_record() -> None:
     restored = DayRecord.from_dict(day.as_dict())
     assert restored.measured[HOURS[1]] == [612.3, 5.0]
     assert restored.profiles[PROFILE_MORNING].low_cloud == {HOURS[1]: 0.88}
-    assert restored.profiles[PROFILE_MORNING].energy == {
-        HOURS[0]: 250.0,
-        HOURS[1]: 2101.0,
+    # No dashboard forecast: nothing stored for it.
+    assert restored.dashboard is None
+
+
+def test_stored_dashboard_forecast() -> None:
+    """The energy shown, in whole Wh, as a series of the record."""
+    day = DayRecord(
+        DAY,
+        dashboard=DashboardForecast(
+            taken_at=RUN_DAY_BEFORE + timedelta(minutes=5),
+            run=RUN_DAY_BEFORE,
+            energy={HOURS[0]: 250.4, HOURS[1]: 2101.5},
+        ),
+    )
+    data = day.as_dict()
+    assert data["first"] == HOURS[0].isoformat()
+    assert data["dashboard"] == {
+        "taken_at": (RUN_DAY_BEFORE + timedelta(minutes=5)).isoformat(),
+        "run": RUN_DAY_BEFORE.isoformat(),
+        "energy": "250 2102",
     }
-    # A profile without energy (of 1.7.0b8 and before, or of the morning)
-    # stores none.
-    restored.profiles[PROFILE_MORNING].energy = {}
-    data = restored.as_dict()
-    assert "energy" not in data["profiles"][PROFILE_MORNING]
-    assert DayRecord.from_dict(data).profiles[PROFILE_MORNING].energy == {}
+    restored = DayRecord.from_dict(data)
+    assert restored.dashboard is not None
+    assert restored.dashboard.energy == {HOURS[0]: 250.0, HOURS[1]: 2102.0}
+
+
+def test_dashboard_forecast_of_the_test_build_1_7_0b9() -> None:
+    """1.7.0b9 stored the energy in the profile of the evening."""
+    day = DayRecord(
+        DAY,
+        profiles={
+            PROFILE_EVENING: Snapshot(
+                taken_at=RUN_DAY_BEFORE,
+                run=RUN_DAY_BEFORE,
+                icon=None,
+                day_class=FOG,
+                factor=1.0,
+                hours={HOURS[0]: 12.0, HOURS[1]: 100.0},
+            )
+        },
+    )
+    data = day.as_dict()
+    data["profiles"][PROFILE_EVENING]["energy"] = "300 2000"
+    restored = DayRecord.from_dict(data)
+    assert restored.dashboard == DashboardForecast(
+        taken_at=RUN_DAY_BEFORE,
+        run=RUN_DAY_BEFORE,
+        energy={HOURS[0]: 300.0, HOURS[1]: 2000.0},
+    )
+    # Stored again, it moves to its own place.
+    again = restored.as_dict()
+    assert "energy" not in again["profiles"][PROFILE_EVENING]
+    assert DayRecord.from_dict(again) == restored
+
+
+@pytest.mark.parametrize(
+    ("local_now", "day_before", "due"),
+    [
+        # The day before, from 18:00 on.
+        ("2026-12-04T17:59", True, False),
+        ("2026-12-04T18:00", True, True),
+        ("2026-12-04T23:59", True, True),
+        # Not on the day itself, nor two days before.
+        ("2026-12-05T18:00", True, False),
+        ("2026-12-03T18:00", True, False),
+        # The day itself.
+        ("2026-12-05T17:59", False, False),
+        ("2026-12-05T18:00", False, True),
+        ("2026-12-04T18:00", False, False),
+    ],
+)
+def test_dashboard_due(local_now: str, day_before: bool, due: bool) -> None:
+    now = datetime.fromisoformat(local_now).replace(tzinfo=ZoneInfo("Europe/Zurich"))
+    assert dashboard_due(DAY, now, day_before, time(18, 0)) is due
 
 
 def test_run_with_energy() -> None:

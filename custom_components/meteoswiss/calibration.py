@@ -43,7 +43,6 @@ from .correction import (
     MIN_HOUR_VALUES,
     MORNING,
     PRODUCTION,
-    PROFILE_EVENING,
     STATION,
     DayRecord,
     ForecastError,
@@ -127,23 +126,6 @@ def expected_energy(
         # The plane as configured, without temperature.
         total += hour_energy(plane, irradiance)
     return total
-
-
-def past_forecast(
-    records: Iterable[DayRecord], first: date, last: date
-) -> dict[datetime, float]:
-    """Return the energy in Wh forecast for the planes, by hour, from first to last.
-
-    The forecast of a day is that of the evening before, as it was shown
-    then: the forecast the day was planned with, corrected, with the
-    planes of then.  Days recorded without it are left out.
-    """
-    energy: dict[datetime, float] = {}
-    for record in records:
-        profile = record.profiles.get(PROFILE_EVENING)
-        if first <= record.day <= last and profile is not None:
-            energy |= profile.energy
-    return dict(sorted(energy.items()))
 
 
 def _compare(

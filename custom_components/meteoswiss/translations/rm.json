@@ -229,7 +229,9 @@
                         "correction": "Correctura tenor la situaziun da l'aura (beta)",
                         "production_sensor": "Energia producida (facultativ)",
                         "snow_clear_power": "Naiv davent a partir da (% da la prestaziun maximala)",
-                        "dashboard_days": "Dis passads en il dashboard d'energia"
+                        "dashboard_days": "Dis passads en il dashboard d'energia",
+                        "dashboard_forecast_day": "Prognosa dal dashboard memorisada",
+                        "dashboard_forecast_time": "Prognosa dal dashboard memorisada a las"
                     },
                     "data_description": {
                         "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
@@ -237,7 +239,9 @@
                         "correction": "Curregia la prognosa da la producziun cun ils sbagls da prognosas passadas, tenor la situaziun da l'aura e la stagiun: da Vossa producziun sche Vus tschernis ses sensor, uschiglio a la staziun meteorologica da questa endataziun. Basegna intginas emnas da registraziun; fin lura resta la prognosa quasi nuncurregida. Vesair il README.",
                         "production_sensor": "Dumbrader d'energia da Voss implant FV (kWh), registrà mintga ura. La correctura emprenda lura da Vossa producziun empè da la staziun meteorologica; ella vegn era cumparegliada cun la radiaziun mesirada.",
                         "snow_clear_power": "Cun il sensor da l'energia producida: ina ura, en la quala Voss implant porta almain questa part da sia prestaziun maximala, mussa ils moduls libers da naiv. Dis cun naiv sin ils moduls emprendan da la staziun meteorologica.",
-                        "dashboard_days": "Il dashboard d'energia mussa quests dis cun la prognosa da la saira avant, per vesair quant bain ch'ella correspundeva a la producziun; 0 mussa mo oz. Dovra las registraziuns da la correctura (ina staziun meteorologica)."
+                        "dashboard_days": "Il dashboard d'energia mussa quests dis passads cun la prognosa memorisada per els (vesair sutvart), nunmidada, per vesair quant bain ch'ella correspundeva a la producziun; 0 mussa mo oz. Dovra las registraziuns da la correctura (ina staziun meteorologica).",
+                        "dashboard_forecast_day": "Il dashboard d'energia mussa per mintga di la prognosa sco ch'ella era a quest'ura: il di avant (per vesair quant bain che la prognosa, cun la quala Vus avais planisà, correspundeva) u il di sez. Fin lura mussa oz la prognosa actuala.",
+                        "dashboard_forecast_time": "Ura locala; la prognosa vegn memorisada entaifer 15 minutas suenter."
                     }
                 },
                 "reconfigure": {
@@ -249,7 +253,9 @@
                         "correction": "Correctura tenor la situaziun da l'aura (beta)",
                         "production_sensor": "Energia producida (facultativ)",
                         "snow_clear_power": "Naiv davent a partir da (% da la prestaziun maximala)",
-                        "dashboard_days": "Dis passads en il dashboard d'energia"
+                        "dashboard_days": "Dis passads en il dashboard d'energia",
+                        "dashboard_forecast_day": "Prognosa dal dashboard memorisada",
+                        "dashboard_forecast_time": "Prognosa dal dashboard memorisada a las"
                     },
                     "data_description": {
                         "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
@@ -257,14 +263,17 @@
                         "correction": "Curregia la prognosa da la producziun cun ils sbagls da prognosas passadas, tenor la situaziun da l'aura e la stagiun: da Vossa producziun sche Vus tschernis ses sensor, uschiglio a la staziun meteorologica da questa endataziun. Basegna intginas emnas da registraziun; fin lura resta la prognosa quasi nuncurregida. Vesair il README.",
                         "production_sensor": "Dumbrader d'energia da Voss implant FV (kWh), registrà mintga ura. La correctura emprenda lura da Vossa producziun empè da la staziun meteorologica; ella vegn era cumparegliada cun la radiaziun mesirada.",
                         "snow_clear_power": "Cun il sensor da l'energia producida: ina ura, en la quala Voss implant porta almain questa part da sia prestaziun maximala, mussa ils moduls libers da naiv. Dis cun naiv sin ils moduls emprendan da la staziun meteorologica.",
-                        "dashboard_days": "Il dashboard d'energia mussa quests dis cun la prognosa da la saira avant, per vesair quant bain ch'ella correspundeva a la producziun; 0 mussa mo oz. Dovra las registraziuns da la correctura (ina staziun meteorologica)."
+                        "dashboard_days": "Il dashboard d'energia mussa quests dis passads cun la prognosa memorisada per els (vesair sutvart), nunmidada, per vesair quant bain ch'ella correspundeva a la producziun; 0 mussa mo oz. Dovra las registraziuns da la correctura (ina staziun meteorologica).",
+                        "dashboard_forecast_day": "Il dashboard d'energia mussa per mintga di la prognosa sco ch'ella era a quest'ura: il di avant (per vesair quant bain che la prognosa, cun la quala Vus avais planisà, correspundeva) u il di sez. Fin lura mussa oz la prognosa actuala.",
+                        "dashboard_forecast_time": "Ura locala; la prognosa vegn memorisada entaifer 15 minutas suenter."
                     }
                 }
             },
             "error": {
                 "empty_name": "Il num è vid",
                 "snow_clear_power_out_of_range": "La prestaziun che termina la naiv sto esser tranter {min_snow_clear_power} e {max_snow_clear_power} %",
-                "dashboard_days_out_of_range": "Ils dis en il dashboard d'energia ston esser in dumber entir tranter {min_dashboard_days} e {max_dashboard_days}"
+                "dashboard_days_out_of_range": "Ils dis en il dashboard d'energia ston esser in dumber entir tranter {min_dashboard_days} e {max_dashboard_days}",
+                "invalid_time": "Endatai in'ura en il format HH:MM"
             },
             "abort": {
                 "already_configured": "Questa endataziun ha gia ina prognosa solara",
@@ -331,6 +340,12 @@
                 "expected": "Spetgà (median)",
                 "cautious": "Precaut (quantil 30 %)",
                 "pessimistic": "Pessimistic (quantil 10 %)"
+            }
+        },
+        "dashboard_forecast_day": {
+            "options": {
+                "day_before": "Il di avant",
+                "same_day": "Il di sez"
             }
         }
     }

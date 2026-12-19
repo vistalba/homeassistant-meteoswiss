@@ -229,7 +229,9 @@
                         "correction": "Correction selon la situation météo (bêta)",
                         "production_sensor": "Énergie produite (facultatif)",
                         "snow_clear_power": "Neige partie dès (% de la puissance crête)",
-                        "dashboard_days": "Jours passés dans le tableau de bord énergie"
+                        "dashboard_days": "Jours passés dans le tableau de bord énergie",
+                        "dashboard_forecast_day": "Prévision du tableau de bord enregistrée",
+                        "dashboard_forecast_time": "Prévision du tableau de bord enregistrée à"
                     },
                     "data_description": {
                         "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
@@ -237,7 +239,9 @@
                         "correction": "Corrige la prévision de production avec les erreurs des prévisions passées, selon la situation météo et la saison : de votre production si vous choisissez son capteur, sinon à la station météo de cette entrée. Nécessite quelques semaines d'enregistrement ; d'ici là, la prévision reste presque non corrigée. Voir le README.",
                         "production_sensor": "Compteur d'énergie de votre installation PV (kWh), enregistré chaque heure. La correction apprend alors de votre production au lieu de la station météo ; elle est aussi comparée au rayonnement mesuré.",
                         "snow_clear_power": "Avec le capteur de l'énergie produite : une heure où votre installation fournit au moins cette part de sa puissance crête montre les modules libres de neige. Les jours où la neige couvre les modules apprennent de la station météo.",
-                        "dashboard_days": "Le tableau de bord énergie montre ces jours avec la prévision de la veille au soir, pour voir si elle correspondait à la production ; 0 ne montre qu'aujourd'hui. Nécessite les enregistrements de la correction (une station météo)."
+                        "dashboard_days": "Le tableau de bord énergie montre ces jours passés avec la prévision enregistrée pour eux (voir ci-dessous), inchangée, pour voir si elle correspondait à la production ; 0 ne montre qu'aujourd'hui. Nécessite les enregistrements de la correction (une station météo).",
+                        "dashboard_forecast_day": "Le tableau de bord énergie montre pour chaque jour la prévision telle qu'elle était à cette heure : la veille (pour voir si la prévision avec laquelle vous avez planifié correspondait) ou le jour même. D'ici là, aujourd'hui montre la prévision actuelle.",
+                        "dashboard_forecast_time": "Heure locale ; la prévision est enregistrée dans les 15 minutes qui suivent."
                     }
                 },
                 "reconfigure": {
@@ -249,7 +253,9 @@
                         "correction": "Correction selon la situation météo (bêta)",
                         "production_sensor": "Énergie produite (facultatif)",
                         "snow_clear_power": "Neige partie dès (% de la puissance crête)",
-                        "dashboard_days": "Jours passés dans le tableau de bord énergie"
+                        "dashboard_days": "Jours passés dans le tableau de bord énergie",
+                        "dashboard_forecast_day": "Prévision du tableau de bord enregistrée",
+                        "dashboard_forecast_time": "Prévision du tableau de bord enregistrée à"
                     },
                     "data_description": {
                         "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
@@ -257,14 +263,17 @@
                         "correction": "Corrige la prévision de production avec les erreurs des prévisions passées, selon la situation météo et la saison : de votre production si vous choisissez son capteur, sinon à la station météo de cette entrée. Nécessite quelques semaines d'enregistrement ; d'ici là, la prévision reste presque non corrigée. Voir le README.",
                         "production_sensor": "Compteur d'énergie de votre installation PV (kWh), enregistré chaque heure. La correction apprend alors de votre production au lieu de la station météo ; elle est aussi comparée au rayonnement mesuré.",
                         "snow_clear_power": "Avec le capteur de l'énergie produite : une heure où votre installation fournit au moins cette part de sa puissance crête montre les modules libres de neige. Les jours où la neige couvre les modules apprennent de la station météo.",
-                        "dashboard_days": "Le tableau de bord énergie montre ces jours avec la prévision de la veille au soir, pour voir si elle correspondait à la production ; 0 ne montre qu'aujourd'hui. Nécessite les enregistrements de la correction (une station météo)."
+                        "dashboard_days": "Le tableau de bord énergie montre ces jours passés avec la prévision enregistrée pour eux (voir ci-dessous), inchangée, pour voir si elle correspondait à la production ; 0 ne montre qu'aujourd'hui. Nécessite les enregistrements de la correction (une station météo).",
+                        "dashboard_forecast_day": "Le tableau de bord énergie montre pour chaque jour la prévision telle qu'elle était à cette heure : la veille (pour voir si la prévision avec laquelle vous avez planifié correspondait) ou le jour même. D'ici là, aujourd'hui montre la prévision actuelle.",
+                        "dashboard_forecast_time": "Heure locale ; la prévision est enregistrée dans les 15 minutes qui suivent."
                     }
                 }
             },
             "error": {
                 "empty_name": "Le nom est vide",
                 "snow_clear_power_out_of_range": "La puissance qui met fin à la neige doit être entre {min_snow_clear_power} et {max_snow_clear_power} %",
-                "dashboard_days_out_of_range": "Les jours dans le tableau de bord énergie doivent être un nombre entier entre {min_dashboard_days} et {max_dashboard_days}"
+                "dashboard_days_out_of_range": "Les jours dans le tableau de bord énergie doivent être un nombre entier entre {min_dashboard_days} et {max_dashboard_days}",
+                "invalid_time": "Saisissez une heure au format HH:MM"
             },
             "abort": {
                 "already_configured": "Cette entrée a déjà une prévision solaire",
@@ -331,6 +340,12 @@
                 "expected": "Attendue (médiane)",
                 "cautious": "Prudente (quantile 30 %)",
                 "pessimistic": "Pessimiste (quantile 10 %)"
+            }
+        },
+        "dashboard_forecast_day": {
+            "options": {
+                "day_before": "La veille",
+                "same_day": "Le jour même"
             }
         }
     }

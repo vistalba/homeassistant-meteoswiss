@@ -30,8 +30,9 @@ of an existing entry:
 * `solar_forecast` (at most one per entry): name and forecast point,
   *Auto* or a point within 30 km (FR-3.1.2); the correction by the
   weather situation (beta), the optional sensor of the produced energy,
-  the power that ends a snow cover (`snow_clear_power`) and the days
-  before today in the energy dashboard (`dashboard_days`).
+  the power that ends a snow cover (`snow_clear_power`), the days
+  before today in the energy dashboard (`dashboard_days`) and when its
+  forecast is taken (`dashboard_forecast_day`, `dashboard_forecast_time`).
 * `pv_plane` (at most four): name, peak power, tilt, azimuth,
   performance ratio, temperature correction (FR-3.4.1).
 
@@ -122,16 +123,21 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
 ## Energy dashboard
 
 `energy.py` gives the energy of all planes of an entry per hour, in Wh,
-from local midnight on (FR-3.5.4), without network access.  The days
-before, up to the setting *Days in the energy dashboard* (`dashboard_days`,
-0 to 30, default 7), come from the records: the energy of all planes the
-evening profile stored, as it was shown then, corrected
-(`Snapshot.energy`, `calibration.past_forecast`).  Nothing is computed
-again: days recorded without it (1.7.0b8 and before, or without planes)
-show no forecast.  The dashboard shows forecast hours of any period,
-so it compares past days too.  An outdated forecast leaves only the past
-days.  It gives nothing for an entry without planes, without data, or
-not loaded.
+without network access.  A day shows its dashboard forecast
+(`DayRecord.dashboard`): the energy of all planes as the sensors showed
+it, corrected, in whole Wh, taken by `_record_forecasts` at the set time
+(`dashboard_forecast_day`: the day before or the day itself;
+`dashboard_forecast_time`, HH:MM, default 18:00 of the day before; at
+the first update from then on that date, within 15 minutes; only with
+planes and records).  Nothing is computed again.  Today and the days
+before, up to *Days in the energy dashboard* (`dashboard_days`, 0 to 30,
+default 7), show it; today without it, and the days ahead, show the
+current forecast from local midnight on (FR-3.5.4).  The dashboard
+shows forecast hours of any period, so it compares past days too.  An
+outdated forecast leaves only the days taken.  It gives nothing for an
+entry without planes, without data, or not loaded.  The test build
+1.7.0b9 stored the energy in the evening profile; it is read as the
+dashboard forecast.
 
 ## Correction by the weather situation (beta)
 
@@ -165,7 +171,7 @@ separately.
   as series (one string from the record's first hour, `-` for none),
   runs and leads as one string each; a year takes at most 1.1 megabytes
   (`test_a_year_of_records_takes_at_most_1_1_megabytes`), of which the
-  energy of the evening profile, in whole Wh, takes about 45 kB.  Records of 1.7.0b2
+  dashboard forecast, in whole Wh, takes about 45 kB.  Records of 1.7.0b2
   (profiles only) get their runs and sunny hours from the profiles.
 * The low cloud cover (`nprolohs`) and the three-hour weather symbol
   (`jww003i0`) of the point are downloaded with the radiation once the
