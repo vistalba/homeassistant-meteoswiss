@@ -76,7 +76,6 @@ RECORD_HOURS = 48
 # (late after a restart): the evening before and the morning.
 PROFILE_EVENING = "ahead"  # The name 1.7.0b2 stored it under.
 PROFILE_MORNING = "morning"
-PROFILES = (PROFILE_EVENING, PROFILE_MORNING)
 EVENING_HOURS = (18, 24)
 MORNING_HOURS = (7, 9)
 
@@ -633,28 +632,6 @@ class Sample:
     def ratio(self) -> float:
         """Return measured / forecast."""
         return self.measured / self.forecast
-
-
-def samples(records: Iterable[DayRecord], zone: tzinfo) -> list[Sample]:
-    """Return the samples of the complete days of the records."""
-    result: list[Sample] = []
-    for record in records:
-        measured = record.measured_total()
-        if measured is None:
-            continue
-        for lead in record.lead_forecasts(zone):
-            result.append(
-                Sample(
-                    record.day,
-                    lead.lead,
-                    lead.forecast.day_class,
-                    lead.forecast.total,
-                    measured,
-                    lead.factor,
-                    lead.share,
-                )
-            )
-    return result
 
 
 def weight(sample_day: date, day: date, today: date) -> float:

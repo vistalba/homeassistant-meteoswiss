@@ -28,7 +28,10 @@ The FSD left open where the settings live.  They are config subentries
 of an existing entry:
 
 * `solar_forecast` (at most one per entry): name and forecast point,
-  *Auto* or a point within 30 km (FR-3.1.2).
+  *Auto* or a point within 30 km (FR-3.1.2); the correction by the
+  weather situation (beta), the optional sensor of the produced energy,
+  the power that ends a snow cover (`snow_clear_power`) and the days
+  before today in the energy dashboard (`dashboard_days`).
 * `pv_plane` (at most four): name, peak power, tilt, azimuth,
   performance ratio, temperature correction (FR-3.4.1).
 
@@ -50,9 +53,11 @@ reloads the entry.
    rows of its point, with range requests (FR-3.2.2): usually two small
    requests per file.  Downloads are shared by all entries for 60
    seconds; expired ones are forgotten.
-4. It merges the new hours into the stored ones, drops hours older than
-   30 days (FR-3.6.3), stores the result, and computes the energy of the
-   planes.
+4. It merges the new hours into the stored ones, drops hours before
+   the start of the local day, stores the result, and computes the
+   energy of the planes.  The FSD asked to keep 30 days for a
+   calibration (FR-3.6.3); the records of the correction keep what it
+   needs instead.
 
 At the start of each hour the sensors move to the new hour without a
 download.
@@ -80,25 +85,31 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
 * Position of the sun: NOAA's general solar position equations, at the
   middle of each hour; within 0.5° of astral for the test places.
 * Plane of array: direct normal irradiance (global − diffuse) / sin(h),
-  capped at 1100 W/m²; isotropic diffuse sky; ground reflection with an
-  albedo of 0.2.  Below 3° of elevation all radiation counts as diffuse,
+  capped at 1100 W/m²; diffuse radiation after Hay and Davies: the share
+  direct normal / extraterrestrial normal irradiance (anisotropy index)
+  comes from the sun's direction and is projected like the direct beam,
+  the rest from an isotropic sky; ground reflection with an albedo of
+  0.2.  The isotropic model of 1.7.0b7 and before gave clear winter days
+  at 40° tilt about 12 % too little (recorded plant factors of 1.21 to
+  1.23 against 1.07 to 1.09 with Hay and Davies).  Below 3° of elevation all radiation counts as diffuse,
   so a small error is not divided by a tiny sine.  Missing diffuse
   radiation counts the global radiation as diffuse.
 * Energy of an hour: peak power × irradiance / 1000 W/m² × performance
-  ratio × correction factor, at most the peak power (FR-3.5.1).
+  ratio, at most the peak power (FR-3.5.1).
 * Temperature correction (FR-3.5.2): cell temperature from the air
   temperature with NOCT 45 °C, −0.4 % per kelvin above 25 °C.  The
   temperature file of the local forecasts is sorted by time, not by
   point, so it cannot be read in parts; the hourly temperature of the
   app forecast, which the entry downloads anyway, is used instead.
-* The correction factor of a plane is 1.0 (FR-3.6.3); the correction by
-  the weather situation is applied after the model, see below.
+* A plane has no correction factor of its own (FR-3.6.3): the
+  correction by the weather situation, applied after the model, learns
+  what the model misses from the production (see below).
 
 ## Entities
 
 | Device | Sensors | Notes |
 |---|---|---|
-| Solar forecast | global radiation, diffuse radiation, sunshine duration, irradiation today and tomorrow, forecast run; with planes the energy sensors of all planes | diffuse radiation and sunshine disabled by default; forecast run is diagnostic |
+| Solar forecast | global radiation, diffuse radiation, sunshine duration, irradiation today and tomorrow, forecast run; with planes the energy sensors of all planes; with a weather station forecast correction today and tomorrow, recorded days, forecast error; with a sensor of the production plant factor and energy forecast error | diffuse radiation and sunshine disabled by default; forecast run and the sensors of the correction are diagnostic |
 | PV plane | energy production today, tomorrow, remaining today, this hour, next hour | |
 
 * *Remaining today* counts from the start of the hour in progress.
@@ -111,9 +122,16 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
 ## Energy dashboard
 
 `energy.py` gives the energy of all planes of an entry per hour, in Wh,
-from local midnight on (FR-3.5.4), without network access.  It gives
-nothing for an entry without planes, without data, with an outdated
-forecast, or not loaded.
+from local midnight on (FR-3.5.4), without network access.  The days
+before, up to the setting *Days in the energy dashboard* (`dashboard_days`,
+0 to 30, default 7), come from the records: the profile of the evening
+before, else that of the morning, with the factor applied then
+(`calibration.past_forecast`).  The profile holds the global radiation
+only; the diffuse part follows Erbs, without the loss of hot cells, as
+for the plant factor.  The dashboard shows forecast hours of any period,
+so it compares past days too.  An outdated forecast leaves only the past
+days.  It gives nothing for an entry without planes, without data, or
+not loaded.
 
 ## Correction by the weather situation (beta)
 
@@ -195,26 +213,28 @@ separately.
   holds the local weather (fog at the station and at home differ: in
   December 2026 the plant factor of single days ranged from 0.6 to 1.9)
   and what the plane model misses (about 25 % too low on a clear cold
-  day).  Snow (`calibration.snow_days`): a day is covered when it or the day
-  before had snow (`DayRecord.snowy`), or the day before was covered;
-  it learns from the station unless its plant factor is at least
-  `SNOW_CLEAR_SHARE` (0.5) of the usual one, which also ends the cover.
-  Usual: the median plant factor of the days of the last 30 without
-  snow and not covered, 1 without such days.  Relative, as plant
-  factors of single days ranged from 0.6 to 1.9 at one system; a
-  system set up too high could otherwise never end a cover.  An hour of
-  the setting `snow_clear_power` (5 to 80 %, default 20 %) of the peak
-  power of all planes ends the cover after its day (the day may have
-  begun covered): snow does not allow it, and a south plane gives some
-  60 % on a clear winter noon.  A setting, as partly covered modules may
-  give more at one system than at another.  The
-  hourly production is the mean power of the hour; no power sensor is
-  needed.  A cover ends at the latest `SNOW_MAX_DAYS` (14) after the
-  last snow, so that a long fog without a plant factor (too little
-  expected) does not cover a winter.  Days count by the date.  Without a
-  plant factor (too little expected, no measurement) the cover goes on.
-  The cause (snow) decides, not the effect alone: a poor day without
-  snow is local weather and learned.
+  day).
+* Snow (`calibration.snow_days`) would be learned as a forecast error:
+  a covered day learns from the station instead.  A day is covered when
+  it or the day before had snow (`DayRecord.snowy`), or the day before
+  was covered.  The cause (snow) decides, not the effect alone: a poor
+  day without snow is local weather and learned.  A cover ends:
+  * with a plant factor of the day of at least `SNOW_CLEAR_SHARE` (0.5)
+    of the usual one, the median of the days of the last 30 without
+    snow and not covered (1 without such days); the day itself is then
+    free.  Relative, as plant factors of single days ranged from 0.6
+    to 1.9 at one system, and a system set up too high could otherwise
+    never end a cover;
+  * after a day with an hour of at least the setting `snow_clear_power`
+    (5 to 80 %, default 20 %) of the peak power of all planes; the day
+    itself may have begun covered.  Snow does not allow that power,
+    and a south plane gives some 60 % on a clear winter noon; a
+    setting, as partly covered modules give more at one system than at
+    another.  The hourly production is the mean power of the hour, so
+    no power sensor is needed;
+  * at the latest `SNOW_MAX_DAYS` (14) after the last snow, so that a
+    long fog without a plant factor (too little expected, no
+    measurement) does not cover a winter.  Days count by the date.
 
 ## Privacy and security
 
@@ -231,3 +251,24 @@ separately.
 * Calibration against measured production (FR-3.6.2): not as a factor
   of the plant, but through the correction, which learns from the
   production per weather class and lead.
+
+## Planned
+
+Improvements of the PV model, to be checked one by one against recorded
+days (the plant factor of clear days should come near 1):
+
+* Reflection of the module glass at flat angles of incidence (incidence
+  angle modifier, Martin and Ruiz): less light at a low sun and on
+  planes facing away.
+* Cell temperature with the wind (Faiman) instead of NOCT without wind.
+* A factor per position of the sun (azimuth and elevation in steps),
+  learned hour by hour from the production: shade of trees, houses and
+  chimneys, and what the model of the plant misses otherwise.  Kept
+  apart from the correction by the weather situation, which then learns
+  only the weather.
+* Terrain horizon from the elevation model of swisstopo, read once per
+  place: the direct light counts only while the sun stands above it.
+  Matters in the valleys of the Alps; little on the Plateau.
+* Albedo of snow on the ground (0.6 instead of 0.2).  Needs the snow on
+  the ground for the hours ahead; the measurement files have no snow
+  depth, so this waits for a source.

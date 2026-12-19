@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import statistics
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 
 from .const import DEFAULT_SNOW_CLEAR_POWER
@@ -43,6 +43,8 @@ from .correction import (
     MIN_HOUR_VALUES,
     MORNING,
     PRODUCTION,
+    PROFILE_EVENING,
+    PROFILE_MORNING,
     STATION,
     DayRecord,
     ForecastError,
@@ -115,11 +117,50 @@ def expected_energy(
     total = 0.0
     for plane in planes:
         irradiance = plane_irradiance(
-            global_radiation, diffuse, elevation, sun_azimuth, plane.tilt, plane.azimuth
+            global_radiation,
+            diffuse,
+            elevation,
+            sun_azimuth,
+            plane.tilt,
+            plane.azimuth,
+            start.timetuple().tm_yday,
         )
-        # The plane as configured, without a correction learned from it.
-        total += hour_energy(replace(plane, correction=1.0), irradiance)
+        # The plane as configured, without temperature.
+        total += hour_energy(plane, irradiance)
     return total
+
+
+def past_forecast(
+    records: Iterable[DayRecord],
+    planes: Iterable[PVPlane],
+    latitude: float,
+    longitude: float,
+    first: date,
+    last: date,
+) -> dict[datetime, float]:
+    """Return the energy in Wh the planes were forecast, by hour, from first to last.
+
+    The forecast of a day is that of the evening before, else that of the
+    morning, as recorded, with the factor of the correction applied then:
+    the forecast the day was planned with.  The profiles hold only the
+    global radiation; its diffuse part is estimated, and the energy is
+    without the loss of hot cells, like the expected energy.
+    """
+    planes = list(planes)
+    peak = sum(plane.peak_power for plane in planes) * 1000
+    energy: dict[datetime, float] = {}
+    for record in records:
+        if not first <= record.day <= last:
+            continue
+        profile = record.profiles.get(PROFILE_EVENING) or record.profiles.get(
+            PROFILE_MORNING
+        )
+        if profile is None:
+            continue
+        for start, radiation in profile.hours.items():
+            value = expected_energy(planes, radiation, start, latitude, longitude)
+            energy[start] = min(value * profile.factor, peak)
+    return dict(sorted(energy.items()))
 
 
 def _compare(

@@ -228,6 +228,7 @@ delete it there.
 | Correction by the weather situation (beta) | *Add solar forecast*; *Reconfigure* | *Cautious* | *Off*, *Expected*, *Cautious*, *Pessimistic*; see [below](#forecast-correction-by-the-weather-situation-beta) |
 | Produced energy | *Add solar forecast*; *Reconfigure* | none | optional: an energy sensor (Wh, kWh or MWh) of your PV system; the correction learns from it |
 | Snow gone at | *Add solar forecast*; *Reconfigure* | 20 % | 5 to 80 % of the peak power of the planes; an hour with this mean power ends a snow cover, see [below](#forecast-correction-by-the-weather-situation-beta) |
+| Days in the energy dashboard | *Add solar forecast*; *Reconfigure* | 7 | 0 to 30 days before today, shown with the forecast of the evening before; 0 shows only today, see [Energy dashboard](#energy-dashboard) |
 | PV planes of an entry | | | at most 4 |
 
 The *performance ratio* is the share of the energy that is left after
@@ -243,14 +244,27 @@ on *Forecast production* with the MeteoSwiss entry.  The dashboard shows
 the expected energy of all planes of the entry per hour, from midnight
 on, next to what your system produced.
 
+The days before today show the forecast of the evening before, the one
+you planned the day with: so you see how well the forecast matched the
+production.  The last forecast of a day would match nearly by itself,
+since it already knows most of the day.  *Days in the energy dashboard*
+of the solar forecast sets how many days (7 by default, up to 30).  The
+evening forecast comes from the records of the correction, so it needs a
+weather station; its diffuse part is estimated from the global
+radiation, and the loss of hot cells is left out.
+
 ### How the forecast is computed
 
 MeteoSwiss forecasts the global and the diffuse radiation on a
 horizontal surface, as a mean of each hour, for postal codes, weather
 stations and mountain points.  The integration computes the position of
 the sun in the middle of each hour and from it the radiation on each
-plane: the direct part on the tilted modules, the diffuse sky seen by
-them, and 20 % of the radiation reflected by the ground.  The energy of
+plane: the direct part on the tilted modules, the diffuse light, and
+20 % of the radiation reflected by the ground.  Under a clear sky much
+of the diffuse light comes from the bright ring around the sun; it
+falls on the modules like the direct part, the rest from the sky they
+see (Hay and Davies).  This matters for steep modules and a low winter
+sun; a flat roof gets nearly the same as from an even sky.  The energy of
 an hour is the peak power × that radiation / 1000 W/m² × the performance
 ratio, at most the peak power.
 
@@ -258,7 +272,8 @@ The forecast of a plane is a model: it knows neither shade, snow on the
 modules, nor the limit of your inverter.  Compare it with your
 production on some clear days and adjust the performance ratio.  The
 errors of the weather forecast itself are the task of the correction
-below.
+below; with a sensor of the production it also learns what the model
+misses.
 
 ### Forecast correction by the weather situation (beta)
 
@@ -444,7 +459,8 @@ station, but not your postal code or forecast point.
 
 **Limits.**  The station measures radiation on flat ground at its place;
 if it is far away or at another height, fog there and at your home may
-differ: choose the closest station.  Hours without measurement (Home
+differ: choose the closest station, or choose the sensor of your
+production, which the correction then learns from.  Hours without measurement (Home
 Assistant stopped, an update interval over 30 minutes) leave their day
 out.  Without a sensor of the production the correction is of the
 weather forecast, not of your system.
@@ -495,7 +511,7 @@ minutes keep it until it is changed.
 | Solar forecast checked for a new run | every 15 minutes, from 10 minutes after the hour after the run shown |
 | Time the downloads of the solar forecast may take | 180 seconds per update |
 | Solar forecast shown | until its run is 6 hours old |
-| Past hours of the solar forecast kept | 30 days |
+| Past hours of the solar forecast kept | from the start of the local day |
 | Records of the forecast correction kept | 10 years |
 | Forecasts of a day recorded | each run, from 48 hours before the day until its end |
 | Single forecasts of a day kept | 30 days, then their medians per lead and class |

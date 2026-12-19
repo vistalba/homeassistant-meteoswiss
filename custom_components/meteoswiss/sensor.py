@@ -255,7 +255,6 @@ class MeteoSwissSensor(MeteoSwissEntity, SensorEntity):
         super().__init__(coordinator)
         self.entity_description = description
         self._attr_entity_registry_enabled_default = enabled_default
-        self._station_type = station_type
         self._attr_device_info = station_device(
             integration_id, coordinator, station_type
         )

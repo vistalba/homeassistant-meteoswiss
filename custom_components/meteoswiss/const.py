@@ -17,7 +17,6 @@ CONF_STATION: Final = "station"
 CONF_REAL_TIME_NAME: Final = "real_time_name"
 CONF_PRECIPITATION_STATION: Final = "precipitation_station"
 CONF_REAL_TIME_PRECIPITATION_NAME: Final = "real_time_precipitation_name"
-CONF_FORECASTTYPE: Final = "forecasttype"
 CONF_UPDATE_INTERVAL: Final = "update_interval"
 CONF_MAX_AGE: Final = "max_age"
 CONF_LAT: Final = "latitude"
@@ -70,7 +69,7 @@ CONF_AZIMUTH: Final = "azimuth"
 CONF_PERFORMANCE_RATIO: Final = "performance_ratio"
 CONF_TEMPERATURE_CORRECTION: Final = "temperature_correction"
 # Correction of the forecast by the weather situation (beta), and the
-# optional sensor of the produced energy recorded for a later calibration.
+# optional sensor of the produced energy it then learns from.
 CONF_CORRECTION: Final = "correction"
 CONF_PRODUCTION_SENSOR: Final = "production_sensor"
 # Mean power of an hour, in % of the peak power of the planes, that
@@ -80,6 +79,12 @@ CONF_SNOW_CLEAR_POWER: Final = "snow_clear_power"
 MIN_SNOW_CLEAR_POWER: Final = 5
 MAX_SNOW_CLEAR_POWER: Final = 80
 DEFAULT_SNOW_CLEAR_POWER: Final = 20
+# Days before today the energy dashboard shows with the forecast of the
+# evening before (0: only today).
+CONF_DASHBOARD_DAYS: Final = "dashboard_days"
+MIN_DASHBOARD_DAYS: Final = 0
+MAX_DASHBOARD_DAYS: Final = 30
+DEFAULT_DASHBOARD_DAYS: Final = 7
 
 MIN_PEAK_POWER: Final = 0.1
 MAX_PEAK_POWER: Final = 100.0

@@ -1,8 +1,9 @@
 """Coordinator of the solar forecast of a config entry.
 
 Downloads the radiation forecast of one point of the MeteoSwiss local
-forecasts, keeps the hours of the last 30 days (for a future calibration
-against measured production), and computes the PV yield of the planes.
+forecasts from the start of the local day, computes the PV yield of the
+planes, and records forecasts, measurements and production for the
+correction of the forecast (solar_history.py).
 
 MeteoSwiss publishes a run every hour, a few minutes after the hour, and
 often with the same files as the run before.  The coordinator checks for a
@@ -42,6 +43,7 @@ from .const import (
     AUTOMATIC_POINT,
     CONF_AZIMUTH,
     CONF_CORRECTION,
+    CONF_DASHBOARD_DAYS,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
     CONF_PRODUCTION_SENSOR,
@@ -49,6 +51,7 @@ from .const import (
     CONF_SOLAR_POINT,
     CONF_TEMPERATURE_CORRECTION,
     CONF_TILT,
+    DEFAULT_DASHBOARD_DAYS,
     DEFAULT_SNOW_CLEAR_POWER,
     DOMAIN,
     SUBENTRY_PV_PLANE,
@@ -86,8 +89,6 @@ CHECK_INTERVAL = timedelta(minutes=15)
 PUBLICATION_DELAY = timedelta(minutes=10)
 # A forecast whose run is older is no longer shown.
 FORECAST_MAX_AGE = timedelta(hours=6)
-# Hours of the past kept for a future calibration.
-HISTORY = timedelta(days=30)
 # Time for all downloads of an update: each request has ten seconds, and
 # a binary search in a file may take some fifteen requests.
 SOLAR_UPDATE_TIMEOUT = 180
@@ -245,6 +246,12 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             float(solar.data.get(CONF_SNOW_CLEAR_POWER, DEFAULT_SNOW_CLEAR_POWER))
             if solar
             else DEFAULT_SNOW_CLEAR_POWER
+        )
+        # Days before today the energy dashboard shows (see energy.py).
+        self.dashboard_days = (
+            int(solar.data.get(CONF_DASHBOARD_DAYS, DEFAULT_DASHBOARD_DAYS))
+            if solar
+            else DEFAULT_DASHBOARD_DAYS
         )
         self.history = SolarHistory(hass, entry.entry_id)
         self._checksums: dict[str, str | None] = {}
@@ -696,7 +703,9 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
                 hours.setdefault(end - timedelta(hours=1), [None] * 5)[index] = value
             checksums[parameter] = asset["checksum"]
 
-        oldest = now - HISTORY
+        # The hours of today are needed for the day totals; older ones,
+        # nothing reads: the records keep what the correction needs.
+        oldest = dt_util.as_utc(dt_util.start_of_local_day(dt_util.as_local(now)))
         radiation = {
             start: radiation_of(values)
             for start, values in sorted(hours.items())

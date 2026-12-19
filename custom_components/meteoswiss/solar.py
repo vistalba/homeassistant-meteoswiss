@@ -8,8 +8,12 @@ array) is the sum of three parts, with the sun at the middle of the hour:
 
 - direct: the direct normal irradiance, (global - diffuse) / sin(elevation),
   times the cosine of the angle between sun and module normal;
-- diffuse: the diffuse radiation of the visible part of the sky, with an
-  isotropic sky (Liu and Jordan);
+- diffuse: the diffuse radiation after Hay and Davies: the bright ring
+  around the sun (circumsolar) comes from the sun's direction and is
+  projected like the direct beam; the rest comes from the visible part of
+  an isotropic sky.  The share of the ring is the direct normal irradiance
+  against that outside the atmosphere: none under an overcast sky, where
+  this is the isotropic sky of Liu and Jordan;
 - reflected: the global radiation reflected by the ground (albedo 0.2).
 
 The energy of an hour is peak power × irradiance / 1000 W/m² ×
@@ -36,6 +40,7 @@ MAX_DIRECT_NORMAL = 1100.0
 NOCT = 45.0
 TEMPERATURE_COEFFICIENT = -0.004
 STANDARD_IRRADIANCE = 1000.0
+SOLAR_CONSTANT = 1361.0  # W/m²
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -47,8 +52,6 @@ class PVPlane:
     azimuth: float  # Degrees from north, clockwise: 180 is south.
     performance_ratio: float
     temperature_correction: bool = False
-    # Factor of a future calibration against measured production.
-    correction: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -109,6 +112,13 @@ def sun_position(
     return 90 - math.degrees(zenith), (azimuth + 180) % 360
 
 
+def outside_radiation(day_of_year: int | None) -> float:
+    """Return the direct normal irradiance outside the atmosphere in W/m²."""
+    if day_of_year is None:
+        return SOLAR_CONSTANT
+    return SOLAR_CONSTANT * (1 + 0.033 * math.cos(2 * math.pi * day_of_year / 365))
+
+
 def plane_irradiance(
     global_radiation: float,
     diffuse_radiation: float,
@@ -116,8 +126,12 @@ def plane_irradiance(
     sun_azimuth: float,
     tilt: float,
     azimuth: float,
+    day_of_year: int | None = None,
 ) -> float:
-    """Return the irradiance in W/m² on a plane from horizontal radiation."""
+    """Return the irradiance in W/m² on a plane from horizontal radiation.
+
+    day_of_year refines the radiation outside the atmosphere (±3 %).
+    """
     if global_radiation <= 0:
         return 0.0
     diffuse = min(max(diffuse_radiation, 0.0), global_radiation)
@@ -131,7 +145,12 @@ def plane_irradiance(
         math.radians(elevation)
     ) * math.sin(math.radians(tilt)) * math.cos(math.radians(sun_azimuth - azimuth))
     direct = direct_normal * max(0.0, cos_incidence)
-    return direct + diffuse * (1 + cos_tilt) / 2 + reflected
+    # Hay and Davies: the anisotropy index is the share of the diffuse
+    # radiation that comes from the sun's direction.
+    anisotropy = min(max(direct_normal / outside_radiation(day_of_year), 0.0), 1.0)
+    beam_ratio = max(0.0, cos_incidence) / sin_elevation
+    sky = anisotropy * beam_ratio + (1 - anisotropy) * (1 + cos_tilt) / 2
+    return direct + diffuse * sky + reflected
 
 
 def hour_energy(
@@ -142,7 +161,6 @@ def hour_energy(
         plane.peak_power
         * irradiance
         * plane.performance_ratio
-        * plane.correction
         * (1000 / STANDARD_IRRADIANCE)
     )
     if plane.temperature_correction and air_temperature is not None:
@@ -178,13 +196,11 @@ def plane_forecast(
             sun_azimuth,
             plane.tilt,
             plane.azimuth,
+            start.timetuple().tm_yday,
         )
         temperature = temperatures.get(start) if temperatures else None
         energy[start] = hour_energy(plane, irradiance, temperature)
     return energy
-
-
-SOLAR_CONSTANT = 1361.0  # W/m²
 
 
 def diffuse_share(global_radiation: float, elevation: float, day_of_year: int) -> float:
@@ -196,11 +212,7 @@ def diffuse_share(global_radiation: float, elevation: float, day_of_year: int) -
     """
     if global_radiation <= 0 or elevation < MIN_ELEVATION:
         return 1.0
-    outside = (
-        SOLAR_CONSTANT
-        * (1 + 0.033 * math.cos(2 * math.pi * day_of_year / 365))
-        * math.sin(math.radians(elevation))
-    )
+    outside = outside_radiation(day_of_year) * math.sin(math.radians(elevation))
     clearness = min(global_radiation / outside, 1.0)
     if clearness <= 0.22:
         return 1 - 0.09 * clearness

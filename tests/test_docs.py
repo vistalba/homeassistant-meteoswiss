@@ -74,6 +74,13 @@ def test_settings_of_the_solar_forecast() -> None:
     assert f"| {const.DEFAULT_SNOW_CLEAR_POWER} % |" in snow
     assert f"{const.MIN_SNOW_CLEAR_POWER} to {const.MAX_SNOW_CLEAR_POWER} %" in snow
     assert f"({const.DEFAULT_SNOW_CLEAR_POWER} % by\ndefault)" in README
+    days = _row("Days in the energy dashboard")
+    assert f"| {const.DEFAULT_DASHBOARD_DAYS} |" in days
+    assert f"{const.MIN_DASHBOARD_DAYS} to {const.MAX_DASHBOARD_DAYS} days" in days
+    assert (
+        f"({const.DEFAULT_DASHBOARD_DAYS} by default, up to {const.MAX_DASHBOARD_DAYS})"
+        in README
+    )
     ratio = _row("Performance ratio")
     assert f"| {const.DEFAULT_PERFORMANCE_RATIO:g} |" in ratio
     assert (
@@ -93,7 +100,7 @@ def test_fixed_values_of_the_solar_forecast() -> None:
     )
     hours = solar_coordinator.FORECAST_MAX_AGE.total_seconds() / 3600
     assert f"until its run is {hours:g} hours old" in _row("Solar forecast shown")
-    assert f"| {solar_coordinator.HISTORY.days} days |" in _row(
+    assert "| from the start of the local day |" in _row(
         "Past hours of the solar forecast kept"
     )
     assert downloads.POINTS_TTL.days == 1

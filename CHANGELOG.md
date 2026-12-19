@@ -16,9 +16,11 @@ forecast or a PV plane is added.
   expected energy per hour, today, tomorrow and for the rest of today,
   computed from the radiation forecast, the position of the sun and the
   orientation of the modules, optionally corrected for cell temperature.
-- Forecast production in the energy dashboard.
-- The forecast is stored and shown right after a restart; the hours of
-  the last 30 days are kept for a future calibration.
+- Forecast production in the energy dashboard.  The days before today
+  show the forecast of the evening before, as recorded, for comparison
+  with the production; *Days in the energy dashboard* of the solar
+  forecast sets how many (7 by default, 0 to 30).
+- The forecast is stored and shown right after a restart.
 - Repair issues when the solar forecast is outdated or the chosen point
   no longer exists.
 - **Beta:** correction of the PV forecast by the weather situation.  The
@@ -53,6 +55,11 @@ forecast or a PV plane is added.
 - The records hold the snow of each day: the precipitation the weather
   station measured at 2 °C or less, and the hours of snow symbols in
   the last forecast of the day.
+- The diffuse light on the PV planes follows Hay and Davies: under a
+  clear sky the part around the sun falls on the modules like the
+  direct light.  Clear winter days on steep planes are forecast about
+  12 % higher, planes facing away from the sun a little lower;
+  overcast days and horizontal planes stay the same.
 - Hourly forecasts have a condition, so cards show their symbols, and the
   probability of precipitation, both for each three hours.  They come
   from the detailed forecast of the MeteoSwiss app, which is only

@@ -18,6 +18,7 @@ from custom_components.meteoswiss.calibration import (
     energy_error,
     expected_energy,
     learning_samples,
+    past_forecast,
     plant_comparison,
     produced_total,
     snow_days,
@@ -29,11 +30,13 @@ from custom_components.meteoswiss.correction import (
     MIXED,
     MORNING,
     PRODUCTION,
+    PROFILE_EVENING,
+    PROFILE_MORNING,
     STATION,
     DayForecast,
     DayRecord,
     RunRecord,
-    samples,
+    Snapshot,
 )
 from custom_components.meteoswiss.solar import (
     MIN_ELEVATION,
@@ -84,12 +87,17 @@ def test_expected_energy() -> None:
     energy = expected_energy([PLANE], 800.0, noon, LATITUDE, LONGITUDE)
     # A south roof of 30° at noon in June: about the global radiation.
     assert 10 * 800 * 0.8 * 0.85 < energy < 10 * 800 * 0.8 * 1.15
-    # Two planes, twice; a learned correction is not applied.
-    corrected = PVPlane(
-        peak_power=10.0, tilt=30.0, azimuth=180.0, performance_ratio=0.8, correction=0.5
+    # Two planes, twice; without temperatures of the past, no loss of
+    # hot cells.
+    hot = PVPlane(
+        peak_power=10.0,
+        tilt=30.0,
+        azimuth=180.0,
+        performance_ratio=0.8,
+        temperature_correction=True,
     )
     assert expected_energy(
-        [PLANE, corrected], 800.0, noon, LATITUDE, LONGITUDE
+        [PLANE, hot], 800.0, noon, LATITUDE, LONGITUDE
     ) == pytest.approx(2 * energy)
     # At night nothing.
     night = datetime(2026, 6, 21, 23, tzinfo=UTC)
@@ -254,12 +262,14 @@ def learning_record(
 
 def test_learning_samples_without_plant() -> None:
     records = [learning_record(TODAY - timedelta(days=d)) for d in range(1, 4)]
-    assert learning_samples(records, ZURICH) == samples(records, ZURICH)
+    station = learning_samples(records, ZURICH)
+    assert len(station) == 3
+    assert {s.source for s in station} == {STATION}
+    assert {s.ratio for s in station} == {1.0}
+    # A plant without planes cannot compare.
     assert learning_samples(records, ZURICH, Plant((), LATITUDE, LONGITUDE)) == (
-        samples(records, ZURICH)
+        station
     )
-    assert {s.source for s in samples(records, ZURICH)} == {STATION}
-    assert {s.ratio for s in samples(records, ZURICH)} == {1.0}
 
 
 def test_learning_samples_of_the_production() -> None:
@@ -437,3 +447,68 @@ def test_snow_days_learn_from_the_station() -> None:
     (sample,) = learning_samples([record], ZURICH, PLANT)
     assert sample.source == PRODUCTION
     assert sample.ratio == 0.0
+
+
+def profile(day: date, radiation: float, factor: float = 1.0) -> Snapshot:
+    """A profile of 10 to 13 UTC with the same radiation each hour."""
+    hours = [
+        datetime(day.year, day.month, day.day, h, tzinfo=UTC) for h in range(10, 14)
+    ]
+    return Snapshot(
+        taken_at=hours[0] - timedelta(hours=16),
+        run=hours[0] - timedelta(hours=17),
+        icon=None,
+        day_class=MIXED,
+        factor=factor,
+        hours=dict.fromkeys(hours, radiation),
+    )
+
+
+def test_past_forecast() -> None:
+    """The evening before, else the morning, with the factor applied then."""
+    days = [TODAY - timedelta(days=back) for back in range(1, 5)]
+    records = [
+        # Yesterday: evening and morning; the evening counts.
+        DayRecord(
+            days[0],
+            profiles={
+                PROFILE_EVENING: profile(days[0], 400.0, 0.9),
+                PROFILE_MORNING: profile(days[0], 100.0),
+            },
+        ),
+        # Only the morning: installed in the night.
+        DayRecord(days[1], profiles={PROFILE_MORNING: profile(days[1], 200.0)}),
+        # No profile: nothing.
+        DayRecord(days[2]),
+        # Before the first day.
+        DayRecord(days[3], profiles={PROFILE_EVENING: profile(days[3], 300.0)}),
+    ]
+    energy = past_forecast(
+        reversed(records), [PLANE], LATITUDE, LONGITUDE, days[2], days[0]
+    )
+    yesterday = profile(days[0], 400.0).hours
+    before = profile(days[1], 200.0).hours
+    assert list(energy) == sorted(before) + sorted(yesterday)
+    for hour in yesterday:
+        assert energy[hour] == pytest.approx(
+            0.9 * expected_energy([PLANE], 400.0, hour, LATITUDE, LONGITUDE)
+        )
+    for hour in before:
+        assert energy[hour] == pytest.approx(
+            expected_energy([PLANE], 200.0, hour, LATITUDE, LONGITUDE)
+        )
+
+
+def test_past_forecast_is_at_most_the_peak_power() -> None:
+    day = TODAY - timedelta(days=1)
+    record = DayRecord(day, profiles={PROFILE_EVENING: profile(day, 1000.0, 1.5)})
+    energy = past_forecast([record], [PLANE], LATITUDE, LONGITUDE, day, day)
+    assert max(energy.values()) == PLANE.peak_power * 1000
+
+
+def test_past_forecast_without_records_or_planes() -> None:
+    day = TODAY - timedelta(days=1)
+    record = DayRecord(day, profiles={PROFILE_EVENING: profile(day, 500.0)})
+    assert past_forecast([], [PLANE], LATITUDE, LONGITUDE, day, day) == {}
+    energy = past_forecast([record], [], LATITUDE, LONGITUDE, day, day)
+    assert set(energy.values()) == {0.0}
