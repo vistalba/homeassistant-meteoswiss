@@ -91,6 +91,10 @@ def test_settings_of_the_solar_forecast() -> None:
     assert "| the day before |" in _row("Dashboard forecast taken on")
     assert const.DEFAULT_TERRAIN_HORIZON is True
     assert "| on |" in _row("Terrain horizon")
+    height = _row("Height of the modules above the ground")
+    assert f"| {const.DEFAULT_MODULE_HEIGHT:g} m |" in height
+    assert f"{const.MIN_MODULE_HEIGHT:g} to {const.MAX_MODULE_HEIGHT:g} m" in height
+    assert f"({const.DEFAULT_MODULE_HEIGHT:g} m unless\nyou set it)" in README
     ratio = _row("Performance ratio")
     assert f"| {const.DEFAULT_PERFORMANCE_RATIO:g} |" in ratio
     assert (
@@ -128,7 +132,15 @@ def test_fixed_values_of_the_solar_forecast() -> None:
     assert "for one day" in _row("Forecast point list kept")
     terrain = _row("Terrain horizon of the home").split("|")[2]
     assert f"{solar.HORIZON_DIRECTIONS} directions" in terrain
-    assert f"up to {horizon.HORIZON_DISTANCE / 1000:g} km away" in terrain
+    assert (
+        f"from {horizon.NEAR_DISTANCE:g} m to {horizon.HORIZON_DISTANCE / 1000:g} km"
+        in terrain
+    )
+    spacing = 2 * horizon.NEAR_LINE_DISTANCE / (horizon.NEAR_PROFILE_POINTS - 1)
+    assert (
+        f"within {horizon.NEAR_LINE_DISTANCE:g} m a point every {spacing:g} m"
+        in terrain
+    )
     assert f"more than {horizon.MOVED_DISTANCE:g} m" in terrain
     retry = solar_coordinator.HORIZON_RETRY.total_seconds() / 3600
     assert f"tried again after {retry:g} hours" in terrain

@@ -289,7 +289,8 @@
                         "dashboard_days": "Vergangene Tage im Energie-Dashboard",
                         "dashboard_forecast_day": "Dashboard-Prognose gespeichert am",
                         "dashboard_forecast_time": "Dashboard-Prognose gespeichert um",
-                        "terrain_horizon": "Geländehorizont"
+                        "terrain_horizon": "Geländehorizont",
+                        "module_height": "Höhe der Module über Boden (m)"
                     },
                     "data_description": {
                         "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
@@ -300,7 +301,8 @@
                         "dashboard_days": "Das Energie-Dashboard zeigt so viele vergangene Tage mit der für sie gespeicherten Prognose (siehe unten), unverändert, damit du siehst, wie gut sie zur Produktion passte; 0 zeigt nur heute. Braucht die Aufzeichnungen der Korrektur (eine Wetterstation).",
                         "dashboard_forecast_day": "Das Energie-Dashboard zeigt für jeden Tag die Prognose, wie sie zu dieser Zeit war: am Vortag (um zu sehen, wie gut die Prognose passte, mit der du geplant hast) oder am Tag selbst. Bis dahin zeigt heute die aktuelle Prognose.",
                         "dashboard_forecast_time": "Lokale Zeit; die Prognose wird innerhalb von 15 Minuten danach gespeichert.",
-                        "terrain_horizon": "Berge und Hügel verdecken die Sonne: Horizont deines Zuhauses aus dem Höhenmodell von swisstopo, einmal heruntergeladen (Schweiz und Liechtenstein)."
+                        "terrain_horizon": "Berge und Hügel verdecken die Sonne: Horizont deines Zuhauses aus dem Höhenmodell von swisstopo, einmal heruntergeladen (Schweiz und Liechtenstein).",
+                        "module_height": "Höhe der Module über dem Boden beim Zuhause von Home Assistant, für den Geländehorizont: je höher, desto mehr sehen sie über einen nahen Hügel hinweg. Etwa 5 m bei einem Dach."
                     }
                 },
                 "reconfigure": {
@@ -315,7 +317,8 @@
                         "dashboard_days": "Vergangene Tage im Energie-Dashboard",
                         "dashboard_forecast_day": "Dashboard-Prognose gespeichert am",
                         "dashboard_forecast_time": "Dashboard-Prognose gespeichert um",
-                        "terrain_horizon": "Geländehorizont"
+                        "terrain_horizon": "Geländehorizont",
+                        "module_height": "Höhe der Module über Boden (m)"
                     },
                     "data_description": {
                         "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
@@ -326,7 +329,8 @@
                         "dashboard_days": "Das Energie-Dashboard zeigt so viele vergangene Tage mit der für sie gespeicherten Prognose (siehe unten), unverändert, damit du siehst, wie gut sie zur Produktion passte; 0 zeigt nur heute. Braucht die Aufzeichnungen der Korrektur (eine Wetterstation).",
                         "dashboard_forecast_day": "Das Energie-Dashboard zeigt für jeden Tag die Prognose, wie sie zu dieser Zeit war: am Vortag (um zu sehen, wie gut die Prognose passte, mit der du geplant hast) oder am Tag selbst. Bis dahin zeigt heute die aktuelle Prognose.",
                         "dashboard_forecast_time": "Lokale Zeit; die Prognose wird innerhalb von 15 Minuten danach gespeichert.",
-                        "terrain_horizon": "Berge und Hügel verdecken die Sonne: Horizont deines Zuhauses aus dem Höhenmodell von swisstopo, einmal heruntergeladen (Schweiz und Liechtenstein)."
+                        "terrain_horizon": "Berge und Hügel verdecken die Sonne: Horizont deines Zuhauses aus dem Höhenmodell von swisstopo, einmal heruntergeladen (Schweiz und Liechtenstein).",
+                        "module_height": "Höhe der Module über dem Boden beim Zuhause von Home Assistant, für den Geländehorizont: je höher, desto mehr sehen sie über einen nahen Hügel hinweg. Etwa 5 m bei einem Dach."
                     }
                 }
             },
@@ -334,7 +338,8 @@
                 "empty_name": "Der Name ist leer",
                 "snow_clear_power_out_of_range": "Die Leistung, ab der der Schnee weg ist, muss zwischen {min_snow_clear_power} und {max_snow_clear_power} % liegen",
                 "dashboard_days_out_of_range": "Die Tage im Energie-Dashboard müssen eine ganze Zahl zwischen {min_dashboard_days} und {max_dashboard_days} sein",
-                "invalid_time": "Gib eine Zeit als HH:MM ein"
+                "invalid_time": "Gib eine Zeit als HH:MM ein",
+                "module_height_out_of_range": "Die Höhe der Module muss zwischen {min_module_height} und {max_module_height} m liegen"
             },
             "abort": {
                 "already_configured": "Dieser Eintrag hat bereits eine Solarprognose",

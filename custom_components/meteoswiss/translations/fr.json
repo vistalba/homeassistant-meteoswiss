@@ -289,7 +289,8 @@
                         "dashboard_days": "Jours passés dans le tableau de bord énergie",
                         "dashboard_forecast_day": "Prévision du tableau de bord enregistrée",
                         "dashboard_forecast_time": "Prévision du tableau de bord enregistrée à",
-                        "terrain_horizon": "Horizon du relief"
+                        "terrain_horizon": "Horizon du relief",
+                        "module_height": "Hauteur des modules au-dessus du sol (m)"
                     },
                     "data_description": {
                         "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
@@ -300,7 +301,8 @@
                         "dashboard_days": "Le tableau de bord énergie montre ces jours passés avec la prévision enregistrée pour eux (voir ci-dessous), inchangée, pour voir si elle correspondait à la production ; 0 ne montre qu'aujourd'hui. Nécessite les enregistrements de la correction (une station météo).",
                         "dashboard_forecast_day": "Le tableau de bord énergie montre pour chaque jour la prévision telle qu'elle était à cette heure : la veille (pour voir si la prévision avec laquelle vous avez planifié correspondait) ou le jour même. D'ici là, aujourd'hui montre la prévision actuelle.",
                         "dashboard_forecast_time": "Heure locale ; la prévision est enregistrée dans les 15 minutes qui suivent.",
-                        "terrain_horizon": "Les montagnes et les collines cachent le soleil : horizon de votre domicile selon le modèle d'altitude de swisstopo, téléchargé une fois (Suisse et Liechtenstein)."
+                        "terrain_horizon": "Les montagnes et les collines cachent le soleil : horizon de votre domicile selon le modèle d'altitude de swisstopo, téléchargé une fois (Suisse et Liechtenstein).",
+                        "module_height": "Hauteur des modules au-dessus du sol au domicile de Home Assistant, pour l'horizon du terrain : plus ils sont haut, plus ils voient au-dessus d'une colline proche. Environ 5 m pour un toit."
                     }
                 },
                 "reconfigure": {
@@ -315,7 +317,8 @@
                         "dashboard_days": "Jours passés dans le tableau de bord énergie",
                         "dashboard_forecast_day": "Prévision du tableau de bord enregistrée",
                         "dashboard_forecast_time": "Prévision du tableau de bord enregistrée à",
-                        "terrain_horizon": "Horizon du relief"
+                        "terrain_horizon": "Horizon du relief",
+                        "module_height": "Hauteur des modules au-dessus du sol (m)"
                     },
                     "data_description": {
                         "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
@@ -326,7 +329,8 @@
                         "dashboard_days": "Le tableau de bord énergie montre ces jours passés avec la prévision enregistrée pour eux (voir ci-dessous), inchangée, pour voir si elle correspondait à la production ; 0 ne montre qu'aujourd'hui. Nécessite les enregistrements de la correction (une station météo).",
                         "dashboard_forecast_day": "Le tableau de bord énergie montre pour chaque jour la prévision telle qu'elle était à cette heure : la veille (pour voir si la prévision avec laquelle vous avez planifié correspondait) ou le jour même. D'ici là, aujourd'hui montre la prévision actuelle.",
                         "dashboard_forecast_time": "Heure locale ; la prévision est enregistrée dans les 15 minutes qui suivent.",
-                        "terrain_horizon": "Les montagnes et les collines cachent le soleil : horizon de votre domicile selon le modèle d'altitude de swisstopo, téléchargé une fois (Suisse et Liechtenstein)."
+                        "terrain_horizon": "Les montagnes et les collines cachent le soleil : horizon de votre domicile selon le modèle d'altitude de swisstopo, téléchargé une fois (Suisse et Liechtenstein).",
+                        "module_height": "Hauteur des modules au-dessus du sol au domicile de Home Assistant, pour l'horizon du terrain : plus ils sont haut, plus ils voient au-dessus d'une colline proche. Environ 5 m pour un toit."
                     }
                 }
             },
@@ -334,7 +338,8 @@
                 "empty_name": "Le nom est vide",
                 "snow_clear_power_out_of_range": "La puissance qui met fin à la neige doit être entre {min_snow_clear_power} et {max_snow_clear_power} %",
                 "dashboard_days_out_of_range": "Les jours dans le tableau de bord énergie doivent être un nombre entier entre {min_dashboard_days} et {max_dashboard_days}",
-                "invalid_time": "Saisissez une heure au format HH:MM"
+                "invalid_time": "Saisissez une heure au format HH:MM",
+                "module_height_out_of_range": "La hauteur des modules doit être comprise entre {min_module_height} et {max_module_height} m"
             },
             "abort": {
                 "already_configured": "Cette entrée a déjà une prévision solaire",

@@ -164,7 +164,8 @@ waits until that library version is on PyPI.
 - **Terrain horizon** (`api3.geo.admin.ch/rest/services/profile.json`,
   swisstopo, not MeteoSwiss): heights along a line in LV95 (`sr=2056`),
   `alts` with `COMB`, `DTM2` and `DTM25`, and `dist` from the start;
-  `nb_points` is a wish, the service may answer with fewer points.  It
+  `nb_points` is a wish, the service may answer with fewer points.
+  The heights are the terrain, without buildings and trees.  It
   also answers outside Switzerland (status 203) where its models reach.
   Spare it like MeteoSwiss: once per home, one request after the other.
 - Record new test data from the real services into `tests/fixtures`

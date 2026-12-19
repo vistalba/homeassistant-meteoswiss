@@ -15,18 +15,29 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.meteoswiss.calibration import Plant, expected_energy
-from custom_components.meteoswiss.const import CONF_TERRAIN_HORIZON, DOMAIN
+from custom_components.meteoswiss.const import (
+    CONF_MODULE_HEIGHT,
+    CONF_TERRAIN_HORIZON,
+    DEFAULT_MODULE_HEIGHT,
+    DOMAIN,
+)
 from custom_components.meteoswiss.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 from custom_components.meteoswiss.horizon import (
     HORIZON_DISTANCE,
+    NEAR_DISTANCE,
+    NEAR_LINE_DISTANCE,
+    NEAR_PROFILE_POINTS,
+    PROFILE_POINTS,
     PROFILE_URL,
     HorizonError,
+    Terrain,
     async_get_horizon_cache,
     covers,
     horizon_from_profiles,
     profile_lines,
+    terrain_from_profiles,
     to_lv95,
 )
 from custom_components.meteoswiss.solar import (
@@ -58,19 +69,32 @@ def profile_calls(api: MeteoSwissAPI) -> list[Any]:
     return [c for c in api.calls if c.request.url.startswith(PROFILE_URL)]
 
 
-def recorded_horizon(place: str) -> tuple[float, ...]:
-    return horizon_from_profiles(horizon_recording(place)["profiles"])
+# Requests of a download: 18 long lines, then 18 lines of the terrain nearby.
+DOWNLOAD_CALLS = 36
 
 
-def flat_profile(heights: dict[float, float | None], home: float = 400.0) -> list:
+def recorded_terrain(place: str) -> Terrain:
+    recording = horizon_recording(place)
+    return terrain_from_profiles(recording["profiles"], recording["near_profiles"])
+
+
+def recorded_horizon(place: str, module_height: float = 5.0) -> tuple[float, ...]:
+    return recorded_terrain(place).horizon(module_height)
+
+
+def flat_profile(
+    heights: dict[float, float | None],
+    home: float = 400.0,
+    length: float = HORIZON_DISTANCE,
+) -> list:
     """Return a profile of the service with the home in its middle.
 
     heights maps the distance from the home (negative: the second half of
     the line) to the height there; the rest is at the height of the home.
     """
-    points = [{"alts": {"COMB": home}, "dist": HORIZON_DISTANCE}]
+    points = [{"alts": {"COMB": home}, "dist": length}]
     for offset, height in heights.items():
-        points.append({"alts": {"COMB": height}, "dist": HORIZON_DISTANCE + offset})
+        points.append({"alts": {"COMB": height}, "dist": length + offset})
     return sorted(points, key=lambda p: p["dist"])
 
 
@@ -132,8 +156,63 @@ def test_horizon_of_sion() -> None:
     """In the valley of the Rhône, open only down the valley (west-southwest)."""
     horizon = recorded_horizon("Sion")
     assert min(horizon) == horizon[24] == 0.0  # 240°
-    assert max(horizon) == 16.8  # 70°
+    assert max(horizon) == horizon[7] == 17.0  # 70°
     assert sum(1 for angle in horizon if angle >= 8) >= 30
+
+
+def test_terrain_nearby_of_sion() -> None:
+    """The slope north-east of the home, within 300 m, stands higher in
+    the fine lines than in the long ones."""
+    recording = horizon_recording("Sion")
+    without = horizon_from_profiles(recording["profiles"])
+    horizon = recorded_horizon("Sion")
+    assert without[3] == 9.9
+    assert horizon[3] == 10.6
+    # Elsewhere the fine lines change nothing.
+    assert without[12:36] == horizon[12:36]
+
+
+def test_module_height() -> None:
+    """Modules higher up see more of the sky over the terrain nearby."""
+    low, usual, high = (recorded_horizon("Sion", h) for h in (0.0, 5.0, 20.0))
+    assert low[3] == 11.9
+    assert usual[3] == 10.6
+    assert high[3] == 7.1
+    assert all(a >= b >= c for a, b, c in zip(low, usual, high, strict=True))
+    # The mountains far away barely change.
+    assert abs(low[17] - high[17]) <= 0.3
+
+
+def test_hull_gives_the_highest_terrain_at_any_height() -> None:
+    """The stored hull holds the highest point for every module height."""
+    import random
+
+    generator = random.Random(4)
+    heights = {
+        generator.uniform(-25_000, 25_000): 400 + generator.uniform(-50, 300)
+        for _ in range(300)
+    }
+    profile = flat_profile(heights)
+    terrain = terrain_from_profiles([profile] + [flat_profile({})] * 17)
+    drop = 0.87 / 12.742e6
+    for module_height in (0.0, 1.0, 5.0, 30.0, 100.0, 500.0):
+        for direction, sign in ((0, 1), (18, -1)):
+            best = max(
+                0.0,
+                *(
+                    math.degrees(
+                        math.atan2(
+                            h - offset**2 * drop - 400 - module_height,
+                            abs(offset),
+                        )
+                    )
+                    for offset, h in heights.items()
+                    if offset * sign > 0 and abs(offset) >= NEAR_DISTANCE
+                ),
+            )
+            assert terrain.horizon(module_height)[direction] == pytest.approx(
+                best, abs=0.06
+            )
 
 
 def test_hill_and_earth_curvature() -> None:
@@ -149,9 +228,38 @@ def test_hill_and_earth_curvature() -> None:
 
 
 def test_terrain_close_to_the_home_is_left_out() -> None:
-    """The roof and the neighbours are no horizon."""
-    profiles = [flat_profile({100.0: 600.0})] + [flat_profile({}) for _ in range(17)]
-    assert horizon_from_profiles(profiles)[0] == 0.0
+    """The plot of the home is no horizon; a hill 100 m away is."""
+    profiles = [flat_profile({20.0: 450.0, -100.0: 415.0})] + [
+        flat_profile({}) for _ in range(17)
+    ]
+    horizon = horizon_from_profiles(profiles)
+    assert horizon[0] == 0.0
+    # 15 m above the ground, 10 m above the modules.
+    assert horizon[18] == pytest.approx(math.degrees(math.atan(0.1)), abs=0.05)
+
+
+def test_ground_of_the_home_from_the_fine_lines() -> None:
+    """The fine lines give the height of the home, with a point at it."""
+    far = [flat_profile({1000.0: 505.0}, home=401.0)] + [
+        flat_profile({}, home=401.0) for _ in range(17)
+    ]
+    near = [flat_profile({100.0: 415.0}, length=NEAR_LINE_DISTANCE) for _ in range(18)]
+    horizon = horizon_from_profiles(far, near)
+    # Seen from 400 + 5 m: the hill 1 km away and 10 m over the modules at
+    # 100 m in every direction of the fine lines.
+    assert horizon[0] == pytest.approx(math.degrees(math.atan(0.1)), abs=0.05)
+    assert horizon[1] == pytest.approx(math.degrees(math.atan(0.1)), abs=0.05)
+    assert horizon[18] == 0.0
+    # Fine lines without the home: the ground of the long lines.
+    broken = [
+        [point for point in profile if point["dist"] != NEAR_LINE_DISTANCE]
+        for profile in near
+    ]
+    # Seen from 401 + 5 m: the hill 1 km away is 99 m over the modules,
+    # less 7 cm of curvature; rounded to tenths.
+    assert horizon_from_profiles(far, broken)[0] == pytest.approx(
+        math.degrees(math.atan(98.93 / 1000)), abs=0.06
+    )
 
 
 def test_points_without_height_are_left_out() -> None:
@@ -287,13 +395,20 @@ async def test_horizon_is_downloaded_once_and_stored(
     await _set_home(hass, SOLOTHURN)
     cache = async_get_horizon_cache(hass)
     assert await cache.stored() is None
-    horizon = await cache.get()
-    assert horizon == recorded_horizon("Solothurn")
-    assert len(profile_calls(meteoswiss_api)) == 18
-    assert await cache.get() == horizon
-    assert len(profile_calls(meteoswiss_api)) == 18
+    terrain = await cache.get()
+    assert terrain == recorded_terrain("Solothurn")
+    calls = profile_calls(meteoswiss_api)
+    assert len(calls) == DOWNLOAD_CALLS
+    assert [f"nb_points={PROFILE_POINTS}" in c.request.url for c in calls] == [
+        True
+    ] * 18 + [False] * 18
+    assert all(f"nb_points={NEAR_PROFILE_POINTS}" in c.request.url for c in calls[18:])
+    assert await cache.get() == terrain
+    assert len(profile_calls(meteoswiss_api)) == DOWNLOAD_CALLS
     stored = hass_storage[f"{DOMAIN}.horizon"]["data"]
-    assert stored["angles"] == list(horizon)
+    assert Terrain.from_list(stored["terrain"]) == terrain
+    # The hulls are small: some hundred points in all.
+    assert sum(len(hull) for hull in stored["terrain"]) < 400
 
 
 async def test_stored_horizon_is_used_after_a_restart(
@@ -302,14 +417,40 @@ async def test_stored_horizon_is_used_after_a_restart(
     hass_storage: dict[str, Any],
 ) -> None:
     await _set_home(hass, SION)
-    angles = list(recorded_horizon("Sion"))
+    terrain = recorded_terrain("Sion")
     hass_storage[f"{DOMAIN}.horizon"] = {
         "version": 1,
         "key": f"{DOMAIN}.horizon",
-        "data": {"latitude": SION[0], "longitude": SION[1], "angles": angles},
+        "data": {
+            "latitude": SION[0],
+            "longitude": SION[1],
+            "terrain": terrain.as_list(),
+        },
     }
-    assert await async_get_horizon_cache(hass).get() == tuple(angles)
+    assert await async_get_horizon_cache(hass).get() == terrain
     assert profile_calls(meteoswiss_api) == []
+
+
+async def test_horizon_of_an_older_version_is_downloaded_again(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """1.7.0b14 and earlier stored only the angles seen from 5 m."""
+    await _set_home(hass, SION)
+    hass_storage[f"{DOMAIN}.horizon"] = {
+        "version": 1,
+        "key": f"{DOMAIN}.horizon",
+        "data": {"latitude": SION[0], "longitude": SION[1], "angles": [1.0] * 36},
+    }
+    cache = async_get_horizon_cache(hass)
+    assert await cache.stored() is None
+    assert await cache.get() == recorded_terrain("Sion")
+    assert len(profile_calls(meteoswiss_api)) == DOWNLOAD_CALLS
+    # No warning: nothing is wrong.
+    assert "Ignoring" not in caplog.text
+    assert "terrain" in hass_storage[f"{DOMAIN}.horizon"]["data"]
 
 
 async def test_a_move_downloads_the_horizon_again(
@@ -317,31 +458,38 @@ async def test_a_move_downloads_the_horizon_again(
     meteoswiss_api: MeteoSwissAPI,
     hass_storage: dict[str, Any],
 ) -> None:
+    terrain = Terrain((((NEAR_DISTANCE, 10.0),),) * 36)
     hass_storage[f"{DOMAIN}.horizon"] = {
         "version": 1,
         "key": f"{DOMAIN}.horizon",
-        "data": {"latitude": SION[0], "longitude": SION[1], "angles": [1.0] * 36},
+        "data": {
+            "latitude": SION[0],
+            "longitude": SION[1],
+            "terrain": terrain.as_list(),
+        },
     }
     # 90 m away is the same place; 110 m away another.
     await _set_home(hass, (SION[0] + 90 / 111_195, SION[1]))
     cache = async_get_horizon_cache(hass)
-    assert await cache.stored() == (1.0,) * 36
+    assert await cache.stored() == terrain
     await _set_home(hass, (SION[0] + 110 / 111_195, SION[1]))
     assert await cache.stored() is None
     # Not recorded there: the service answers 404 in the tests.
     with pytest.raises(Exception, match="404"):
         await cache.get()
     await _set_home(hass, SOLOTHURN)
-    assert await cache.get() == recorded_horizon("Solothurn")
+    assert await cache.get() == recorded_terrain("Solothurn")
 
 
 @pytest.mark.parametrize(
     "data",
     [
-        {"latitude": 47.0, "longitude": 7.0},
-        {"latitude": "x", "longitude": 7.0, "angles": [0.0] * 36},
-        {"latitude": 47.0, "longitude": 7.0, "angles": [0.0] * 35},
-        {"latitude": 47.0, "longitude": 7.0, "angles": None},
+        {"latitude": 47.0, "terrain": [[]] * 36},
+        {"latitude": "x", "longitude": 7.0, "terrain": [[]] * 36},
+        {"latitude": 47.0, "longitude": 7.0, "terrain": [[]] * 35},
+        {"latitude": 47.0, "longitude": 7.0, "terrain": None},
+        {"latitude": 47.0, "longitude": 7.0, "terrain": [[[1.0]]] * 36},
+        {"latitude": 47.0, "longitude": 7.0, "terrain": [[["a", 1.0]]] * 36},
     ],
 )
 async def test_broken_stored_horizon_is_ignored(
@@ -390,7 +538,7 @@ async def test_solar_forecast_downloads_the_horizon(
     solar = entry.runtime_data.solar
     assert solar.terrain_horizon
     assert solar.horizon == recorded_horizon("Solothurn")
-    assert len(profile_calls(meteoswiss_api)) == 18
+    assert len(profile_calls(meteoswiss_api)) == DOWNLOAD_CALLS
     assert _energy(entry) > 0
     # The plant factor compares the production with the same horizon.
     solar.production_sensor = "sensor.pv_energy"
@@ -403,6 +551,7 @@ async def test_solar_forecast_downloads_the_horizon(
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
     assert diagnostics["solar"]["terrain_horizon"] == {
         "setting": True,
+        "module_height": 5.0,
         "loaded": True,
     }
 
@@ -420,6 +569,47 @@ async def test_horizon_lowers_the_forecast_in_sion(
     solar.horizon = None
     solar._compute_energy(solar.data, datetime.fromisoformat(SOLAR_NOW))
     assert with_horizon < _energy(entry)
+
+
+@pytest.mark.freeze_time(SOLAR_NOW)
+@pytest.mark.parametrize(
+    ("setting", "height"),
+    [
+        (20.0, 20.0),
+        (0, 0.0),
+        # Not set through the flow, which checks it: the default.
+        (100.5, DEFAULT_MODULE_HEIGHT),
+        ("roof", DEFAULT_MODULE_HEIGHT),
+        (None, DEFAULT_MODULE_HEIGHT),
+    ],
+)
+async def test_horizon_seen_from_the_module_height(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    setting: object,
+    height: float,
+) -> None:
+    """One download for every height: the stored terrain gives the horizon."""
+    await _set_home(hass, SION)
+    subentry = solar_subentry_data()
+    subentry["data"] = {**subentry["data"], CONF_MODULE_HEIGHT: setting}
+    entry = await setup_solar_entry(hass, subentries=[subentry, plane_subentry_data()])
+    solar = entry.runtime_data.solar
+    assert solar.module_height == height
+    assert solar.horizon == recorded_horizon("Sion", height)
+    assert len(profile_calls(meteoswiss_api)) == DOWNLOAD_CALLS
+    # After a restart from the store, with another height: no download.
+    await hass.config_entries.async_unload(entry.entry_id)
+    subentry_id = next(iter(entry.subentries))
+    hass.config_entries.async_update_subentry(
+        entry,
+        entry.subentries[subentry_id],
+        data={**entry.subentries[subentry_id].data, CONF_MODULE_HEIGHT: 12.0},
+    )
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.solar.horizon == recorded_horizon("Sion", 12.0)
+    assert len(profile_calls(meteoswiss_api)) == DOWNLOAD_CALLS
 
 
 @pytest.mark.freeze_time(SOLAR_NOW)
@@ -498,7 +688,7 @@ async def test_failed_horizon_is_tried_again_later(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert solar.horizon == recorded_horizon("Solothurn")
-    assert len(profile_calls(meteoswiss_api)) == 2 + 18
+    assert len(profile_calls(meteoswiss_api)) == 2 + DOWNLOAD_CALLS
     # The hours of the sun behind the Jura and the Alps.
     assert _energy(entry) < without
 
@@ -511,4 +701,4 @@ async def test_entries_share_one_download(
     await setup_solar_entry(hass)
     second = await setup_solar_entry(hass, unique_id="second")
     assert second.runtime_data.solar.horizon == recorded_horizon("Solothurn")
-    assert len(profile_calls(meteoswiss_api)) == 18
+    assert len(profile_calls(meteoswiss_api)) == DOWNLOAD_CALLS

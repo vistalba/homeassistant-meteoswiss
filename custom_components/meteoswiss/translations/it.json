@@ -289,7 +289,8 @@
                         "dashboard_days": "Giorni passati nella dashboard energia",
                         "dashboard_forecast_day": "Previsione della dashboard registrata",
                         "dashboard_forecast_time": "Previsione della dashboard registrata alle",
-                        "terrain_horizon": "Orizzonte del terreno"
+                        "terrain_horizon": "Orizzonte del terreno",
+                        "module_height": "Altezza dei moduli dal suolo (m)"
                     },
                     "data_description": {
                         "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
@@ -300,7 +301,8 @@
                         "dashboard_days": "La dashboard energia mostra questi giorni passati con la previsione registrata per loro (vedi sotto), invariata, per vedere quanto corrispondeva alla produzione; 0 mostra solo oggi. Richiede le registrazioni della correzione (una stazione meteo).",
                         "dashboard_forecast_day": "La dashboard energia mostra per ogni giorno la previsione com'era a quest'ora: il giorno prima (per vedere quanto corrispondeva la previsione con cui hai pianificato) o il giorno stesso. Fino ad allora oggi mostra la previsione attuale.",
                         "dashboard_forecast_time": "Ora locale; la previsione viene registrata entro 15 minuti.",
-                        "terrain_horizon": "Montagne e colline nascondono il sole: orizzonte della tua casa dal modello altimetrico di swisstopo, scaricato una volta (Svizzera e Liechtenstein)."
+                        "terrain_horizon": "Montagne e colline nascondono il sole: orizzonte della tua casa dal modello altimetrico di swisstopo, scaricato una volta (Svizzera e Liechtenstein).",
+                        "module_height": "Altezza dei moduli dal suolo presso la casa di Home Assistant, per l'orizzonte del terreno: più sono in alto, più vedono oltre una collina vicina. Circa 5 m per un tetto."
                     }
                 },
                 "reconfigure": {
@@ -315,7 +317,8 @@
                         "dashboard_days": "Giorni passati nella dashboard energia",
                         "dashboard_forecast_day": "Previsione della dashboard registrata",
                         "dashboard_forecast_time": "Previsione della dashboard registrata alle",
-                        "terrain_horizon": "Orizzonte del terreno"
+                        "terrain_horizon": "Orizzonte del terreno",
+                        "module_height": "Altezza dei moduli dal suolo (m)"
                     },
                     "data_description": {
                         "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
@@ -326,7 +329,8 @@
                         "dashboard_days": "La dashboard energia mostra questi giorni passati con la previsione registrata per loro (vedi sotto), invariata, per vedere quanto corrispondeva alla produzione; 0 mostra solo oggi. Richiede le registrazioni della correzione (una stazione meteo).",
                         "dashboard_forecast_day": "La dashboard energia mostra per ogni giorno la previsione com'era a quest'ora: il giorno prima (per vedere quanto corrispondeva la previsione con cui hai pianificato) o il giorno stesso. Fino ad allora oggi mostra la previsione attuale.",
                         "dashboard_forecast_time": "Ora locale; la previsione viene registrata entro 15 minuti.",
-                        "terrain_horizon": "Montagne e colline nascondono il sole: orizzonte della tua casa dal modello altimetrico di swisstopo, scaricato una volta (Svizzera e Liechtenstein)."
+                        "terrain_horizon": "Montagne e colline nascondono il sole: orizzonte della tua casa dal modello altimetrico di swisstopo, scaricato una volta (Svizzera e Liechtenstein).",
+                        "module_height": "Altezza dei moduli dal suolo presso la casa di Home Assistant, per l'orizzonte del terreno: più sono in alto, più vedono oltre una collina vicina. Circa 5 m per un tetto."
                     }
                 }
             },
@@ -334,7 +338,8 @@
                 "empty_name": "Il nome è vuoto",
                 "snow_clear_power_out_of_range": "La potenza che pone fine alla neve deve essere tra {min_snow_clear_power} e {max_snow_clear_power} %",
                 "dashboard_days_out_of_range": "I giorni nella dashboard energia devono essere un numero intero tra {min_dashboard_days} e {max_dashboard_days}",
-                "invalid_time": "Inserisci un'ora nel formato HH:MM"
+                "invalid_time": "Inserisci un'ora nel formato HH:MM",
+                "module_height_out_of_range": "L'altezza dei moduli deve essere compresa tra {min_module_height} e {max_module_height} m"
             },
             "abort": {
                 "already_configured": "Questa voce ha già una previsione solare",

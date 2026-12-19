@@ -48,6 +48,7 @@ from .const import (
     CONF_LAT,
     CONF_LON,
     CONF_MAX_AGE,
+    CONF_MODULE_HEIGHT,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
     CONF_POLLEN_STATION,
@@ -69,6 +70,7 @@ from .const import (
     DEFAULT_DASHBOARD_DAYS,
     DEFAULT_DASHBOARD_FORECAST_DAY,
     DEFAULT_DASHBOARD_FORECAST_TIME,
+    DEFAULT_MODULE_HEIGHT,
     DEFAULT_PERFORMANCE_RATIO,
     DEFAULT_SNOW_CLEAR_POWER,
     DEFAULT_TERRAIN_HORIZON,
@@ -78,6 +80,7 @@ from .const import (
     MAX_AZIMUTH,
     MAX_DASHBOARD_DAYS,
     MAX_MAX_AGE,
+    MAX_MODULE_HEIGHT,
     MAX_PEAK_POWER,
     MAX_PERFORMANCE_RATIO,
     MAX_PV_PLANES,
@@ -86,6 +89,7 @@ from .const import (
     MIN_AZIMUTH,
     MIN_DASHBOARD_DAYS,
     MIN_MAX_AGE,
+    MIN_MODULE_HEIGHT,
     MIN_PEAK_POWER,
     MIN_PERFORMANCE_RATIO,
     MIN_SNOW_CLEAR_POWER,
@@ -880,6 +884,7 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 CONF_DASHBOARD_FORECAST_DAY: DEFAULT_DASHBOARD_FORECAST_DAY,
                 CONF_DASHBOARD_FORECAST_TIME: DEFAULT_DASHBOARD_FORECAST_TIME,
                 CONF_TERRAIN_HORIZON: DEFAULT_TERRAIN_HORIZON,
+                CONF_MODULE_HEIGHT: DEFAULT_MODULE_HEIGHT,
             },
         )
 
@@ -908,6 +913,9 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 ),
                 CONF_TERRAIN_HORIZON: subentry.data.get(
                     CONF_TERRAIN_HORIZON, DEFAULT_TERRAIN_HORIZON
+                ),
+                CONF_MODULE_HEIGHT: subentry.data.get(
+                    CONF_MODULE_HEIGHT, DEFAULT_MODULE_HEIGHT
                 ),
                 **(
                     {CONF_PRODUCTION_SENSOR: sensor}
@@ -965,6 +973,14 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 or not dashboard_days.is_integer()
             ):
                 errors[CONF_DASHBOARD_DAYS] = "dashboard_days_out_of_range"
+            try:
+                module_height = float(
+                    user_input.get(CONF_MODULE_HEIGHT, DEFAULT_MODULE_HEIGHT)
+                )
+            except (TypeError, ValueError):
+                module_height = math.nan
+            if not MIN_MODULE_HEIGHT <= module_height <= MAX_MODULE_HEIGHT:
+                errors[CONF_MODULE_HEIGHT] = "module_height_out_of_range"
             # The selector allows only the known days.
             forecast_day = str(
                 user_input.get(
@@ -994,6 +1010,7 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                     CONF_TERRAIN_HORIZON: bool(
                         user_input.get(CONF_TERRAIN_HORIZON, DEFAULT_TERRAIN_HORIZON)
                     ),
+                    CONF_MODULE_HEIGHT: module_height,
                 }
                 if sensor := user_input.get(CONF_PRODUCTION_SENSOR):
                     data[CONF_PRODUCTION_SENSOR] = sensor
@@ -1035,6 +1052,7 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 ),
                 vol.Optional(CONF_DASHBOARD_FORECAST_TIME): TimeSelector(),
                 vol.Optional(CONF_TERRAIN_HORIZON): BooleanSelector(),
+                vol.Optional(CONF_MODULE_HEIGHT): _number(0.5, "m"),
             }
         )
         return self.async_show_form(
@@ -1047,6 +1065,8 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 "max_snow_clear_power": str(MAX_SNOW_CLEAR_POWER),
                 "min_dashboard_days": str(MIN_DASHBOARD_DAYS),
                 "max_dashboard_days": str(MAX_DASHBOARD_DAYS),
+                "min_module_height": f"{MIN_MODULE_HEIGHT:g}",
+                "max_module_height": f"{MAX_MODULE_HEIGHT:g}",
             },
         )
 

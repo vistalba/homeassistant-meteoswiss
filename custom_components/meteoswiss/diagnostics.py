@@ -123,6 +123,7 @@ def _solar_diagnostics(solar: SolarForecastCoordinator) -> dict[str, Any]:
         # where the home is.
         "terrain_horizon": {
             "setting": solar.terrain_horizon,
+            "module_height": solar.module_height,
             "loaded": solar.horizon is not None,
         },
         "data": summary,

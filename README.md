@@ -237,6 +237,7 @@ delete it there.
 | Dashboard forecast taken on | *Add solar forecast*; *Reconfigure* | the day before | the day before or the day itself |
 | Dashboard forecast taken at | *Add solar forecast*; *Reconfigure* | 18:00 | a local time HH:MM; the forecast is taken within 15 minutes after it |
 | Terrain horizon | *Add solar forecast*; *Reconfigure* | on | on or off; mountains and hills hide the sun, see [below](#how-the-forecast-is-computed) |
+| Height of the modules above the ground | *Add solar forecast*; *Reconfigure* | 5 m | 0 to 100 m; the terrain horizon is seen from this height above the ground of the home, so higher modules see over a hill nearby |
 | PV planes of an entry | | | at most 4 |
 
 The *performance ratio* is the share of the energy that is left after
@@ -287,8 +288,13 @@ ratio, at most the peak power.
 Mountains and hills hide the sun, in the valleys of the Alps for hours
 of a winter day.  With *Terrain horizon* on (the default) the
 integration downloads, once, the horizon of the home of Home Assistant
-from the elevation model of swisstopo: 36 directions, terrain up to
-25 km away, with the curvature of the earth.  While the sun stands
+from the elevation model of swisstopo: 36 directions, terrain from
+25 m to 25 km away (within 300 m a point every 2 m, so a hill nearby
+counts), with the curvature of the earth.  The elevation model is the
+terrain: houses and trees are not in it.  Place the home of Home
+Assistant on your house: the height of the ground there is the base of
+the modules, and *Height of the modules above the ground* (5 m unless
+you set it) their eye.  Changing the height needs no new download.  While the sun stands
 below it, the modules get only the diffuse light of the sky.  Until the
 horizon is there, and outside Switzerland and Liechtenstein, the
 forecast goes without; a failed download is tried again after 6 hours.
@@ -552,7 +558,7 @@ minutes keep it until it is changed.
 | Solar forecast checked for a new run | every 15 minutes, from 10 minutes after the hour after the run shown |
 | Time the downloads of the solar forecast may take | 180 seconds per update |
 | Solar forecast shown | until its run is 6 hours old |
-| Terrain horizon of the home | 36 directions, terrain up to 25 km away; downloaded again when the home moves more than 100 m; a failed download is tried again after 6 hours |
+| Terrain horizon of the home | 36 directions, terrain from 25 m to 25 km away, within 300 m a point every 2 m; downloaded again when the home moves more than 100 m; a failed download is tried again after 6 hours |
 | Past hours of the solar forecast kept | from the start of the local day |
 | Records of the forecast correction kept | 10 years |
 | Forecasts of a day recorded | each run, from 48 hours before the day until its end |

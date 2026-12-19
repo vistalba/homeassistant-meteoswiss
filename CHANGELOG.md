@@ -83,8 +83,12 @@ forecast or a PV plane is added.
   once from the elevation model of swisstopo, hides the sun.  While the
   sun stands behind mountains or hills, the planes get only the diffuse
   light of the sky; in the valleys of the Alps this takes hours of a
-  winter day.  Only in Switzerland and Liechtenstein; turn it off to
-  keep swisstopo from learning the position of the home.
+  winter day.  Terrain from 25 m away counts, within 300 m with a point
+  every 2 m, so a hill near the house hides the sun too.  *Height of
+  the modules above the ground* (5 m by default) sets from where the
+  horizon is seen.  Only in
+  Switzerland and Liechtenstein; turn it off to keep swisstopo from
+  learning the position of the home.
 - Hourly forecasts have a condition, so cards show their symbols, and the
   probability of precipitation, both for each three hours.  They come
   from the detailed forecast of the MeteoSwiss app, which is only
