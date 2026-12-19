@@ -13,6 +13,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.json import prepare_save_json
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -21,9 +22,12 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.meteoswiss.calibration import expected_energy
 from custom_components.meteoswiss.const import (
     CONF_CORRECTION,
+    CONF_DASHBOARD_DAYS,
     CONF_PRODUCTION_SENSOR,
     CONF_STATION,
+    DEFAULT_DASHBOARD_DAYS,
     DOMAIN,
+    MAX_DASHBOARD_DAYS,
 )
 from custom_components.meteoswiss.correction import (
     CORRECTION_CAUTIOUS,
@@ -1209,3 +1213,108 @@ async def test_no_plant_factor_without_production_sensor(
     await hass.async_block_till_done()
     assert registry.async_get(entity_id) is None
     assert registry.async_get(error_id) is None
+
+
+def evening_profiles(days: int) -> list[DayRecord]:
+    """Records of the days before today with the forecast of the evening before."""
+    records = []
+    for back in range(1, days + 1):
+        day = TODAY - timedelta(days=back)
+        noon = datetime(day.year, day.month, day.day, 11, tzinfo=UTC)
+        snapshot = Snapshot(
+            taken_at=noon - timedelta(hours=16),
+            run=noon - timedelta(hours=17),
+            icon=None,
+            day_class=MIXED,
+            factor=0.8,
+            hours={noon - HOUR: 300.0, noon: 400.0},
+        )
+        records.append(DayRecord(day, "GRE", profiles={PROFILE_EVENING: snapshot}))
+    return records
+
+
+@pytest.mark.parametrize(
+    ("setting", "days"),
+    [({}, DEFAULT_DASHBOARD_DAYS), ({CONF_DASHBOARD_DAYS: MAX_DASHBOARD_DAYS}, 30)],
+)
+async def test_energy_dashboard_shows_the_evening_forecast_of_past_days(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+    setting: dict[str, Any],
+    days: int,
+) -> None:
+    """Yesterday shows the forecast of the evening before, for the days set.
+
+    Entries of 1.7.0b7 and before have no setting: 7 days.
+    """
+    entry = solar_entry(hass, subentries=[solar_data(**setting), plane_subentry_data()])
+    stored(hass_storage, entry.entry_id, evening_profiles(days + 2))
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = solar(entry)
+    (plane,) = coordinator.planes.values()
+    point = coordinator.data.point
+    dashboard = await async_get_solar_forecast(hass, entry.entry_id)
+    assert dashboard is not None
+    hours = {datetime.fromisoformat(h): v for h, v in dashboard["wh_hours"].items()}
+    shown = {dt_util.as_local(hour).date() for hour in hours}
+    assert min(shown) == TODAY - timedelta(days=days)
+    assert len(shown) > days
+    yesterday = datetime(2026, 12, 4, 11, tzinfo=UTC)
+    assert hours[yesterday] == round(
+        0.8
+        * expected_energy(
+            [plane], 400.0, yesterday, point["latitude"], point["longitude"]
+        ),
+        1,
+    )
+    # Today and the days ahead come from the current forecast, as before.
+    current = coordinator.data.total_energy()
+    today = datetime(2026, 12, 5, 11, tzinfo=UTC)
+    assert hours[today] == round(current[today], 1)
+    assert max(hours) == max(current)
+
+
+async def test_energy_dashboard_of_an_outdated_forecast_shows_only_the_past(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    entry = solar_entry(hass, subentries=[solar_data(), plane_subentry_data()])
+    stored(hass_storage, entry.entry_id, evening_profiles(2))
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = solar(entry)
+    assert coordinator.data is not None
+    freezer.move_to("2026-12-06T10:20:00+00:00")
+    assert not coordinator.data.is_current(dt_util.utcnow())
+    dashboard = await async_get_solar_forecast(hass, entry.entry_id)
+    assert dashboard is not None
+    days = {
+        dt_util.as_local(datetime.fromisoformat(h)).date()
+        for h in dashboard["wh_hours"]
+    }
+    assert days == {date(2026, 12, 3), date(2026, 12, 4)}
+    # Nothing recorded: nothing to show.
+    coordinator.history.records.clear()
+    assert await async_get_solar_forecast(hass, entry.entry_id) is None
+
+
+async def test_energy_dashboard_without_past_days(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+) -> None:
+    """0 days: today from midnight on, as before."""
+    entry = solar_entry(
+        hass, subentries=[solar_data(**{CONF_DASHBOARD_DAYS: 0}), plane_subentry_data()]
+    )
+    stored(hass_storage, entry.entry_id, evening_profiles(3))
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    dashboard = await async_get_solar_forecast(hass, entry.entry_id)
+    assert dashboard is not None
+    first = min(datetime.fromisoformat(h) for h in dashboard["wh_hours"])
+    assert first >= datetime(2026, 12, 4, 23, tzinfo=UTC)

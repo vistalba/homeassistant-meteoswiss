@@ -16,7 +16,10 @@ forecast or a PV plane is added.
   expected energy per hour, today, tomorrow and for the rest of today,
   computed from the radiation forecast, the position of the sun and the
   orientation of the modules, optionally corrected for cell temperature.
-- Forecast production in the energy dashboard.
+- Forecast production in the energy dashboard.  The days before today
+  show the forecast of the evening before, as recorded, for comparison
+  with the production; *Days in the energy dashboard* of the solar
+  forecast sets how many (7 by default, 0 to 30).
 - The forecast is stored and shown right after a restart.
 - Repair issues when the solar forecast is outdated or the chosen point
   no longer exists.

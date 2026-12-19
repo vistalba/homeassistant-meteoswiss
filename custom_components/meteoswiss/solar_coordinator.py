@@ -43,6 +43,7 @@ from .const import (
     AUTOMATIC_POINT,
     CONF_AZIMUTH,
     CONF_CORRECTION,
+    CONF_DASHBOARD_DAYS,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
     CONF_PRODUCTION_SENSOR,
@@ -50,6 +51,7 @@ from .const import (
     CONF_SOLAR_POINT,
     CONF_TEMPERATURE_CORRECTION,
     CONF_TILT,
+    DEFAULT_DASHBOARD_DAYS,
     DEFAULT_SNOW_CLEAR_POWER,
     DOMAIN,
     SUBENTRY_PV_PLANE,
@@ -244,6 +246,12 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             float(solar.data.get(CONF_SNOW_CLEAR_POWER, DEFAULT_SNOW_CLEAR_POWER))
             if solar
             else DEFAULT_SNOW_CLEAR_POWER
+        )
+        # Days before today the energy dashboard shows (see energy.py).
+        self.dashboard_days = (
+            int(solar.data.get(CONF_DASHBOARD_DAYS, DEFAULT_DASHBOARD_DAYS))
+            if solar
+            else DEFAULT_DASHBOARD_DAYS
         )
         self.history = SolarHistory(hass, entry.entry_id)
         self._checksums: dict[str, str | None] = {}

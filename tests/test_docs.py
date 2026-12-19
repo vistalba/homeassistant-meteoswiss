@@ -74,6 +74,13 @@ def test_settings_of_the_solar_forecast() -> None:
     assert f"| {const.DEFAULT_SNOW_CLEAR_POWER} % |" in snow
     assert f"{const.MIN_SNOW_CLEAR_POWER} to {const.MAX_SNOW_CLEAR_POWER} %" in snow
     assert f"({const.DEFAULT_SNOW_CLEAR_POWER} % by\ndefault)" in README
+    days = _row("Days in the energy dashboard")
+    assert f"| {const.DEFAULT_DASHBOARD_DAYS} |" in days
+    assert f"{const.MIN_DASHBOARD_DAYS} to {const.MAX_DASHBOARD_DAYS} days" in days
+    assert (
+        f"({const.DEFAULT_DASHBOARD_DAYS} by default, up to {const.MAX_DASHBOARD_DAYS})"
+        in README
+    )
     ratio = _row("Performance ratio")
     assert f"| {const.DEFAULT_PERFORMANCE_RATIO:g} |" in ratio
     assert (

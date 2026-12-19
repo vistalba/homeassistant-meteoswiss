@@ -35,6 +35,7 @@ from .const import (
     AUTOMATIC_POINT,
     CONF_AZIMUTH,
     CONF_CORRECTION,
+    CONF_DASHBOARD_DAYS,
     CONF_FORECAST_NAME,
     CONF_LAT,
     CONF_LON,
@@ -54,12 +55,14 @@ from .const import (
     CONF_TILT,
     CONF_UPDATE_INTERVAL,
     DEFAULT_AZIMUTH,
+    DEFAULT_DASHBOARD_DAYS,
     DEFAULT_PERFORMANCE_RATIO,
     DEFAULT_SNOW_CLEAR_POWER,
     DEFAULT_TILT,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
     MAX_AZIMUTH,
+    MAX_DASHBOARD_DAYS,
     MAX_MAX_AGE,
     MAX_PEAK_POWER,
     MAX_PERFORMANCE_RATIO,
@@ -67,6 +70,7 @@ from .const import (
     MAX_SNOW_CLEAR_POWER,
     MAX_TILT,
     MIN_AZIMUTH,
+    MIN_DASHBOARD_DAYS,
     MIN_MAX_AGE,
     MIN_PEAK_POWER,
     MIN_PERFORMANCE_RATIO,
@@ -855,6 +859,7 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 CONF_SOLAR_POINT: AUTOMATIC_POINT,
                 CONF_CORRECTION: DEFAULT_CORRECTION,
                 CONF_SNOW_CLEAR_POWER: DEFAULT_SNOW_CLEAR_POWER,
+                CONF_DASHBOARD_DAYS: DEFAULT_DASHBOARD_DAYS,
             },
         )
 
@@ -871,6 +876,9 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 CONF_CORRECTION: subentry.data.get(CONF_CORRECTION, DEFAULT_CORRECTION),
                 CONF_SNOW_CLEAR_POWER: subentry.data.get(
                     CONF_SNOW_CLEAR_POWER, DEFAULT_SNOW_CLEAR_POWER
+                ),
+                CONF_DASHBOARD_DAYS: subentry.data.get(
+                    CONF_DASHBOARD_DAYS, DEFAULT_DASHBOARD_DAYS
                 ),
                 **(
                     {CONF_PRODUCTION_SENSOR: sensor}
@@ -917,11 +925,23 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 snow_clear_power = math.nan
             if not MIN_SNOW_CLEAR_POWER <= snow_clear_power <= MAX_SNOW_CLEAR_POWER:
                 errors[CONF_SNOW_CLEAR_POWER] = "snow_clear_power_out_of_range"
+            try:
+                dashboard_days = float(
+                    user_input.get(CONF_DASHBOARD_DAYS, DEFAULT_DASHBOARD_DAYS)
+                )
+            except (TypeError, ValueError):
+                dashboard_days = math.nan
+            if (
+                not MIN_DASHBOARD_DAYS <= dashboard_days <= MAX_DASHBOARD_DAYS
+                or not dashboard_days.is_integer()
+            ):
+                errors[CONF_DASHBOARD_DAYS] = "dashboard_days_out_of_range"
             if not errors:
                 data: dict[str, Any] = {
                     CONF_SOLAR_POINT: current,
                     CONF_CORRECTION: correction,
                     CONF_SNOW_CLEAR_POWER: snow_clear_power,
+                    CONF_DASHBOARD_DAYS: int(dashboard_days),
                 }
                 if sensor := user_input.get(CONF_PRODUCTION_SENSOR):
                     data[CONF_PRODUCTION_SENSOR] = sensor
@@ -953,6 +973,7 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                     EntitySelectorConfig(domain="sensor", device_class="energy")
                 ),
                 vol.Optional(CONF_SNOW_CLEAR_POWER): _number(1, "%"),
+                vol.Optional(CONF_DASHBOARD_DAYS): _number(1, "d"),
             }
         )
         return self.async_show_form(
@@ -963,6 +984,8 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 "automatic": automatic,
                 "min_snow_clear_power": str(MIN_SNOW_CLEAR_POWER),
                 "max_snow_clear_power": str(MAX_SNOW_CLEAR_POWER),
+                "min_dashboard_days": str(MIN_DASHBOARD_DAYS),
+                "max_dashboard_days": str(MAX_DASHBOARD_DAYS),
             },
         )
 

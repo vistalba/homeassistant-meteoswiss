@@ -228,6 +228,7 @@ delete it there.
 | Correction by the weather situation (beta) | *Add solar forecast*; *Reconfigure* | *Cautious* | *Off*, *Expected*, *Cautious*, *Pessimistic*; see [below](#forecast-correction-by-the-weather-situation-beta) |
 | Produced energy | *Add solar forecast*; *Reconfigure* | none | optional: an energy sensor (Wh, kWh or MWh) of your PV system; the correction learns from it |
 | Snow gone at | *Add solar forecast*; *Reconfigure* | 20 % | 5 to 80 % of the peak power of the planes; an hour with this mean power ends a snow cover, see [below](#forecast-correction-by-the-weather-situation-beta) |
+| Days in the energy dashboard | *Add solar forecast*; *Reconfigure* | 7 | 0 to 30 days before today, shown with the forecast of the evening before; 0 shows only today, see [Energy dashboard](#energy-dashboard) |
 | PV planes of an entry | | | at most 4 |
 
 The *performance ratio* is the share of the energy that is left after
@@ -242,6 +243,15 @@ In *Settings → Dashboards → Energy*, edit your solar production and turn
 on *Forecast production* with the MeteoSwiss entry.  The dashboard shows
 the expected energy of all planes of the entry per hour, from midnight
 on, next to what your system produced.
+
+The days before today show the forecast of the evening before, the one
+you planned the day with: so you see how well the forecast matched the
+production.  The last forecast of a day would match nearly by itself,
+since it already knows most of the day.  *Days in the energy dashboard*
+of the solar forecast sets how many days (7 by default, up to 30).  The
+evening forecast comes from the records of the correction, so it needs a
+weather station; its diffuse part is estimated from the global
+radiation, and the loss of hot cells is left out.
 
 ### How the forecast is computed
 

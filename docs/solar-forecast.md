@@ -29,8 +29,9 @@ of an existing entry:
 
 * `solar_forecast` (at most one per entry): name and forecast point,
   *Auto* or a point within 30 km (FR-3.1.2); the correction by the
-  weather situation (beta), the optional sensor of the produced energy
-  and the power that ends a snow cover (`snow_clear_power`).
+  weather situation (beta), the optional sensor of the produced energy,
+  the power that ends a snow cover (`snow_clear_power`) and the days
+  before today in the energy dashboard (`dashboard_days`).
 * `pv_plane` (at most four): name, peak power, tilt, azimuth,
   performance ratio, temperature correction (FR-3.4.1).
 
@@ -121,9 +122,16 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
 ## Energy dashboard
 
 `energy.py` gives the energy of all planes of an entry per hour, in Wh,
-from local midnight on (FR-3.5.4), without network access.  It gives
-nothing for an entry without planes, without data, with an outdated
-forecast, or not loaded.
+from local midnight on (FR-3.5.4), without network access.  The days
+before, up to the setting *Days in the energy dashboard* (`dashboard_days`,
+0 to 30, default 7), come from the records: the profile of the evening
+before, else that of the morning, with the factor applied then
+(`calibration.past_forecast`).  The profile holds the global radiation
+only; the diffuse part follows Erbs, without the loss of hot cells, as
+for the plant factor.  The dashboard shows forecast hours of any period,
+so it compares past days too.  An outdated forecast leaves only the past
+days.  It gives nothing for an entry without planes, without data, or
+not loaded.
 
 ## Correction by the weather situation (beta)
 

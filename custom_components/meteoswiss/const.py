@@ -79,6 +79,12 @@ CONF_SNOW_CLEAR_POWER: Final = "snow_clear_power"
 MIN_SNOW_CLEAR_POWER: Final = 5
 MAX_SNOW_CLEAR_POWER: Final = 80
 DEFAULT_SNOW_CLEAR_POWER: Final = 20
+# Days before today the energy dashboard shows with the forecast of the
+# evening before (0: only today).
+CONF_DASHBOARD_DAYS: Final = "dashboard_days"
+MIN_DASHBOARD_DAYS: Final = 0
+MAX_DASHBOARD_DAYS: Final = 30
+DEFAULT_DASHBOARD_DAYS: Final = 7
 
 MIN_PEAK_POWER: Final = 0.1
 MAX_PEAK_POWER: Final = 100.0

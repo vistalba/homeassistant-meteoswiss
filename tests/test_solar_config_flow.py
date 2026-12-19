@@ -18,6 +18,7 @@ from custom_components.meteoswiss.const import (
     AUTOMATIC_POINT,
     CONF_AZIMUTH,
     CONF_CORRECTION,
+    CONF_DASHBOARD_DAYS,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
     CONF_PRODUCTION_SENSOR,
@@ -25,10 +26,13 @@ from custom_components.meteoswiss.const import (
     CONF_SOLAR_POINT,
     CONF_TEMPERATURE_CORRECTION,
     CONF_TILT,
+    DEFAULT_DASHBOARD_DAYS,
     DEFAULT_SNOW_CLEAR_POWER,
     DOMAIN,
+    MAX_DASHBOARD_DAYS,
     MAX_PV_PLANES,
     MAX_SNOW_CLEAR_POWER,
+    MIN_DASHBOARD_DAYS,
     MIN_SNOW_CLEAR_POWER,
     POINT_CHOICES,
     SUBENTRY_PV_PLANE,
@@ -112,6 +116,8 @@ async def test_add_solar_forecast(
         "automatic": "Solothurn (4500) · 435 m",
         "min_snow_clear_power": "5",
         "max_snow_clear_power": "80",
+        "min_dashboard_days": "0",
+        "max_dashboard_days": "30",
     }
     options = options_of(result, CONF_SOLAR_POINT)
     assert options[0] == {
@@ -142,6 +148,7 @@ async def test_add_solar_forecast(
         CONF_SOLAR_POINT: "1:774",
         CONF_CORRECTION: CORRECTION_CAUTIOUS,
         CONF_SNOW_CLEAR_POWER: DEFAULT_SNOW_CLEAR_POWER,
+        CONF_DASHBOARD_DAYS: DEFAULT_DASHBOARD_DAYS,
     }
     # The entry reloads with the new device and its sensors.
     state = hass.states.get("sensor.home_solar_forecast_run")
@@ -164,6 +171,7 @@ async def test_suggested_name(
         CONF_CORRECTION: CORRECTION_CAUTIOUS,
         CONF_PRODUCTION_SENSOR: None,
         CONF_SNOW_CLEAR_POWER: DEFAULT_SNOW_CLEAR_POWER,
+        CONF_DASHBOARD_DAYS: DEFAULT_DASHBOARD_DAYS,
     }
 
 
@@ -564,6 +572,7 @@ async def test_correction_and_production_sensor(
             CONF_CORRECTION: CORRECTION_PESSIMISTIC,
             CONF_PRODUCTION_SENSOR: "sensor.pv_energy",
             CONF_SNOW_CLEAR_POWER: 15,
+            CONF_DASHBOARD_DAYS: 30,
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -574,9 +583,11 @@ async def test_correction_and_production_sensor(
         CONF_CORRECTION: CORRECTION_PESSIMISTIC,
         CONF_PRODUCTION_SENSOR: "sensor.pv_energy",
         CONF_SNOW_CLEAR_POWER: 15.0,
+        CONF_DASHBOARD_DAYS: 30,
     }
     solar = entry.runtime_data.solar
     assert solar.snow_clear_power == 15.0
+    assert solar.dashboard_days == 30
     assert solar.correction == CORRECTION_PESSIMISTIC
     assert solar.production_sensor == "sensor.pv_energy"
 
@@ -590,6 +601,7 @@ async def test_correction_and_production_sensor(
     assert suggested[CONF_CORRECTION] == CORRECTION_PESSIMISTIC
     assert suggested[CONF_PRODUCTION_SENSOR] == "sensor.pv_energy"
     assert suggested[CONF_SNOW_CLEAR_POWER] == 15.0
+    assert suggested[CONF_DASHBOARD_DAYS] == 30
     # Without the sensor and with the correction off.
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
@@ -605,6 +617,7 @@ async def test_correction_and_production_sensor(
         CONF_SOLAR_POINT: AUTOMATIC_POINT,
         CONF_CORRECTION: CORRECTION_OFF,
         CONF_SNOW_CLEAR_POWER: DEFAULT_SNOW_CLEAR_POWER,
+        CONF_DASHBOARD_DAYS: DEFAULT_DASHBOARD_DAYS,
     }
     assert entry.runtime_data.solar.production_sensor is None
 
@@ -647,6 +660,43 @@ async def test_snow_clear_power_limits(
         assert_subentry_errors_translated(SUBENTRY_SOLAR, result)
 
 
+@pytest.mark.parametrize(
+    ("days", "valid"),
+    [
+        (MIN_DASHBOARD_DAYS - 1, False),
+        (MIN_DASHBOARD_DAYS, True),
+        (MAX_DASHBOARD_DAYS, True),
+        (MAX_DASHBOARD_DAYS + 1, False),
+        (7.5, False),
+        ("week", False),
+    ],
+)
+async def test_dashboard_days_limits(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    days: object,
+    valid: bool,
+) -> None:
+    entry = await setup_solar_entry(hass, subentries=[])
+    result = await _start(hass, entry.entry_id, SUBENTRY_SOLAR)
+    flow = hass.config_entries.subentries._progress[result["flow_id"]]
+    result = await flow.async_step_user(
+        {
+            "name": "Home solar",
+            CONF_SOLAR_POINT: AUTOMATIC_POINT,
+            CONF_CORRECTION: CORRECTION_CAUTIOUS,
+            CONF_DASHBOARD_DAYS: days,
+        }
+    )
+    if valid:
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert result["data"][CONF_DASHBOARD_DAYS] == days
+    else:
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"] == {CONF_DASHBOARD_DAYS: "dashboard_days_out_of_range"}
+        assert_subentry_errors_translated(SUBENTRY_SOLAR, result)
+
+
 async def test_reconfigure_of_an_older_solar_forecast(
     hass: HomeAssistant, meteoswiss_api: MeteoSwissAPI
 ) -> None:
@@ -657,7 +707,9 @@ async def test_reconfigure_of_an_older_solar_forecast(
     )
     assert CONF_CORRECTION not in subentry.data
     assert CONF_SNOW_CLEAR_POWER not in subentry.data
+    assert CONF_DASHBOARD_DAYS not in subentry.data
     assert entry.runtime_data.solar.snow_clear_power == DEFAULT_SNOW_CLEAR_POWER
+    assert entry.runtime_data.solar.dashboard_days == DEFAULT_DASHBOARD_DAYS
     assert entry.runtime_data.solar.correction == CORRECTION_CAUTIOUS
     result = await _reconfigure(
         hass, entry.entry_id, subentry.subentry_id, SUBENTRY_SOLAR
@@ -673,4 +725,7 @@ async def test_reconfigure_of_an_older_solar_forecast(
     # Nor a power that ends the snow cover: the default.
     assert entry.subentries[subentry.subentry_id].data[CONF_SNOW_CLEAR_POWER] == (
         DEFAULT_SNOW_CLEAR_POWER
+    )
+    assert entry.subentries[subentry.subentry_id].data[CONF_DASHBOARD_DAYS] == (
+        DEFAULT_DASHBOARD_DAYS
     )
