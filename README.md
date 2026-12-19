@@ -249,9 +249,9 @@ you planned the day with: so you see how well the forecast matched the
 production.  The last forecast of a day would match nearly by itself,
 since it already knows most of the day.  *Days in the energy dashboard*
 of the solar forecast sets how many days (7 by default, up to 30).  The
-evening forecast comes from the records of the correction, so it needs a
-weather station; its diffuse part is estimated from the global
-radiation, and the loss of hot cells is left out.
+energy of the evening forecast is stored as it was shown, in the
+records of the correction, so it needs a weather station; days before
+it was stored show none.
 
 ### How the forecast is computed
 
@@ -317,7 +317,7 @@ network do not), the integration records for each day:
   error*).
 
 The records stay on your Home Assistant, at most ten years, in a file
-per year of less than one megabyte.  They are recorded whether the
+per year of at most 1.1 megabytes.  They are recorded whether the
 correction is on or off, so you can turn it on later with the history.
 Deleting the entry deletes them; deleting only the solar forecast does
 not.

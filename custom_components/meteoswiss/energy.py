@@ -20,7 +20,7 @@ async def async_get_solar_forecast(
     From the start of the local day on, so the dashboard compares forecast
     and production for the whole of today.  The days before, as many as
     the solar forecast is set to, show the forecast of the evening before
-    as recorded, so the dashboard compares the production with the
+    as it was shown then, so the dashboard compares the production with the
     forecast the day was planned with; an outdated forecast leaves only
     those.
     """
@@ -41,9 +41,6 @@ async def async_get_solar_forecast(
         hour: value
         for hour, value in past_forecast(
             solar.history.records.values(),
-            solar.planes.values(),
-            solar.data.point["latitude"],
-            solar.data.point["longitude"],
             today - timedelta(days=solar.dashboard_days),
             today - timedelta(days=1),
         ).items()

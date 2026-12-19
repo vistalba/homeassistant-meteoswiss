@@ -449,8 +449,8 @@ def test_snow_days_learn_from_the_station() -> None:
     assert sample.ratio == 0.0
 
 
-def profile(day: date, radiation: float, factor: float = 1.0) -> Snapshot:
-    """A profile of 10 to 13 UTC with the same radiation each hour."""
+def profile(day: date, energy: float | None) -> Snapshot:
+    """A profile of 10 to 13 UTC with the same radiation and energy each hour."""
     hours = [
         datetime(day.year, day.month, day.day, h, tzinfo=UTC) for h in range(10, 14)
     ]
@@ -459,56 +459,38 @@ def profile(day: date, radiation: float, factor: float = 1.0) -> Snapshot:
         run=hours[0] - timedelta(hours=17),
         icon=None,
         day_class=MIXED,
-        factor=factor,
-        hours=dict.fromkeys(hours, radiation),
+        factor=0.8,
+        hours=dict.fromkeys(hours, 400.0),
+        energy={} if energy is None else dict.fromkeys(hours, energy),
     )
 
 
 def test_past_forecast() -> None:
-    """The evening before, else the morning, with the factor applied then."""
+    """The energy of the evening before as shown then; nothing else."""
     days = [TODAY - timedelta(days=back) for back in range(1, 5)]
     records = [
-        # Yesterday: evening and morning; the evening counts.
         DayRecord(
             days[0],
             profiles={
-                PROFILE_EVENING: profile(days[0], 400.0, 0.9),
-                PROFILE_MORNING: profile(days[0], 100.0),
+                PROFILE_EVENING: profile(days[0], 4000.0),
+                PROFILE_MORNING: profile(days[0], None),
             },
         ),
-        # Only the morning: installed in the night.
-        DayRecord(days[1], profiles={PROFILE_MORNING: profile(days[1], 200.0)}),
-        # No profile: nothing.
-        DayRecord(days[2]),
+        # Only the morning: installed in the night.  Not the evening.
+        DayRecord(days[1], profiles={PROFILE_MORNING: profile(days[1], None)}),
+        # Recorded without energy (1.7.0b8 and before, or without planes):
+        # nothing, not an estimate.
+        DayRecord(days[2], profiles={PROFILE_EVENING: profile(days[2], None)}),
         # Before the first day.
-        DayRecord(days[3], profiles={PROFILE_EVENING: profile(days[3], 300.0)}),
+        DayRecord(days[3], profiles={PROFILE_EVENING: profile(days[3], 500.0)}),
     ]
-    energy = past_forecast(
-        reversed(records), [PLANE], LATITUDE, LONGITUDE, days[2], days[0]
+    energy = past_forecast(reversed(records), days[2], days[0])
+    assert energy == profile(days[0], 4000.0).energy
+    assert past_forecast(records, days[3], days[0]) == {
+        **profile(days[3], 500.0).energy,
+        **profile(days[0], 4000.0).energy,
+    }
+    assert list(past_forecast(records, days[3], days[0])) == sorted(
+        past_forecast(records, days[3], days[0])
     )
-    yesterday = profile(days[0], 400.0).hours
-    before = profile(days[1], 200.0).hours
-    assert list(energy) == sorted(before) + sorted(yesterday)
-    for hour in yesterday:
-        assert energy[hour] == pytest.approx(
-            0.9 * expected_energy([PLANE], 400.0, hour, LATITUDE, LONGITUDE)
-        )
-    for hour in before:
-        assert energy[hour] == pytest.approx(
-            expected_energy([PLANE], 200.0, hour, LATITUDE, LONGITUDE)
-        )
-
-
-def test_past_forecast_is_at_most_the_peak_power() -> None:
-    day = TODAY - timedelta(days=1)
-    record = DayRecord(day, profiles={PROFILE_EVENING: profile(day, 1000.0, 1.5)})
-    energy = past_forecast([record], [PLANE], LATITUDE, LONGITUDE, day, day)
-    assert max(energy.values()) == PLANE.peak_power * 1000
-
-
-def test_past_forecast_without_records_or_planes() -> None:
-    day = TODAY - timedelta(days=1)
-    record = DayRecord(day, profiles={PROFILE_EVENING: profile(day, 500.0)})
-    assert past_forecast([], [PLANE], LATITUDE, LONGITUDE, day, day) == {}
-    energy = past_forecast([record], [], LATITUDE, LONGITUDE, day, day)
-    assert set(energy.values()) == {0.0}
+    assert past_forecast([], days[3], days[0]) == {}

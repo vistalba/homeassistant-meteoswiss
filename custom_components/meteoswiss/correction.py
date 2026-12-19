@@ -361,6 +361,10 @@ class Snapshot:
     hours: dict[datetime, float]
     # Low cloud cover (0 to 1) by the start of the hour, where known.
     low_cloud: dict[datetime, float] = field(default_factory=dict)
+    # Energy of all PV planes (whole Wh) by the start of the hour, as shown
+    # then: corrected, for the energy dashboard.  Only in the profile of the
+    # evening; empty without planes and in the records of 1.7.0b8 and before.
+    energy: dict[datetime, float] = field(default_factory=dict)
 
     @property
     def total(self) -> float:
@@ -472,7 +476,7 @@ class DayRecord:
         """Return the hours the record has values of."""
         result = set(self.sunny) | set(self.measured) | set(self.production)
         for profile in self.profiles.values():
-            result |= set(profile.hours) | set(profile.low_cloud)
+            result |= set(profile.hours) | set(profile.low_cloud) | set(profile.energy)
         return result
 
     def as_dict(self) -> dict[str, Any]:
@@ -500,6 +504,11 @@ class DayRecord:
                     "factor": p.factor,
                     "radiation": _series(first, p.hours, _decimal),
                     "low_cloud": _series(first, p.low_cloud, _hundredths),
+                    **(
+                        {"energy": _series(first, p.energy, _integer)}
+                        if p.energy
+                        else {}
+                    ),
                 }
                 for name, p in self.profiles.items()
             },
@@ -542,6 +551,7 @@ class DayRecord:
                 factor=float(p["factor"]),
                 hours=_parse_series(first, p["radiation"]),
                 low_cloud=_parse_series(first, p["low_cloud"]),
+                energy=_parse_series(first, p.get("energy", "")),
             )
         return cls(
             day=date.fromisoformat(data["day"]),
