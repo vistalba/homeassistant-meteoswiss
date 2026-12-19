@@ -2,36 +2,47 @@
     "issues": {
         "deprecated_yaml": {
             "title": "La configurazione YAML di MeteoSvizzera viene rimossa",
-            "description": "La configurazione di MeteoSvizzera utilizzando YAML viene rimossa.\\n\\nLa tua configurazione YAML esistente è stata importata automaticamente nel pannello di controllo.\\n\\nRimuovi la configurazione svizzera di Meteo dal tuo file configuration.yaml e riavvia Home Assistant per risolvere questo problema."
+            "description": "La configurazione di MeteoSvizzera utilizzando YAML viene rimossa.\n\nLa tua configurazione YAML esistente è stata importata automaticamente nel pannello di controllo.\n\nRimuovi la configurazione svizzera di Meteo dal tuo file configuration.yaml e riavvia Home Assistant per risolvere questo problema."
         },
         "station_no_data": {
             "title": "La stazione meteorologica di MeteoSvizzera sembra essere andata perduta",
-            "description": "La stazione meteorologica di MeteoSvizzera utilizzando ({station}) non offre più dati.\\n\\nAttualmente, l'unico riparazione possibile prevede la rimozione e la riacquisizione dell'integrazione di MeteoSvizzera, selezionando una nuova stazione meteorologica in tempo reale.\\n\\nFino a che questa riparazione non sia effettuata, tutti i sensori e le relazioni meteorologici in tempo reale provenienti da questa stazione mostreranno come indisponibili."
+            "description": "La stazione meteorologica in tempo reale usata da MeteoSvizzera ({station}) non offre più dati.\n\nPer risolvere, apri l'integrazione MeteoSvizzera, scegli **Riconfigura** nel menu della voce e seleziona un'altra stazione in tempo reale. I sensori mantengono i loro ID entità.\n\nFinché questa riparazione non sarà effettuata, tutti i sensori e i rapporti meteorologici in tempo reale di questa stazione risulteranno non disponibili."
         },
         "postcode_no_data": {
             "title": "MeteoSvizzera sembra non fornire previsioni per il codice di avviamento",
-            "description": "Il codice di avviamento {postcode} sembra non avere alcuna previsione disponibile.\n\nAttualmente, l'unica correzione possibile consiste nell'eliminare e riacquisire l'integrazione MeteoSvizzera, selezionando un nuovo codice di avviamento.\n\nFinché questa correzione non è stata eseguita, la previsione mostrerà come indisponibile."
+            "description": "Il codice postale {postcode} sembra non avere alcuna previsione disponibile.\n\nPer risolvere, apri l'integrazione MeteoSvizzera, scegli **Riconfigura** nel menu della voce e inserisci un altro codice postale. L'entità meteo mantiene il suo ID.\n\nFinché questa correzione non sarà eseguita, la previsione risulterà non disponibile."
         },
         "improperly_configured": {
             "title": "L'integrazione di MeteoSvizzera non è configurata correttamente",
-            "description": "L'integrazione di MeteoSvizzera con ID di inserimento {entry_id} non è configurata correttamente.\\n\\nPer favore, rimuovi il tuo entry di configurazione e ricrearlo."
+            "description": "L'integrazione MeteoSvizzera con ID voce {entry_id} non è configurata correttamente: non ha un nome.\n\nPer risolvere, apri l'integrazione MeteoSvizzera, scegli **Riconfigura** nel menu della voce e inserisci un nome per la previsione."
+        },
+        "solar_forecast_outdated": {
+            "title": "La previsione solare di MeteoSvizzera è scaduta",
+            "description": "L'ultima previsione solare pubblicata da MeteoSvizzera è del {run}. Le previsioni più vecchie di sei ore non sono mostrate, e la dashboard energia non ha previsioni finché MeteoSvizzera ne pubblica una nuova.\n\nSi risolve da sé; se dura, MeteoSvizzera potrebbe aver cambiato il servizio: cerca un aggiornamento dell'integrazione."
+        },
+        "solar_point_missing": {
+            "title": "Il punto della previsione solare di MeteoSvizzera non esiste più",
+            "description": "MeteoSvizzera non prevede più il punto scelto per la previsione solare. Finché non ne scegli un altro, si usa il punto del numero postale.\n\nPer riparare, apri l'integrazione MeteoSwiss, scegli **Riconfigura** nel menu della previsione solare e seleziona un altro punto di previsione."
         }
     },
     "config": {
         "abort": {
             "already_configured": "Già configurato",
-            "unknown": "Errore sconosciuto: per favore riprova più tardi"
+            "unknown": "Errore sconosciuto: per favore riprova più tardi",
+            "cannot_connect": "Impossibile connettersi a MeteoSvizzera; per favore riprova più tardi",
+            "reconfigure_successful": "Le impostazioni sono state modificate",
+            "invalid_data": "MeteoSvizzera ha cambiato il formato dei suoi dati e questa versione dell'integrazione non può leggerli; cerca un aggiornamento dell'integrazione"
         },
         "error": {
             "cannot_query_address": "OpenStreetMap rifiuta di indovinare l'indirizzo della tua posizione; per favore inserisci le informazioni manualmente",
             "cannot_query_postcode": "OpenStreetMap rifiuta di indovinare il codice postale della tua posizione; per favore inserisci le informazioni manualmente",
-            "lat": "La longitudine fornita non cade tra -90 e 90 gradi",
+            "lat": "La latitudine fornita non cade tra -90 e 90 gradi",
             "lon": "La longitudine fornita non cade tra -180 e 180 gradi",
             "invalid_station_name": "Il nome della stazione è invalido; per favore controlla {station_url} per la lista delle stazioni",
             "invalid_postcode": "Il codice postale è invalido; questa integrazione funziona solo con i codici postali svizzeri",
             "forecast_name_empty": "Il nome del preavviso non può essere vuoto",
             "empty_name": "Il nome da visualizzare è vuoto",
-            "update_interval_too_low": "L'intervallo di aggiornamento è troppo basso; deve essere almeno 1 minuto"
+            "update_interval_too_low": "L'intervallo di aggiornamento è troppo breve; deve essere di almeno 5 minuti"
         },
         "step": {
             "user": {
@@ -58,8 +69,383 @@
                     "precipitation_station": "Stazione di precipitazioni in tempo reale",
                     "real_time_precipitation_name": "Nomi di entità di precipitazioni in tempo reale"
                 },
-                "description": "La stazione meteorologica in tempo reale viene utilizzata per cercare il meteo attuale alla stazione e fornire loro come sensori. Selezionando la prima opzione della lista, si disattiva i sensori di meteo in tempo reale.\\n\\nSe una stazione meteorologica è selezionata, il campo dei nomi delle entità in tempo reale viene utilizzato per denominare le entità in tempo reale (sensori). Se nessuna stazione è scelta, si ignora il campo dei nomi delle entità in tempo reale.\\n\\n{station_url} elenca le stazioni meteorologiche in tempo reale disponibili.",
+                "description": "La stazione meteorologica in tempo reale viene utilizzata per cercare il meteo attuale alla stazione e fornire loro come sensori. Selezionando la prima opzione della lista, si disattiva i sensori di meteo in tempo reale.\n\nSe una stazione meteorologica è selezionata, il campo dei nomi delle entità in tempo reale viene utilizzato per denominare le entità in tempo reale (sensori). Se nessuna stazione è scelta, si ignora il campo dei nomi delle entità in tempo reale.\n\n{station_url} elenca le stazioni meteorologiche in tempo reale disponibili.",
                 "title": "Meteo in tempo reale"
+            },
+            "reconfigure": {
+                "title": "Modifica le impostazioni di MeteoSvizzera",
+                "description": "Modifica il codice postale delle previsioni, le stazioni in tempo reale e i loro nomi. Le entità e i loro ID vengono mantenuti.\n\nLa prima opzione di un elenco di stazioni rimuove i sensori di quella stazione.\n\n{station_url} elenca le stazioni in tempo reale disponibili.",
+                "data": {
+                    "postcode": "Codice postale",
+                    "forecast_name": "Nome dell'entità del preavviso (meteorologico)",
+                    "station": "Stazione meteo in tempo reale",
+                    "real_time_name": "Nomi di entità meteo in tempo reale",
+                    "precipitation_station": "Stazione di precipitazioni in tempo reale",
+                    "real_time_precipitation_name": "Nomi di entità di precipitazioni in tempo reale"
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "improperly_configured": {
+            "message": "La voce di configurazione {entry_id} non ha un nome; riconfigurala e inserisci un nome per la previsione"
+        },
+        "update_failed": {
+            "message": "Errore durante il recupero dei dati da MeteoSvizzera: {error}"
+        },
+        "solar_update_failed": {
+            "message": "Errore nel recupero della previsione solare di MeteoSvizzera: {error}"
+        },
+        "solar_no_point": {
+            "message": "MeteoSvizzera non ha un punto di previsione per questa voce"
+        },
+        "solar_no_run": {
+            "message": "MeteoSvizzera non ha pubblicato alcuna previsione dell'irraggiamento oggi né ieri"
+        },
+        "solar_point_without_data": {
+            "message": "MeteoSvizzera non ha previsioni per il punto {point}"
+        },
+        "pollen_update_failed": {
+            "message": "Errore nel recupero dei pollini della stazione {station} da MeteoSvizzera"
+        }
+    },
+    "entity": {
+        "sensor": {
+            "temperature": {
+                "name": "temperatura"
+            },
+            "rain_10min": {
+                "name": "pioggia in 10 minuti"
+            },
+            "sunshine_10min": {
+                "name": "soleggiamento in 10 minuti"
+            },
+            "irradiance": {
+                "name": "radiazione globale"
+            },
+            "humidity": {
+                "name": "umidità"
+            },
+            "dew_point": {
+                "name": "punto di rugiada"
+            },
+            "wind_direction": {
+                "name": "direzione del vento"
+            },
+            "wind_speed": {
+                "name": "velocità del vento"
+            },
+            "wind_gust": {
+                "name": "raffica massima"
+            },
+            "pressure": {
+                "name": "pressione"
+            },
+            "pressure_qff": {
+                "name": "pressione QFF"
+            },
+            "pressure_qnh": {
+                "name": "pressione QNH"
+            },
+            "global_radiation": {
+                "name": "irraggiamento globale"
+            },
+            "diffuse_radiation": {
+                "name": "irraggiamento diffuso"
+            },
+            "sunshine_duration": {
+                "name": "durata del soleggiamento"
+            },
+            "irradiation_today": {
+                "name": "irradiazione oggi"
+            },
+            "irradiation_tomorrow": {
+                "name": "irradiazione domani"
+            },
+            "energy_today": {
+                "name": "produzione di energia oggi"
+            },
+            "energy_tomorrow": {
+                "name": "produzione di energia domani"
+            },
+            "energy_remaining_today": {
+                "name": "produzione di energia restante oggi"
+            },
+            "energy_current_hour": {
+                "name": "produzione di energia quest'ora"
+            },
+            "energy_next_hour": {
+                "name": "produzione di energia ora successiva"
+            },
+            "forecast_run": {
+                "name": "calcolo della previsione"
+            },
+            "correction_today": {
+                "name": "Correzione della previsione oggi"
+            },
+            "correction_tomorrow": {
+                "name": "Correzione della previsione domani"
+            },
+            "recorded_days": {
+                "name": "Giorni registrati"
+            },
+            "forecast_error": {
+                "name": "Errore di previsione"
+            },
+            "plant_factor": {
+                "name": "Fattore dell’impianto"
+            },
+            "energy_forecast_error": {
+                "name": "Errore di previsione dell’energia"
+            },
+            "warning_level": {
+                "name": "Livello di allerta"
+            },
+            "warning": {
+                "name": "Allerta",
+                "state": {
+                    "none": "Nessuna",
+                    "wind": "Vento",
+                    "thunderstorm": "Temporali",
+                    "rain": "Pioggia",
+                    "snow": "Neve",
+                    "slippery_roads": "Strade sdrucciolevoli",
+                    "frost": "Gelo",
+                    "heat": "Canicola",
+                    "avalanches": "Valanghe",
+                    "earthquake": "Terremoto",
+                    "forest_fire": "Incendio boschivo",
+                    "flood": "Piena",
+                    "unknown": "Sconosciuta"
+                }
+            },
+            "pollen_hazel": {
+                "name": "Nocciolo"
+            },
+            "pollen_alder": {
+                "name": "Ontano"
+            },
+            "pollen_birch": {
+                "name": "Betulla"
+            },
+            "pollen_ash": {
+                "name": "Frassino"
+            },
+            "pollen_beech": {
+                "name": "Faggio"
+            },
+            "pollen_oak": {
+                "name": "Quercia"
+            },
+            "pollen_grasses": {
+                "name": "Graminacee"
+            },
+            "dashboard_forecast_bias_7_days": {
+                "name": "Scostamento della previsione del dashboard 7 giorni"
+            },
+            "dashboard_forecast_bias_30_days": {
+                "name": "Scostamento della previsione del dashboard 30 giorni"
+            },
+            "dashboard_forecast_error_7_days": {
+                "name": "Errore della previsione del dashboard 7 giorni"
+            },
+            "dashboard_forecast_error_30_days": {
+                "name": "Errore della previsione del dashboard 30 giorni"
+            }
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Opzioni MeteoSwiss",
+                "description": "Con quale frequenza vengono scaricate le previsioni e le misurazioni, e quanto può essere vecchia una misurazione prima che i sensori la mostrino come non disponibile (per esempio quando una stazione smette di trasmettere).",
+                "data": {
+                    "update_interval": "Intervallo di aggiornamento (minuti)",
+                    "max_age": "Età massima delle misurazioni (minuti)"
+                }
+            }
+        },
+        "error": {
+            "update_interval_too_low": "L'intervallo di aggiornamento è troppo breve; deve essere di almeno 5 minuti",
+            "max_age_out_of_range": "L'età massima deve essere compresa tra {min_max_age} e {max_max_age} minuti"
+        }
+    },
+    "config_subentries": {
+        "solar_forecast": {
+            "entry_type": "Previsione solare",
+            "initiate_flow": {
+                "user": "Aggiungi previsione solare"
+            },
+            "step": {
+                "user": {
+                    "title": "Previsione solare",
+                    "description": "Previsione oraria dell'irraggiamento di MeteoSvizzera per i prossimi nove giorni.\n\n**Auto** usa il punto di previsione del numero postale di questa voce ({automatic}) e lo segue quando il numero postale cambia. Un punto più in alto o una stazione meteo vicina può corrispondere meglio al tuo tetto, per esempio sopra la nebbia.",
+                    "data": {
+                        "name": "Nome",
+                        "point": "Punto di previsione",
+                        "correction": "Correzione secondo la situazione meteo (beta)",
+                        "production_sensor": "Energia prodotta (facoltativo)",
+                        "snow_clear_power": "Neve sparita da (% della potenza di picco)",
+                        "dashboard_days": "Giorni passati nella dashboard energia",
+                        "dashboard_forecast_day": "Previsione della dashboard registrata",
+                        "dashboard_forecast_time": "Previsione della dashboard registrata alle",
+                        "terrain_horizon": "Orizzonte del terreno",
+                        "module_height": "Altezza dei moduli dal suolo (m)"
+                    },
+                    "data_description": {
+                        "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
+                        "point": "Punto della previsione di MeteoSvizzera: numeri postali, stazioni meteo e punti di montagna vicini.",
+                        "correction": "Corregge la previsione di produzione con gli errori delle previsioni passate, secondo la situazione meteo e la stagione: della tua produzione se scegli il suo sensore, altrimenti alla stazione meteo di questa voce. Richiede alcune settimane di registrazioni; fino ad allora la previsione resta quasi non corretta. Vedi il README.",
+                        "production_sensor": "Contatore di energia del tuo impianto FV (kWh), registrato ogni ora. La correzione impara allora dalla tua produzione invece che dalla stazione meteo; è anche confrontata con la radiazione misurata.",
+                        "snow_clear_power": "Con il sensore dell'energia prodotta: un'ora in cui il tuo impianto fornisce almeno questa quota della sua potenza di picco mostra i moduli liberi dalla neve. I giorni con neve sui moduli imparano dalla stazione meteo.",
+                        "dashboard_days": "La dashboard energia mostra questi giorni passati con la previsione registrata per loro (vedi sotto), invariata, per vedere quanto corrispondeva alla produzione; 0 mostra solo oggi. Richiede le registrazioni della correzione (una stazione meteo).",
+                        "dashboard_forecast_day": "La dashboard energia mostra per ogni giorno la previsione com'era a quest'ora: il giorno prima (per vedere quanto corrispondeva la previsione con cui hai pianificato) o il giorno stesso. Fino ad allora oggi mostra la previsione attuale.",
+                        "dashboard_forecast_time": "Ora locale; la previsione viene registrata entro 15 minuti.",
+                        "terrain_horizon": "Montagne e colline nascondono il sole: orizzonte della tua casa dal modello altimetrico di swisstopo, scaricato una volta (Svizzera e Liechtenstein).",
+                        "module_height": "Altezza dei moduli dal suolo presso la casa di Home Assistant, per l'orizzonte del terreno: più sono in alto, più vedono oltre una collina vicina. Circa 5 m per un tetto."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifica la previsione solare",
+                    "description": "Previsione oraria dell'irraggiamento di MeteoSvizzera per i prossimi nove giorni.\n\n**Auto** usa il punto di previsione del numero postale di questa voce ({automatic}) e lo segue quando il numero postale cambia. Un punto più in alto o una stazione meteo vicina può corrispondere meglio al tuo tetto, per esempio sopra la nebbia.",
+                    "data": {
+                        "name": "Nome",
+                        "point": "Punto di previsione",
+                        "correction": "Correzione secondo la situazione meteo (beta)",
+                        "production_sensor": "Energia prodotta (facoltativo)",
+                        "snow_clear_power": "Neve sparita da (% della potenza di picco)",
+                        "dashboard_days": "Giorni passati nella dashboard energia",
+                        "dashboard_forecast_day": "Previsione della dashboard registrata",
+                        "dashboard_forecast_time": "Previsione della dashboard registrata alle",
+                        "terrain_horizon": "Orizzonte del terreno",
+                        "module_height": "Altezza dei moduli dal suolo (m)"
+                    },
+                    "data_description": {
+                        "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
+                        "point": "Punto della previsione di MeteoSvizzera: numeri postali, stazioni meteo e punti di montagna vicini.",
+                        "correction": "Corregge la previsione di produzione con gli errori delle previsioni passate, secondo la situazione meteo e la stagione: della tua produzione se scegli il suo sensore, altrimenti alla stazione meteo di questa voce. Richiede alcune settimane di registrazioni; fino ad allora la previsione resta quasi non corretta. Vedi il README.",
+                        "production_sensor": "Contatore di energia del tuo impianto FV (kWh), registrato ogni ora. La correzione impara allora dalla tua produzione invece che dalla stazione meteo; è anche confrontata con la radiazione misurata.",
+                        "snow_clear_power": "Con il sensore dell'energia prodotta: un'ora in cui il tuo impianto fornisce almeno questa quota della sua potenza di picco mostra i moduli liberi dalla neve. I giorni con neve sui moduli imparano dalla stazione meteo.",
+                        "dashboard_days": "La dashboard energia mostra questi giorni passati con la previsione registrata per loro (vedi sotto), invariata, per vedere quanto corrispondeva alla produzione; 0 mostra solo oggi. Richiede le registrazioni della correzione (una stazione meteo).",
+                        "dashboard_forecast_day": "La dashboard energia mostra per ogni giorno la previsione com'era a quest'ora: il giorno prima (per vedere quanto corrispondeva la previsione con cui hai pianificato) o il giorno stesso. Fino ad allora oggi mostra la previsione attuale.",
+                        "dashboard_forecast_time": "Ora locale; la previsione viene registrata entro 15 minuti.",
+                        "terrain_horizon": "Montagne e colline nascondono il sole: orizzonte della tua casa dal modello altimetrico di swisstopo, scaricato una volta (Svizzera e Liechtenstein).",
+                        "module_height": "Altezza dei moduli dal suolo presso la casa di Home Assistant, per l'orizzonte del terreno: più sono in alto, più vedono oltre una collina vicina. Circa 5 m per un tetto."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il nome è vuoto",
+                "snow_clear_power_out_of_range": "La potenza che pone fine alla neve deve essere tra {min_snow_clear_power} e {max_snow_clear_power} %",
+                "dashboard_days_out_of_range": "I giorni nella dashboard energia devono essere un numero intero tra {min_dashboard_days} e {max_dashboard_days}",
+                "invalid_time": "Inserisci un'ora nel formato HH:MM",
+                "module_height_out_of_range": "L'altezza dei moduli deve essere compresa tra {min_module_height} e {max_module_height} m"
+            },
+            "abort": {
+                "already_configured": "Questa voce ha già una previsione solare",
+                "cannot_connect": "Connessione a MeteoSvizzera non riuscita; riprova più tardi",
+                "invalid_data": "MeteoSvizzera ha cambiato il formato dei suoi dati, e questa versione dell'integrazione non li può leggere; cerca un aggiornamento dell'integrazione",
+                "reconfigure_successful": "Le impostazioni sono state modificate"
+            }
+        },
+        "pv_plane": {
+            "entry_type": "Superficie FV",
+            "initiate_flow": {
+                "user": "Aggiungi superficie FV"
+            },
+            "step": {
+                "user": {
+                    "title": "Superficie FV",
+                    "description": "Moduli con lo stesso orientamento. Aggiungi una superficie per orientamento, al massimo {max_planes}; la dashboard energia le mostra insieme.\n\nPotenza di picco: da {min_peak_power} a {max_peak_power} kWp. Inclinazione: da 0° orizzontale a 90° verticale. Azimut: 0° nord, 90° est, 180° sud, 270° ovest. Performance ratio: da {min_performance_ratio} a {max_performance_ratio}, la parte di energia che resta dopo le perdite di inverter, cavi, calore e sporco.",
+                    "data": {
+                        "name": "Nome",
+                        "peak_power": "Potenza di picco",
+                        "tilt": "Inclinazione",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Performance ratio",
+                        "temperature_correction": "Considera la temperatura delle celle"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Riduce la resa nelle ore calde con la previsione della temperatura del numero postale. Usa allora un performance ratio più alto, circa da 0,85 a 0,9."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifica la superficie FV",
+                    "description": "Moduli con lo stesso orientamento. Aggiungi una superficie per orientamento, al massimo {max_planes}; la dashboard energia le mostra insieme.\n\nPotenza di picco: da {min_peak_power} a {max_peak_power} kWp. Inclinazione: da 0° orizzontale a 90° verticale. Azimut: 0° nord, 90° est, 180° sud, 270° ovest. Performance ratio: da {min_performance_ratio} a {max_performance_ratio}, la parte di energia che resta dopo le perdite di inverter, cavi, calore e sporco.",
+                    "data": {
+                        "name": "Nome",
+                        "peak_power": "Potenza di picco",
+                        "tilt": "Inclinazione",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Performance ratio",
+                        "temperature_correction": "Considera la temperatura delle celle"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Riduce la resa nelle ore calde con la previsione della temperatura del numero postale. Usa allora un performance ratio più alto, circa da 0,85 a 0,9."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il nome è vuoto",
+                "name_taken": "Un'altra superficie FV ha questo nome",
+                "peak_power_out_of_range": "La potenza di picco deve essere tra {min_peak_power} e {max_peak_power} kWp",
+                "tilt_out_of_range": "L'inclinazione deve essere tra 0 e 90 gradi",
+                "azimuth_out_of_range": "L'azimut deve essere tra 0 e 359 gradi",
+                "performance_ratio_out_of_range": "Il performance ratio deve essere tra {min_performance_ratio} e {max_performance_ratio}"
+            },
+            "abort": {
+                "too_many_planes": "Una voce può avere al massimo {max_planes} superfici FV",
+                "reconfigure_successful": "Le impostazioni sono state modificate"
+            }
+        },
+        "pollen": {
+            "entry_type": "Stazione dei pollini",
+            "initiate_flow": {
+                "user": "Aggiungi stazione dei pollini"
+            },
+            "step": {
+                "user": {
+                    "title": "Stazione dei pollini",
+                    "description": "MeteoSvizzera misura i pollini di sette piante ogni ora, per m³ d'aria, e pubblica ogni ora circa 40 minuti dopo la sua fine. Le stazioni sono ordinate secondo la distanza da casa. Non esiste una previsione dei pollini.",
+                    "data": {
+                        "name": "Nome",
+                        "station": "Stazione"
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifica la stazione dei pollini",
+                    "description": "MeteoSvizzera misura i pollini di sette piante ogni ora, per m³ d'aria, e pubblica ogni ora circa 40 minuti dopo la sua fine. Le stazioni sono ordinate secondo la distanza da casa. Non esiste una previsione dei pollini.",
+                    "data": {
+                        "name": "Nome",
+                        "station": "Stazione"
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il nome è vuoto",
+                "unknown_station": "MeteoSvizzera non ha nessuna stazione dei pollini con questo codice"
+            },
+            "abort": {
+                "already_configured": "Questa voce ha già una stazione dei pollini",
+                "cannot_connect": "Connessione a MeteoSvizzera non riuscita; riprova più tardi",
+                "invalid_data": "MeteoSvizzera ha cambiato il formato dei suoi dati e questa versione dell'integrazione non riesce a leggerli; cerca un aggiornamento dell'integrazione",
+                "reconfigure_successful": "Le impostazioni sono state modificate"
+            }
+        }
+    },
+    "selector": {
+        "correction": {
+            "options": {
+                "off": "Disattivata",
+                "expected": "Attesa (mediana)",
+                "cautious": "Prudente (quantile 30 %)",
+                "pessimistic": "Pessimistica (quantile 10 %)"
+            }
+        },
+        "dashboard_forecast_day": {
+            "options": {
+                "day_before": "Il giorno prima",
+                "same_day": "Il giorno stesso"
             }
         }
     }

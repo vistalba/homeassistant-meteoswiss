@@ -2,25 +2,36 @@
     "issues": {
         "deprecated_yaml": {
             "title": "La configuration YAML de MétéoSuisse est en train de être supprimée",
-            "description": "La configuration YAML de MétéoSuisse est en train d'être supprimée.\\n\\nL'importation automatique de votre configuration YAML a été effectuée avec succès dans l'interface utilisateur.\\n\\nSupprimez la configuration MétéoSuisse de votre fichier configuration.yaml et redémarrez Home Assistant pour résoudre ce problème."
+            "description": "La configuration YAML de MétéoSuisse est en train d'être supprimée.\n\nL'importation automatique de votre configuration YAML a été effectuée avec succès dans l'interface utilisateur.\n\nSupprimez la configuration MétéoSuisse de votre fichier configuration.yaml et redémarrez Home Assistant pour résoudre ce problème."
         },
         "station_no_data": {
             "title": "La station météo de MétéoSuisse semble avoir disparu",
-            "description": "La station météo en temps réel de MétéoSuisse, qui utilise ({station}), n'offre plus de données.\\n\\nActuellement, la seule possibilité de réparation consiste à supprimer et à re-ajouter l'intégration MétéoSuisse, tout en sélectionnant une nouvelle station météo en temps réel.\\n\\nJusqu'à ce que cette réparation soit effectuée, tous les capteurs météo et les rapports provenant de cette station afficheront comme indisponibles."
+            "description": "La station météo en temps réel utilisée par MétéoSuisse ({station}) n'offre plus de données.\n\nPour corriger cela, ouvrez l'intégration MétéoSuisse, choisissez **Reconfigurer** dans le menu de l'entrée et sélectionnez une autre station en temps réel. Les capteurs conservent leurs identifiants d'entité.\n\nJusqu'à ce que cette correction soit effectuée, tous les capteurs météo et les rapports provenant de cette station s'afficheront comme indisponibles."
         },
         "postcode_no_data": {
             "title": "MétéoSuisse semble ne pas fournir de prévisions pour le code postal",
-            "description": "Le code postal {postcode} ne semble pas avoir de prévision disponible.\n\nActuellement, la seule correction possible consiste à supprimer et à ré-ajouter l'intégration MétéoSuisse, en sélectionnant un nouveau code postal.\n\nJusqu'à ce que cette correction soit effectuée, les prévisions apparaîtront comme indisponibles."
+            "description": "Le code postal {postcode} ne semble pas avoir de prévision disponible.\n\nPour corriger cela, ouvrez l'intégration MétéoSuisse, choisissez **Reconfigurer** dans le menu de l'entrée et saisissez un autre code postal. L'entité météo conserve son identifiant.\n\nJusqu'à ce que cette correction soit effectuée, les prévisions apparaîtront comme indisponibles."
         },
         "improperly_configured": {
             "title": "L'intégration de MétéoSuisse est mal configurée",
-            "description": "L'intégration de MétéoSuisse avec l'ID d'entrée {entry_id} n'est pas correctement configurée.\\n\\nVeuillez supprimer votre entrée de configuration et la recréer."
+            "description": "L'intégration MétéoSuisse avec l'ID d'entrée {entry_id} n'est pas correctement configurée : elle n'a pas de nom.\n\nPour corriger cela, ouvrez l'intégration MétéoSuisse, choisissez **Reconfigurer** dans le menu de l'entrée et saisissez un nom pour les prévisions."
+        },
+        "solar_forecast_outdated": {
+            "title": "La prévision solaire de MétéoSuisse est périmée",
+            "description": "La dernière prévision solaire publiée par MétéoSuisse date de {run}. Les prévisions de plus de six heures ne sont pas affichées, et le tableau de bord énergie n'a pas de prévision jusqu'à ce que MétéoSuisse en publie une nouvelle.\n\nCela se règle tout seul ; si cela dure, MétéoSuisse a peut-être changé son service : cherchez une mise à jour de l'intégration."
+        },
+        "solar_point_missing": {
+            "title": "Le point de prévision de la prévision solaire de MétéoSuisse a disparu",
+            "description": "MétéoSuisse ne prévoit plus le point choisi pour la prévision solaire. Jusqu'à ce que vous en choisissiez un autre, le point du code postal est utilisé.\n\nPour réparer, ouvrez l'intégration MeteoSwiss, choisissez **Reconfigurer** dans le menu de la prévision solaire et sélectionnez un autre point de prévision."
         }
     },
     "config": {
         "abort": {
             "already_configured": "Déjà configurée",
-            "unknown": "Erreur inconnue : veuillez réessayer plus tard"
+            "unknown": "Erreur inconnue : veuillez réessayer plus tard",
+            "cannot_connect": "Impossible de se connecter à MétéoSuisse ; veuillez réessayer plus tard",
+            "reconfigure_successful": "Les paramètres ont été modifiés",
+            "invalid_data": "MétéoSuisse a modifié le format de ses données, et cette version de l'intégration ne peut pas les lire ; veuillez chercher une mise à jour de l'intégration"
         },
         "error": {
             "cannot_query_address": "OpenStreetMap a refusé de deviner l'adresse pour votre emplacement; veuillez entrer les informations manuellement",
@@ -31,7 +42,7 @@
             "invalid_postcode": "Le code postal est invalide. Cette intégration ne fonctionne que avec les codes postaux suisses",
             "forecast_name_empty": "Le nom de prévision ne peut pas être vide",
             "empty_name": "Le nom à afficher est vide",
-            "update_interval_too_low": "L'intervalle d'actualisation est trop bas.  Doit être minimum 1 minute"
+            "update_interval_too_low": "L'intervalle de mise à jour est trop court ; il doit être d'au moins 5 minutes"
         },
         "step": {
             "user": {
@@ -60,6 +71,381 @@
                 },
                 "description": "La station météorologique en temps réel est utilisée pour consulter les conditions météorologiques actuelles de la station et les fournir en tant que capteur. La sélection de la première option de la liste désactive les capteurs en temps réel. \n- Si une station météorologique est sélectionnée, le champ des noms d'entités en temps réel est utilisé pour nommer les entités en temps réel (capteurs). Si aucune station n'est choisie, le champ des noms des entités en temps réel est ignoré.\n- {station_url} dresse la liste des stations météorologiques en temps réel disponibles.",
                 "title": "Météo en temps réel"
+            },
+            "reconfigure": {
+                "title": "Modifier les paramètres MétéoSuisse",
+                "description": "Modifiez le code postal des prévisions, les stations en temps réel et leurs noms. Les entités et leurs identifiants sont conservés.\n\nLa première option d'une liste de stations supprime les capteurs de cette station.\n\n{station_url} liste les stations en temps réel disponibles.",
+                "data": {
+                    "postcode": "Code postal",
+                    "forecast_name": "Nom de l'entité des prévisions (entity name)",
+                    "station": "Station météo en temps réel",
+                    "real_time_name": "Noms des entités météo",
+                    "precipitation_station": "Station météo en temps réel pour la précipitation",
+                    "real_time_precipitation_name": "Noms des entités pour la précipitation"
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "improperly_configured": {
+            "message": "L'entrée de configuration {entry_id} n'a pas de nom ; reconfigurez-la et saisissez un nom pour les prévisions"
+        },
+        "update_failed": {
+            "message": "Erreur lors de la récupération des données de MétéoSuisse : {error}"
+        },
+        "solar_update_failed": {
+            "message": "Erreur lors de la récupération de la prévision solaire de MétéoSuisse : {error}"
+        },
+        "solar_no_point": {
+            "message": "MétéoSuisse n'a pas de point de prévision pour cette entrée"
+        },
+        "solar_no_run": {
+            "message": "MétéoSuisse n'a publié aucune prévision du rayonnement aujourd'hui ni hier"
+        },
+        "solar_point_without_data": {
+            "message": "MétéoSuisse n'a pas de prévision pour le point {point}"
+        },
+        "pollen_update_failed": {
+            "message": "Erreur lors de la récupération des pollens de la station {station} auprès de MétéoSuisse"
+        }
+    },
+    "entity": {
+        "sensor": {
+            "temperature": {
+                "name": "température"
+            },
+            "rain_10min": {
+                "name": "pluie sur 10 minutes"
+            },
+            "sunshine_10min": {
+                "name": "ensoleillement sur 10 minutes"
+            },
+            "irradiance": {
+                "name": "rayonnement global"
+            },
+            "humidity": {
+                "name": "humidité"
+            },
+            "dew_point": {
+                "name": "point de rosée"
+            },
+            "wind_direction": {
+                "name": "direction du vent"
+            },
+            "wind_speed": {
+                "name": "vitesse du vent"
+            },
+            "wind_gust": {
+                "name": "rafale maximale"
+            },
+            "pressure": {
+                "name": "pression"
+            },
+            "pressure_qff": {
+                "name": "pression QFF"
+            },
+            "pressure_qnh": {
+                "name": "pression QNH"
+            },
+            "global_radiation": {
+                "name": "rayonnement global"
+            },
+            "diffuse_radiation": {
+                "name": "rayonnement diffus"
+            },
+            "sunshine_duration": {
+                "name": "durée d'ensoleillement"
+            },
+            "irradiation_today": {
+                "name": "irradiation aujourd'hui"
+            },
+            "irradiation_tomorrow": {
+                "name": "irradiation demain"
+            },
+            "energy_today": {
+                "name": "production d'énergie aujourd'hui"
+            },
+            "energy_tomorrow": {
+                "name": "production d'énergie demain"
+            },
+            "energy_remaining_today": {
+                "name": "production d'énergie restante aujourd'hui"
+            },
+            "energy_current_hour": {
+                "name": "production d'énergie cette heure"
+            },
+            "energy_next_hour": {
+                "name": "production d'énergie heure suivante"
+            },
+            "forecast_run": {
+                "name": "calcul de la prévision"
+            },
+            "correction_today": {
+                "name": "Correction de la prévision aujourd'hui"
+            },
+            "correction_tomorrow": {
+                "name": "Correction de la prévision demain"
+            },
+            "recorded_days": {
+                "name": "Jours enregistrés"
+            },
+            "forecast_error": {
+                "name": "Erreur de prévision"
+            },
+            "plant_factor": {
+                "name": "Facteur de l’installation"
+            },
+            "energy_forecast_error": {
+                "name": "Erreur de prévision d’énergie"
+            },
+            "warning_level": {
+                "name": "Niveau d'alerte"
+            },
+            "warning": {
+                "name": "Alerte",
+                "state": {
+                    "none": "Aucune",
+                    "wind": "Vent",
+                    "thunderstorm": "Orages",
+                    "rain": "Pluie",
+                    "snow": "Neige",
+                    "slippery_roads": "Routes glissantes",
+                    "frost": "Gel",
+                    "heat": "Canicule",
+                    "avalanches": "Avalanches",
+                    "earthquake": "Séisme",
+                    "forest_fire": "Incendie de forêt",
+                    "flood": "Crue",
+                    "unknown": "Inconnue"
+                }
+            },
+            "pollen_hazel": {
+                "name": "Noisetier"
+            },
+            "pollen_alder": {
+                "name": "Aulne"
+            },
+            "pollen_birch": {
+                "name": "Bouleau"
+            },
+            "pollen_ash": {
+                "name": "Frêne"
+            },
+            "pollen_beech": {
+                "name": "Hêtre"
+            },
+            "pollen_oak": {
+                "name": "Chêne"
+            },
+            "pollen_grasses": {
+                "name": "Graminées"
+            },
+            "dashboard_forecast_bias_7_days": {
+                "name": "Biais de la prévision du tableau de bord 7 jours"
+            },
+            "dashboard_forecast_bias_30_days": {
+                "name": "Biais de la prévision du tableau de bord 30 jours"
+            },
+            "dashboard_forecast_error_7_days": {
+                "name": "Erreur de la prévision du tableau de bord 7 jours"
+            },
+            "dashboard_forecast_error_30_days": {
+                "name": "Erreur de la prévision du tableau de bord 30 jours"
+            }
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Options MeteoSwiss",
+                "description": "Fréquence de téléchargement des prévisions et des mesures, et âge maximal d'une mesure avant que les capteurs ne l'affichent comme indisponible (par exemple lorsqu'une station cesse d'émettre).",
+                "data": {
+                    "update_interval": "Intervalle de mise à jour (minutes)",
+                    "max_age": "Âge maximal des mesures (minutes)"
+                }
+            }
+        },
+        "error": {
+            "update_interval_too_low": "L'intervalle de mise à jour est trop court ; il doit être d'au moins 5 minutes",
+            "max_age_out_of_range": "L'âge maximal doit être compris entre {min_max_age} et {max_max_age} minutes"
+        }
+    },
+    "config_subentries": {
+        "solar_forecast": {
+            "entry_type": "Prévision solaire",
+            "initiate_flow": {
+                "user": "Ajouter une prévision solaire"
+            },
+            "step": {
+                "user": {
+                    "title": "Prévision solaire",
+                    "description": "Prévision horaire du rayonnement de MétéoSuisse pour les neuf prochains jours.\n\n**Auto** utilise le point de prévision du code postal de cette entrée ({automatic}) et le suit quand le code postal change. Un point plus élevé ou une station météo voisine peut mieux correspondre à votre toit, par exemple au-dessus du brouillard.",
+                    "data": {
+                        "name": "Nom",
+                        "point": "Point de prévision",
+                        "correction": "Correction selon la situation météo (bêta)",
+                        "production_sensor": "Énergie produite (facultatif)",
+                        "snow_clear_power": "Neige partie dès (% de la puissance crête)",
+                        "dashboard_days": "Jours passés dans le tableau de bord énergie",
+                        "dashboard_forecast_day": "Prévision du tableau de bord enregistrée",
+                        "dashboard_forecast_time": "Prévision du tableau de bord enregistrée à",
+                        "terrain_horizon": "Horizon du relief",
+                        "module_height": "Hauteur des modules au-dessus du sol (m)"
+                    },
+                    "data_description": {
+                        "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
+                        "point": "Point de la prévision de MétéoSuisse : codes postaux, stations météo et points de montagne proches.",
+                        "correction": "Corrige la prévision de production avec les erreurs des prévisions passées, selon la situation météo et la saison : de votre production si vous choisissez son capteur, sinon à la station météo de cette entrée. Nécessite quelques semaines d'enregistrement ; d'ici là, la prévision reste presque non corrigée. Voir le README.",
+                        "production_sensor": "Compteur d'énergie de votre installation PV (kWh), enregistré chaque heure. La correction apprend alors de votre production au lieu de la station météo ; elle est aussi comparée au rayonnement mesuré.",
+                        "snow_clear_power": "Avec le capteur de l'énergie produite : une heure où votre installation fournit au moins cette part de sa puissance crête montre les modules libres de neige. Les jours où la neige couvre les modules apprennent de la station météo.",
+                        "dashboard_days": "Le tableau de bord énergie montre ces jours passés avec la prévision enregistrée pour eux (voir ci-dessous), inchangée, pour voir si elle correspondait à la production ; 0 ne montre qu'aujourd'hui. Nécessite les enregistrements de la correction (une station météo).",
+                        "dashboard_forecast_day": "Le tableau de bord énergie montre pour chaque jour la prévision telle qu'elle était à cette heure : la veille (pour voir si la prévision avec laquelle vous avez planifié correspondait) ou le jour même. D'ici là, aujourd'hui montre la prévision actuelle.",
+                        "dashboard_forecast_time": "Heure locale ; la prévision est enregistrée dans les 15 minutes qui suivent.",
+                        "terrain_horizon": "Les montagnes et les collines cachent le soleil : horizon de votre domicile selon le modèle d'altitude de swisstopo, téléchargé une fois (Suisse et Liechtenstein).",
+                        "module_height": "Hauteur des modules au-dessus du sol au domicile de Home Assistant, pour l'horizon du terrain : plus ils sont haut, plus ils voient au-dessus d'une colline proche. Environ 5 m pour un toit."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifier la prévision solaire",
+                    "description": "Prévision horaire du rayonnement de MétéoSuisse pour les neuf prochains jours.\n\n**Auto** utilise le point de prévision du code postal de cette entrée ({automatic}) et le suit quand le code postal change. Un point plus élevé ou une station météo voisine peut mieux correspondre à votre toit, par exemple au-dessus du brouillard.",
+                    "data": {
+                        "name": "Nom",
+                        "point": "Point de prévision",
+                        "correction": "Correction selon la situation météo (bêta)",
+                        "production_sensor": "Énergie produite (facultatif)",
+                        "snow_clear_power": "Neige partie dès (% de la puissance crête)",
+                        "dashboard_days": "Jours passés dans le tableau de bord énergie",
+                        "dashboard_forecast_day": "Prévision du tableau de bord enregistrée",
+                        "dashboard_forecast_time": "Prévision du tableau de bord enregistrée à",
+                        "terrain_horizon": "Horizon du relief",
+                        "module_height": "Hauteur des modules au-dessus du sol (m)"
+                    },
+                    "data_description": {
+                        "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
+                        "point": "Point de la prévision de MétéoSuisse : codes postaux, stations météo et points de montagne proches.",
+                        "correction": "Corrige la prévision de production avec les erreurs des prévisions passées, selon la situation météo et la saison : de votre production si vous choisissez son capteur, sinon à la station météo de cette entrée. Nécessite quelques semaines d'enregistrement ; d'ici là, la prévision reste presque non corrigée. Voir le README.",
+                        "production_sensor": "Compteur d'énergie de votre installation PV (kWh), enregistré chaque heure. La correction apprend alors de votre production au lieu de la station météo ; elle est aussi comparée au rayonnement mesuré.",
+                        "snow_clear_power": "Avec le capteur de l'énergie produite : une heure où votre installation fournit au moins cette part de sa puissance crête montre les modules libres de neige. Les jours où la neige couvre les modules apprennent de la station météo.",
+                        "dashboard_days": "Le tableau de bord énergie montre ces jours passés avec la prévision enregistrée pour eux (voir ci-dessous), inchangée, pour voir si elle correspondait à la production ; 0 ne montre qu'aujourd'hui. Nécessite les enregistrements de la correction (une station météo).",
+                        "dashboard_forecast_day": "Le tableau de bord énergie montre pour chaque jour la prévision telle qu'elle était à cette heure : la veille (pour voir si la prévision avec laquelle vous avez planifié correspondait) ou le jour même. D'ici là, aujourd'hui montre la prévision actuelle.",
+                        "dashboard_forecast_time": "Heure locale ; la prévision est enregistrée dans les 15 minutes qui suivent.",
+                        "terrain_horizon": "Les montagnes et les collines cachent le soleil : horizon de votre domicile selon le modèle d'altitude de swisstopo, téléchargé une fois (Suisse et Liechtenstein).",
+                        "module_height": "Hauteur des modules au-dessus du sol au domicile de Home Assistant, pour l'horizon du terrain : plus ils sont haut, plus ils voient au-dessus d'une colline proche. Environ 5 m pour un toit."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Le nom est vide",
+                "snow_clear_power_out_of_range": "La puissance qui met fin à la neige doit être entre {min_snow_clear_power} et {max_snow_clear_power} %",
+                "dashboard_days_out_of_range": "Les jours dans le tableau de bord énergie doivent être un nombre entier entre {min_dashboard_days} et {max_dashboard_days}",
+                "invalid_time": "Saisissez une heure au format HH:MM",
+                "module_height_out_of_range": "La hauteur des modules doit être comprise entre {min_module_height} et {max_module_height} m"
+            },
+            "abort": {
+                "already_configured": "Cette entrée a déjà une prévision solaire",
+                "cannot_connect": "Échec de la connexion à MétéoSuisse ; veuillez réessayer plus tard",
+                "invalid_data": "MétéoSuisse a changé le format de ses données, et cette version de l'intégration ne peut pas les lire ; veuillez chercher une mise à jour de l'intégration",
+                "reconfigure_successful": "Les paramètres ont été modifiés"
+            }
+        },
+        "pv_plane": {
+            "entry_type": "Surface PV",
+            "initiate_flow": {
+                "user": "Ajouter une surface PV"
+            },
+            "step": {
+                "user": {
+                    "title": "Surface PV",
+                    "description": "Modules de même orientation. Ajoutez une surface par orientation, au plus {max_planes} ; le tableau de bord énergie les montre ensemble.\n\nPuissance crête : {min_peak_power} à {max_peak_power} kWc. Inclinaison : 0° à plat à 90° vertical. Azimut : 0° nord, 90° est, 180° sud, 270° ouest. Ratio de performance : {min_performance_ratio} à {max_performance_ratio}, la part de l'énergie qui reste après les pertes de l'onduleur, des câbles, de la chaleur et de la saleté.",
+                    "data": {
+                        "name": "Nom",
+                        "peak_power": "Puissance crête",
+                        "tilt": "Inclinaison",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Ratio de performance",
+                        "temperature_correction": "Tenir compte de la température des cellules"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Réduit le rendement aux heures chaudes avec la prévision de température du code postal. Utilisez alors un ratio de performance plus élevé, environ 0,85 à 0,9."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifier la surface PV",
+                    "description": "Modules de même orientation. Ajoutez une surface par orientation, au plus {max_planes} ; le tableau de bord énergie les montre ensemble.\n\nPuissance crête : {min_peak_power} à {max_peak_power} kWc. Inclinaison : 0° à plat à 90° vertical. Azimut : 0° nord, 90° est, 180° sud, 270° ouest. Ratio de performance : {min_performance_ratio} à {max_performance_ratio}, la part de l'énergie qui reste après les pertes de l'onduleur, des câbles, de la chaleur et de la saleté.",
+                    "data": {
+                        "name": "Nom",
+                        "peak_power": "Puissance crête",
+                        "tilt": "Inclinaison",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Ratio de performance",
+                        "temperature_correction": "Tenir compte de la température des cellules"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Réduit le rendement aux heures chaudes avec la prévision de température du code postal. Utilisez alors un ratio de performance plus élevé, environ 0,85 à 0,9."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Le nom est vide",
+                "name_taken": "Une autre surface PV porte ce nom",
+                "peak_power_out_of_range": "La puissance crête doit être comprise entre {min_peak_power} et {max_peak_power} kWc",
+                "tilt_out_of_range": "L'inclinaison doit être comprise entre 0 et 90 degrés",
+                "azimuth_out_of_range": "L'azimut doit être compris entre 0 et 359 degrés",
+                "performance_ratio_out_of_range": "Le ratio de performance doit être compris entre {min_performance_ratio} et {max_performance_ratio}"
+            },
+            "abort": {
+                "too_many_planes": "Une entrée peut avoir au plus {max_planes} surfaces PV",
+                "reconfigure_successful": "Les paramètres ont été modifiés"
+            }
+        },
+        "pollen": {
+            "entry_type": "Station de pollen",
+            "initiate_flow": {
+                "user": "Ajouter une station de pollen"
+            },
+            "step": {
+                "user": {
+                    "title": "Station de pollen",
+                    "description": "MétéoSuisse mesure les pollens de sept plantes chaque heure, par m³ d'air, et publie chaque heure environ 40 minutes après sa fin. Les stations sont classées selon leur distance du domicile. Il n'y a pas de prévision pollinique.",
+                    "data": {
+                        "name": "Nom",
+                        "station": "Station"
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifier la station de pollen",
+                    "description": "MétéoSuisse mesure les pollens de sept plantes chaque heure, par m³ d'air, et publie chaque heure environ 40 minutes après sa fin. Les stations sont classées selon leur distance du domicile. Il n'y a pas de prévision pollinique.",
+                    "data": {
+                        "name": "Nom",
+                        "station": "Station"
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Le nom est vide",
+                "unknown_station": "MétéoSuisse n'a pas de station de pollen avec ce code"
+            },
+            "abort": {
+                "already_configured": "Cette entrée a déjà une station de pollen",
+                "cannot_connect": "Échec de la connexion à MétéoSuisse ; veuillez réessayer plus tard",
+                "invalid_data": "MétéoSuisse a changé le format de ses données, et cette version de l'intégration ne peut pas les lire ; veuillez chercher une mise à jour de l'intégration",
+                "reconfigure_successful": "Les paramètres ont été modifiés"
+            }
+        }
+    },
+    "selector": {
+        "correction": {
+            "options": {
+                "off": "Désactivée",
+                "expected": "Attendue (médiane)",
+                "cautious": "Prudente (quantile 30 %)",
+                "pessimistic": "Pessimiste (quantile 10 %)"
+            }
+        },
+        "dashboard_forecast_day": {
+            "options": {
+                "day_before": "La veille",
+                "same_day": "Le jour même"
             }
         }
     }

@@ -1,0 +1,149 @@
+{
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "default": "mdi:thermometer"
+      },
+      "rain_10min": {
+        "default": "mdi:water"
+      },
+      "sunshine_10min": {
+        "default": "mdi:weather-sunny"
+      },
+      "irradiance": {
+        "default": "mdi:weather-sunny"
+      },
+      "humidity": {
+        "default": "mdi:water-percent"
+      },
+      "dew_point": {
+        "default": "mdi:weather-fog"
+      },
+      "wind_direction": {
+        "default": "mdi:compass-rose"
+      },
+      "wind_speed": {
+        "default": "mdi:weather-windy"
+      },
+      "wind_gust": {
+        "default": "mdi:weather-windy"
+      },
+      "pressure": {
+        "default": "mdi:gauge"
+      },
+      "pressure_qff": {
+        "default": "mdi:gauge"
+      },
+      "pressure_qnh": {
+        "default": "mdi:gauge"
+      },
+      "global_radiation": {
+        "default": "mdi:sun-wireless"
+      },
+      "diffuse_radiation": {
+        "default": "mdi:weather-partly-cloudy"
+      },
+      "sunshine_duration": {
+        "default": "mdi:weather-sunny"
+      },
+      "irradiation_today": {
+        "default": "mdi:sun-wireless-outline"
+      },
+      "irradiation_tomorrow": {
+        "default": "mdi:sun-wireless-outline"
+      },
+      "energy_today": {
+        "default": "mdi:solar-power"
+      },
+      "energy_tomorrow": {
+        "default": "mdi:solar-power"
+      },
+      "energy_remaining_today": {
+        "default": "mdi:solar-power-variant"
+      },
+      "energy_current_hour": {
+        "default": "mdi:solar-power-variant"
+      },
+      "energy_next_hour": {
+        "default": "mdi:solar-power-variant"
+      },
+      "forecast_run": {
+        "default": "mdi:clock-outline"
+      },
+      "correction_today": {
+        "default": "mdi:tune-variant"
+      },
+      "correction_tomorrow": {
+        "default": "mdi:tune-variant"
+      },
+      "recorded_days": {
+        "default": "mdi:database-clock"
+      },
+      "forecast_error": {
+        "default": "mdi:target"
+      },
+      "plant_factor": {
+        "default": "mdi:solar-panel"
+      },
+      "energy_forecast_error": {
+        "default": "mdi:solar-power-variant"
+      },
+      "warning_level": {
+        "default": "mdi:alert",
+        "state": {
+          "0": "mdi:check-circle-outline"
+        }
+      },
+      "warning": {
+        "default": "mdi:alert",
+        "state": {
+          "none": "mdi:check-circle-outline",
+          "wind": "mdi:weather-windy",
+          "thunderstorm": "mdi:weather-lightning",
+          "rain": "mdi:weather-pouring",
+          "snow": "mdi:weather-snowy-heavy",
+          "slippery_roads": "mdi:car-traction-control",
+          "frost": "mdi:snowflake-thermometer",
+          "heat": "mdi:thermometer-alert",
+          "avalanches": "mdi:image-filter-hdr",
+          "earthquake": "mdi:home-alert",
+          "forest_fire": "mdi:fire-alert",
+          "flood": "mdi:home-flood"
+        }
+      },
+      "pollen_hazel": {
+        "default": "mdi:tree"
+      },
+      "pollen_alder": {
+        "default": "mdi:tree"
+      },
+      "pollen_birch": {
+        "default": "mdi:tree"
+      },
+      "pollen_ash": {
+        "default": "mdi:tree"
+      },
+      "pollen_beech": {
+        "default": "mdi:tree"
+      },
+      "pollen_oak": {
+        "default": "mdi:tree"
+      },
+      "pollen_grasses": {
+        "default": "mdi:grass"
+      },
+      "dashboard_forecast_bias_7_days": {
+        "default": "mdi:plus-minus-variant"
+      },
+      "dashboard_forecast_bias_30_days": {
+        "default": "mdi:plus-minus-variant"
+      },
+      "dashboard_forecast_error_7_days": {
+        "default": "mdi:target"
+      },
+      "dashboard_forecast_error_30_days": {
+        "default": "mdi:target"
+      }
+    }
+  }
+}

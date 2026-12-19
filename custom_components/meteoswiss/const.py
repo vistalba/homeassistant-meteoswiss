@@ -2,34 +2,136 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
+from datetime import time
 from enum import StrEnum
-from typing import TypedDict
+from typing import TYPE_CHECKING, Any, Final
 
-from homeassistant.components.sensor import SensorDeviceClass
-from homeassistant.const import (
-    DEGREE,
-    UnitOfIrradiance,
-    UnitOfPressure,
-    UnitOfRatio,
-    UnitOfSpeed,
-    UnitOfTemperature,
-    UnitOfTime,
-)
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
 
-DOMAIN = "meteoswiss"
-CONF_PRECIPITATION_NAME = "precipitation_name"
-CONF_FORECAST_NAME = "forecast_name"
-CONF_POSTCODE = "postcode"
-CONF_STATION = "station"
-CONF_REAL_TIME_NAME = "real_time_name"
-CONF_PRECIPITATION_STATION = "precipitation_station"
-CONF_REAL_TIME_PRECIPITATION_NAME = "real_time_precipitation_name"
-CONF_FORECASTTYPE = "forecasttype"
-CONF_UPDATE_INTERVAL = "update_interval"
-CONF_LAT = "latitude"
-CONF_LON = "longitude"
+DOMAIN: Final = "meteoswiss"
+CONF_PRECIPITATION_NAME: Final = "precipitation_name"
+CONF_FORECAST_NAME: Final = "forecast_name"
+CONF_POSTCODE: Final = "postcode"
+CONF_STATION: Final = "station"
+CONF_REAL_TIME_NAME: Final = "real_time_name"
+CONF_PRECIPITATION_STATION: Final = "precipitation_station"
+CONF_REAL_TIME_PRECIPITATION_NAME: Final = "real_time_precipitation_name"
+CONF_UPDATE_INTERVAL: Final = "update_interval"
+CONF_MAX_AGE: Final = "max_age"
+CONF_LAT: Final = "latitude"
+CONF_LON: Final = "longitude"
 
-DEFAULT_UPDATE_INTERVAL = 5
+DEFAULT_UPDATE_INTERVAL: Final = 5
+# MeteoSwiss publishes measurements every ten minutes; polling more often
+# loads the free service without fresher data.  Entries with a shorter
+# interval from earlier versions keep it.
+MIN_UPDATE_INTERVAL: Final = 5
+# Minutes after which a measurement is no longer shown.  MeteoSwiss
+# publishes one every ten minutes, some minutes after it was taken.
+DEFAULT_MAX_AGE: Final = 60
+MIN_MAX_AGE: Final = 30
+MAX_MAX_AGE: Final = 24 * 60
+
+
+def update_interval(entry: ConfigEntry) -> int:
+    """Return the update interval in minutes: from the options, else the data."""
+    return int(
+        entry.options.get(
+            CONF_UPDATE_INTERVAL,
+            entry.data.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
+        )
+    )
+
+
+def max_age(entry: ConfigEntry) -> int:
+    """Return the minutes after which a measurement is outdated."""
+    return int(entry.options.get(CONF_MAX_AGE, DEFAULT_MAX_AGE))
+
+
+def entry_unique_id(data: Mapping[str, Any]) -> str:
+    """Return the unique ID of a config entry: postal code and stations."""
+    return "-".join(
+        str(data.get(key) or "")
+        for key in (CONF_POSTCODE, CONF_STATION, CONF_PRECIPITATION_STATION)
+    )
+
+
+# Solar forecast and PV planes, kept as subentries of a config entry.
+SUBENTRY_SOLAR: Final = "solar_forecast"
+SUBENTRY_PV_PLANE: Final = "pv_plane"
+# Pollen measured at a station of the pollen network, a subentry too.
+SUBENTRY_POLLEN: Final = "pollen"
+CONF_POLLEN_STATION: Final = "station"
+CONF_SOLAR_POINT: Final = "point"
+# The point of the postal code; else a point "type:id".
+AUTOMATIC_POINT: Final = "automatic"
+CONF_PEAK_POWER: Final = "peak_power"
+CONF_TILT: Final = "tilt"
+CONF_AZIMUTH: Final = "azimuth"
+CONF_PERFORMANCE_RATIO: Final = "performance_ratio"
+CONF_TEMPERATURE_CORRECTION: Final = "temperature_correction"
+# Correction of the forecast by the weather situation (beta), and the
+# optional sensor of the produced energy it then learns from.
+CONF_CORRECTION: Final = "correction"
+CONF_PRODUCTION_SENSOR: Final = "production_sensor"
+# Mean power of an hour, in % of the peak power of the planes, that
+# modules under snow cannot give: it ends the snow cover (see
+# calibration.snow_days).
+CONF_SNOW_CLEAR_POWER: Final = "snow_clear_power"
+MIN_SNOW_CLEAR_POWER: Final = 5
+MAX_SNOW_CLEAR_POWER: Final = 80
+DEFAULT_SNOW_CLEAR_POWER: Final = 20
+# Days before today the energy dashboard shows with the forecast of the
+# evening before (0: only today).
+CONF_DASHBOARD_DAYS: Final = "dashboard_days"
+MIN_DASHBOARD_DAYS: Final = 0
+MAX_DASHBOARD_DAYS: Final = 30
+DEFAULT_DASHBOARD_DAYS: Final = 7
+# When the forecast the energy dashboard shows for a day is taken: at a
+# time (HH:MM, local) of the day before or of the day itself.
+CONF_DASHBOARD_FORECAST_DAY: Final = "dashboard_forecast_day"
+DASHBOARD_DAY_BEFORE: Final = "day_before"
+DASHBOARD_SAME_DAY: Final = "same_day"
+DASHBOARD_FORECAST_DAYS: Final = (DASHBOARD_DAY_BEFORE, DASHBOARD_SAME_DAY)
+DEFAULT_DASHBOARD_FORECAST_DAY: Final = DASHBOARD_DAY_BEFORE
+CONF_DASHBOARD_FORECAST_TIME: Final = "dashboard_forecast_time"
+DEFAULT_DASHBOARD_FORECAST_TIME: Final = "18:00"
+# Whether the terrain horizon of the home (swisstopo) hides the sun.
+CONF_TERRAIN_HORIZON: Final = "terrain_horizon"
+DEFAULT_TERRAIN_HORIZON: Final = True
+# Height of the modules above the ground (m), from which the terrain
+# horizon is seen.
+CONF_MODULE_HEIGHT: Final = "module_height"
+DEFAULT_MODULE_HEIGHT: Final = 5.0
+MIN_MODULE_HEIGHT: Final = 0.0
+MAX_MODULE_HEIGHT: Final = 100.0
+
+
+def dashboard_time(value: str) -> time:
+    """Return the time of a setting HH:MM or HH:MM:SS; raises ValueError."""
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?", value):
+        raise ValueError(f"not a time HH:MM: {value!r}")
+    return time.fromisoformat(value).replace(second=0)
+
+
+MIN_PEAK_POWER: Final = 0.1
+MAX_PEAK_POWER: Final = 100.0
+MIN_TILT: Final = 0
+MAX_TILT: Final = 90
+DEFAULT_TILT: Final = 30
+MIN_AZIMUTH: Final = 0
+MAX_AZIMUTH: Final = 359
+DEFAULT_AZIMUTH: Final = 180  # South.
+MIN_PERFORMANCE_RATIO: Final = 0.5
+MAX_PERFORMANCE_RATIO: Final = 1.0
+DEFAULT_PERFORMANCE_RATIO: Final = 0.8
+MAX_PV_PLANES: Final = 4
+# Forecast points offered besides the automatic one, the closest first.
+POINT_CHOICES: Final = 25
+POINT_CHOICES_RADIUS_KM: Final = 30.0
 
 USER_AGENT = "MeteoSwiss Home Assistant integration"
 
@@ -146,161 +248,4 @@ CODE_TO_CONDITION_MAP = {
     140: (Condition.lightning, "very cloudly, slightly stormy"),
     141: (Condition.lightning, "overcast, slightly stormy"),
     142: (Condition.snowy, "very cloudly, thundery snow showers"),
-}
-
-SENSOR_TYPE_NAME = "name"
-SENSOR_TYPE_UNIT = "unit"
-SENSOR_TYPE_ICON = "icon"
-SENSOR_TYPE_CLASS = "device_class"
-SENSOR_DATA_ID = "msDataId"
-
-"""
-From https://data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/info/VQHA80_de.txt :
-
-Legende für VQHA80
-Station/Location;yyyyMMddHHmm;tre200s0;rre150z0;sre000z0;gre000z0;ure200s0;tde200s0;dkl010z0;fu3010z0;fu3010z1;prestas0;pp0qffs0;pp0qnhs0;ppz850s0;ppz700s0;dv1towz0;fu3towz0;fu3towz1;ta1tows0;uretows0;tdetows0     
-
-Station/Location https://data.geo.admin.ch/ch.meteoschweiz.messnetz-automatisch/ch.meteoschweiz.messnetz-automatisch_de.csv
-
-Zeitangaben in UTC: 00:40 UTC = 02:40 Sommerzeit
-                              = 01:40 Winterzeit
-
-Fehlende Messwerte            -
-
-Parameter    Einheit        Beschreibung
-tre200s0     °C             Lufttemperatur 2 m über Boden; Momentanwert
-rre150z0     mm             Niederschlag; Zehnminutensumme
-sre000z0     min            Sonnenscheindauer; Zehnminutensumme
-gre000z0     W/m²           Globalstrahlung; Zehnminutenmittel
-ure200s0     %              Relative Luftfeuchtigkeit 2 m über Boden; Momentanwert
-tde200s0     °C             Taupunkt 2 m über Boden; Momentanwert
-dkl010z0     °              Windrichtung; Zehnminutenmittel
-fu3010z0     km/h           Windgeschwindigkeit; Zehnminutenmittel
-fu3010z1     km/h           Böenspitze (Sekundenböe); Maximum
-prestas0     hPa            Luftdruck auf Stationshöhe (QFE); Momentanwert
-pp0qffs0     hPa            Luftdruck reduziert auf Meeresniveau (QFF); Momentanwert
-pp0qnhs0     hPa            Luftdruck reduziert auf Meeresniveau mit Standardatmosphäre (QNH); Momentanwert
-ppz850s0     gpm            Geopotentielle Höhe der 850 hPa-Fläche; Momentanwert
-ppz700s0     gpm            Geopotentielle Höhe der 700 hPa-Fläche; Momentanwert
-dv1towz0     °              Windrichtung vektoriell; Zehnminutenmittel; Instrument 1
-fu3towz0     km/h           Windgeschwindigkeit Turm; Zehnminutenmittel
-fu3towz1     km/h           Böenspitze (Sekundenböe) Turm; Maximum
-ta1tows0     °C             Lufttemperatur Instrument 1
-uretows0     %              Relative Luftfeuchtigkeit Turm; Momentanwert
-tdetows0     °C             Taupunkt Turm
-"""
-
-
-class SensorTypedef(TypedDict):
-    name: str
-    unit: StrEnum | str
-    icon: str
-    device_class: SensorDeviceClass | None
-    msDataId: str
-
-
-_temp_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "temperature",
-    SENSOR_TYPE_UNIT: UnitOfTemperature.CELSIUS,
-    SENSOR_TYPE_ICON: "mdi:thermometer",
-    SENSOR_TYPE_CLASS: SensorDeviceClass.TEMPERATURE,
-    SENSOR_DATA_ID: "tre200s0",
-}
-_rain_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "10 minute rain",
-    SENSOR_TYPE_UNIT: "mm",
-    SENSOR_TYPE_ICON: "mdi:water",
-    SENSOR_TYPE_CLASS: SensorDeviceClass.PRECIPITATION,
-    SENSOR_DATA_ID: "rre150z0",
-}
-_sun_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "10 minute sun",
-    SENSOR_TYPE_UNIT: UnitOfTime.MINUTES,
-    SENSOR_TYPE_ICON: "mdi:weather-sunny",
-    SENSOR_TYPE_CLASS: None,
-    SENSOR_DATA_ID: "sre000z0",
-}
-_radiance_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "sun irradiation",
-    SENSOR_TYPE_UNIT: UnitOfIrradiance.WATTS_PER_SQUARE_METER,
-    SENSOR_TYPE_ICON: "mdi:weather-sunny",
-    SENSOR_TYPE_CLASS: SensorDeviceClass.IRRADIANCE,
-    SENSOR_DATA_ID: "gre000z0",
-}
-_humidity_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "humidity",
-    SENSOR_TYPE_UNIT: UnitOfRatio.PERCENTAGE,
-    SENSOR_TYPE_ICON: "mdi:water-percent",
-    SENSOR_TYPE_CLASS: SensorDeviceClass.HUMIDITY,
-    SENSOR_DATA_ID: "ure200s0",
-}
-_dew_point_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "dew point",
-    SENSOR_TYPE_UNIT: UnitOfTemperature.CELSIUS,
-    SENSOR_TYPE_ICON: "mdi:weather-fog",
-    SENSOR_TYPE_CLASS: None,
-    SENSOR_DATA_ID: "tde200s0",
-}
-_wind_direction_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "wind direction",
-    SENSOR_TYPE_UNIT: DEGREE,
-    SENSOR_TYPE_ICON: "mdi:compass-rose",
-    SENSOR_TYPE_CLASS: None,
-    SENSOR_DATA_ID: "dkl010z0",
-}
-_wind_speed_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "wind speed",
-    SENSOR_TYPE_UNIT: UnitOfSpeed.KILOMETERS_PER_HOUR,
-    SENSOR_TYPE_ICON: "mdi:weather-windy",
-    SENSOR_TYPE_CLASS: None,
-    SENSOR_DATA_ID: "fu3010z0",
-}
-_wind_speed_max_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "wind speed max",
-    SENSOR_TYPE_UNIT: UnitOfSpeed.KILOMETERS_PER_HOUR,
-    SENSOR_TYPE_ICON: "mdi:weather-windy",
-    SENSOR_TYPE_CLASS: None,
-    SENSOR_DATA_ID: "fu3010z1",
-}
-_pressure_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "pressure",
-    SENSOR_TYPE_UNIT: UnitOfPressure.HPA,
-    SENSOR_TYPE_ICON: "mdi:gauge",
-    SENSOR_TYPE_CLASS: SensorDeviceClass.ATMOSPHERIC_PRESSURE,
-    SENSOR_DATA_ID: "prestas0",
-}
-_pressure_qff_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "pressure QFF",
-    SENSOR_TYPE_UNIT: UnitOfPressure.HPA,
-    SENSOR_TYPE_ICON: "mdi:gauge",
-    SENSOR_TYPE_CLASS: SensorDeviceClass.ATMOSPHERIC_PRESSURE,
-    SENSOR_DATA_ID: "pp0qffs0",
-}
-_pressure_qnh_sensor: SensorTypedef = {
-    SENSOR_TYPE_NAME: "pressure QNH",
-    SENSOR_TYPE_UNIT: UnitOfPressure.HPA,
-    SENSOR_TYPE_ICON: "mdi:gauge",
-    SENSOR_TYPE_CLASS: SensorDeviceClass.ATMOSPHERIC_PRESSURE,
-    SENSOR_DATA_ID: "pp0qnhs0",
-}
-
-SENSOR_TYPES: dict[str, SensorTypedef] = {
-    "temperature": _temp_sensor,
-    "10minrain": _rain_sensor,
-    "10minsun": _sun_sensor,
-    "sun_radiant": _radiance_sensor,
-    "humidity": _humidity_sensor,
-    "dew_point": _dew_point_sensor,
-    "wind_direction": _wind_direction_sensor,
-    "wind_speed": _wind_speed_sensor,
-    "wind_speed_max": _wind_speed_max_sensor,
-    # Station Pressure: The raw, actual air pressure measured at a specific location
-    # and elevation without any adjustments.
-    "pressure": _pressure_sensor,
-    # QFF: Pressure corrected to sea level using actual real-time temperatures,
-    # used by meteorologists for weather maps.
-    "pressure_qff": _pressure_qff_sensor,
-    # QNH: Pressure corrected to sea level using a standard atmosphere (ISA), used
-    # by pilots so altimeters show height above sea level.
-    "pressure_qnh": _pressure_qnh_sensor,
 }

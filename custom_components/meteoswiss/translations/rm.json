@@ -6,32 +6,43 @@
         },
         "station_no_data": {
             "title": "Meteo Stazione meteorologica svizra para dad esser sparida",
-            "description": "La staziun da meteorologia a temp real MeteoSvizra nizzegia ({station}) na porscha naginas datas pli.\n\nCitads Actualmain cumpiglia la suletta pussaivladad da reparar l'integraziun da MeteoSvizra, tschernind ina nova staziun da meteorologia per propi.\n\n Fin che questa reparatura è fatga vegnan a mussar tut ils sensurs da l'aura reals e tut las reportaschas che derivan da questa staziun sco betg disponiblas."
+            "description": "La staziun meteorologica en temp real che MeteoSvizra dovra ({station}) na porscha naginas datas pli.\n\nPer reparar quai, avra l'integraziun da MeteoSvizra, tscherna **Reconfigurar** en il menu da l'endataziun e tscherna in'autra staziun en temp real. Ils sensurs mantegnan lur IDs d'entitad.\n\nFin che questa reparatura è fatga, vegnan tut ils sensurs e rapports da questa staziun mussads sco betg disponibels."
         },
         "postcode_no_data": {
             "title": "MeteoSwiss appears not to provide forecasts for postal code",
-            "description": "The postal code {postcode} does not appear to have any forecast available.\n\nCurrently, the only repair possible involves removing and re-adding the MeteoSwiss integration, selecting a new post code.\n\nUntil this repair is made, the forecast will show as unavailable."
+            "description": "Per il numer postal {postcode} na para nagina prognosa dad esser disponibla.\n\nPer reparar quai, avra l'integraziun da MeteoSvizra, tscherna **Reconfigurar** en il menu da l'endataziun ed endatescha in auter numer postal. L'entitad da l'aura mantegna sia ID.\n\nFin che questa reparatura è fatga, vegn la prognosa mussada sco betg disponibla."
         },
         "improperly_configured": {
             "title": "Meteo Integraziun svizra da configuraziun sbagliada",
-            "description": "L'integraziun da MeteoSvizra cun la data d'entrada {entry_id} vegn configurada en moda abusiva.\n\nPlei per plaschair stizzar Vossa entrada da configuraziun e la reconstruir."
+            "description": "L'integraziun da MeteoSvizra cun l'ID d'endataziun {entry_id} n'è betg configurada correctamain: ella n'ha nagin num.\n\nPer reparar quai, avra l'integraziun da MeteoSvizra, tscherna **Reconfigurar** en il menu da l'endataziun ed endatescha in num per la prognosa."
+        },
+        "solar_forecast_outdated": {
+            "title": "La prognosa solara da MeteoSvizra è veglia",
+            "description": "La pli nova prognosa solara da MeteoSvizra è da {run}. Prognosas pli veglias che sis uras na vegnan betg mussadas, ed il tavlier d'energia n'ha nagina prognosa, fin che MeteoSvizra publitgescha ina nova.\n\nQuai sa regla da sez; sch'i dura, ha MeteoSvizra eventualmain midà ses servetsch: tschertgai in update da l'integraziun."
+        },
+        "solar_point_missing": {
+            "title": "Il punct da prognosa da la prognosa solara da MeteoSvizra manca",
+            "description": "MeteoSvizra na fa betg pli ina prognosa per il punct tschernì per la prognosa solara. Fin che Vus tscherni in auter, vegn utilisà il punct dal numer postal.\n\nPer reparar, avri l'integraziun MeteoSwiss, tscherni **Reconfigurar** en il menu da la prognosa solara e tscherni in auter punct da prognosa."
         }
     },
     "config": {
         "abort": {
             "already_configured": "Giai configurà",
-            "unknown": "Sbranza nunenconuschenta: plaschair da retrair pli tard"
+            "unknown": "Sbranza nunenconuschenta: plaschair da retrair pli tard",
+            "cannot_connect": "Betg pussaivel da connectar cun MeteoSvizra; empruvai pli tard anc ina giada",
+            "reconfigure_successful": "Las configuraziuns èn vegnidas midadas",
+            "invalid_data": "MeteoSvizra ha midà il format da sias datas, e questa versiun da l'integraziun na las po betg leger; tschertgai per plaschair ina actualisaziun da l'integraziun"
         },
         "error": {
             "cannot_query_address": "OpenStreetMap n'ha betg vulì engiavinar l'adressa per Vossa plazza; As inditgai p.pl. las infurmaziuns a maun",
             "cannot_query_postcode": "OpenStreetMap ha refusà d'enriclar il numer da posta per Vossa plazza; inditgai p.pl. las infurmaziuns a maun",
-            "lat": "La lita furnida na croda betg tranter -90 y 90 grad",
-            "lon": "La lunghezza furnida na croda betg tranter -180 y 180 grad",
+            "lat": "La latitudina furnida na croda betg tranter -90 e 90 grads",
+            "lon": "La longitudina furnida na croda betg tranter -180 e 180 grads",
             "invalid_station_name": "Il num da la staziun è nunvalaivel; per plaschair controlla {station_url} per la glista da las staziuns",
             "invalid_postcode": "Il numer da posta è nunvalaivel; questa integraziun funcziuna mo cun ils numers postals svizzers",
             "forecast_name_empty": "Problems na pon ins betg dir vids",
             "empty_name": "Il num da la display è vid",
-            "update_interval_too_low": "L'interval d'actualisaziun è memia bass; i sto esser almain 1 minuta"
+            "update_interval_too_low": "L'interval d'actualisaziun è memia curt; el sto esser almain 5 minutas"
         },
         "step": {
             "user": {
@@ -53,13 +64,388 @@
             },
             "user_three": {
                 "data": {
-                    "Staziun": "Staziun meteorologia per propi",
+                    "station": "Staziun meteorologia per propi",
                     "real_time_name": "Nums d'unitad per propi",
                     "precipitation_station": "Staziun da precipitaziuns per propi",
                     "real_time_precipitation_name": "Drecipitaziuns en temp real"
                 },
                 "description": "La staziun meteorologica per propi serva a sondar l'aura actuala a la staziun e la furnescha sco sensurs. Eleger l'emprima varianta da la glista impedescha sensurs da l'aura en temp real.\n\nI vegn tschernida ina staziun meteorologica, serva ils nums da las unitads en temp real, il champ per numnar las unitads en temp real (sensurs).  Sch'i na vegn tschernida nagina staziun, ignoreschan ins ils nums dal sectur real.\n{station_url} numna las staziuns meteorologicas che stattan a disposiziun.",
                 "title": "Aura per propi"
+            },
+            "reconfigure": {
+                "title": "Midar las configuraziuns da MeteoSvizra",
+                "description": "Mida il numer postal da la prognosa, las staziuns en temp real ed lur nums. Las entitads ed lur IDs restan.\n\nLa emprima opziun d'ina glista da staziuns allontanescha ils sensurs da quella staziun.\n\n{station_url} enumerescha las staziuns en temp real disponiblas.",
+                "data": {
+                    "postcode": "Postcode",
+                    "forecast_name": "la previsiun (aura) num da l'interpresa",
+                    "station": "Staziun meteorologia per propi",
+                    "real_time_name": "Nums d'unitad per propi",
+                    "precipitation_station": "Staziun da precipitaziuns per propi",
+                    "real_time_precipitation_name": "Drecipitaziuns en temp real"
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "improperly_configured": {
+            "message": "L'endataziun da configuraziun {entry_id} n'ha nagin num; reconfigurescha ella ed endatescha in num per la prognosa"
+        },
+        "update_failed": {
+            "message": "Errur cun retschaiver las datas da MeteoSvizra: {error}"
+        },
+        "solar_update_failed": {
+            "message": "Errur cun retschaiver la prognosa solara da MeteoSvizra: {error}"
+        },
+        "solar_no_point": {
+            "message": "MeteoSvizra n'ha nagin punct da prognosa per questa endataziun"
+        },
+        "solar_no_run": {
+            "message": "MeteoSvizra n'ha publitgà ni oz ni ier ina prognosa da la radiaziun"
+        },
+        "solar_point_without_data": {
+            "message": "MeteoSvizra n'ha nagina prognosa per il punct {point}"
+        },
+        "pollen_update_failed": {
+            "message": "Errur cun retschaiver il pollen da la staziun {station} da MeteoSvizra"
+        }
+    },
+    "entity": {
+        "sensor": {
+            "temperature": {
+                "name": "temperatura"
+            },
+            "rain_10min": {
+                "name": "precipitaziun 10 minutas"
+            },
+            "sunshine_10min": {
+                "name": "sulegl 10 minutas"
+            },
+            "irradiance": {
+                "name": "radiaziun globala"
+            },
+            "humidity": {
+                "name": "umiditad"
+            },
+            "dew_point": {
+                "name": "punct da rusada"
+            },
+            "wind_direction": {
+                "name": "direcziun dal vent"
+            },
+            "wind_speed": {
+                "name": "sveltezza dal vent"
+            },
+            "wind_gust": {
+                "name": "sveltezza maximala dal vent"
+            },
+            "pressure": {
+                "name": "pressiun"
+            },
+            "pressure_qff": {
+                "name": "pressiun QFF"
+            },
+            "pressure_qnh": {
+                "name": "pressiun QNH"
+            },
+            "global_radiation": {
+                "name": "radiaziun globala"
+            },
+            "diffuse_radiation": {
+                "name": "radiaziun diffusa"
+            },
+            "sunshine_duration": {
+                "name": "durada dal sulegl"
+            },
+            "irradiation_today": {
+                "name": "irradiaziun oz"
+            },
+            "irradiation_tomorrow": {
+                "name": "irradiaziun damaun"
+            },
+            "energy_today": {
+                "name": "producziun d'energia oz"
+            },
+            "energy_tomorrow": {
+                "name": "producziun d'energia damaun"
+            },
+            "energy_remaining_today": {
+                "name": "producziun d'energia restanta oz"
+            },
+            "energy_current_hour": {
+                "name": "producziun d'energia quest'ura"
+            },
+            "energy_next_hour": {
+                "name": "producziun d'energia proxima ura"
+            },
+            "forecast_run": {
+                "name": "calculaziun da la prognosa"
+            },
+            "correction_today": {
+                "name": "Correctura da la prognosa oz"
+            },
+            "correction_tomorrow": {
+                "name": "Correctura da la prognosa damaun"
+            },
+            "recorded_days": {
+                "name": "Dis registrads"
+            },
+            "forecast_error": {
+                "name": "Sbagl da la prognosa"
+            },
+            "plant_factor": {
+                "name": "Factur da l’implant"
+            },
+            "energy_forecast_error": {
+                "name": "Sbagl da la prognosa d’energia"
+            },
+            "warning_level": {
+                "name": "Grad d'avertiment"
+            },
+            "warning": {
+                "name": "Avertiment",
+                "state": {
+                    "none": "Nagin",
+                    "wind": "Vent",
+                    "thunderstorm": "Urizi",
+                    "rain": "Plievgia",
+                    "snow": "Naiv",
+                    "slippery_roads": "Vias glischas",
+                    "frost": "Gelira",
+                    "heat": "Chalira",
+                    "avalanches": "Lavinas",
+                    "earthquake": "Terratrembel",
+                    "forest_fire": "Incendi da guaud",
+                    "flood": "Auazun",
+                    "unknown": "Nunenconuschent"
+                }
+            },
+            "pollen_hazel": {
+                "name": "Avellaner"
+            },
+            "pollen_alder": {
+                "name": "Ogna"
+            },
+            "pollen_birch": {
+                "name": "Badugn"
+            },
+            "pollen_ash": {
+                "name": "Fraissen"
+            },
+            "pollen_beech": {
+                "name": "Fau"
+            },
+            "pollen_oak": {
+                "name": "Ruver"
+            },
+            "pollen_grasses": {
+                "name": "Gramineas"
+            },
+            "dashboard_forecast_bias_7_days": {
+                "name": "Deviaziun da la prognosa dal dashboard 7 dis"
+            },
+            "dashboard_forecast_bias_30_days": {
+                "name": "Deviaziun da la prognosa dal dashboard 30 dis"
+            },
+            "dashboard_forecast_error_7_days": {
+                "name": "Sbagl da la prognosa dal dashboard 7 dis"
+            },
+            "dashboard_forecast_error_30_days": {
+                "name": "Sbagl da la prognosa dal dashboard 30 dis"
+            }
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Opziuns da MeteoSvizra",
+                "description": "Quant savens che la prognosa e las mesiraziuns vegnan chargiadas giu, e quant veglia ch'ina mesiraziun dastga esser avant ch'ils sensurs la mussan sco betg disponibla (per exempel sch'ina staziun na rapporta betg pli).",
+                "data": {
+                    "update_interval": "Interval d'actualisaziun (minutas)",
+                    "max_age": "Vegliadetgna maximala da las mesiraziuns (minutas)"
+                }
+            }
+        },
+        "error": {
+            "update_interval_too_low": "L'interval d'actualisaziun è memia curt; el sto esser almain 5 minutas",
+            "max_age_out_of_range": "La vegliadetgna maximala sto esser tranter {min_max_age} e {max_max_age} minutas"
+        }
+    },
+    "config_subentries": {
+        "solar_forecast": {
+            "entry_type": "Prognosa solara",
+            "initiate_flow": {
+                "user": "Agiuntar ina prognosa solara"
+            },
+            "step": {
+                "user": {
+                    "title": "Prognosa solara",
+                    "description": "Prognosa da l'urella da la radiaziun da MeteoSvizra per ils proxims nov dis.\n\n**Auto** utilisescha il punct da prognosa dal numer postal da questa endataziun ({automatic}) e suonda el, sch'il numer postal sa mida. In punct pli aut u ina staziun meteorologica en la vischinanza po correspunder meglier a Voss tetg, per exempel sur la tschajera.",
+                    "data": {
+                        "name": "Num",
+                        "point": "Punct da prognosa",
+                        "correction": "Correctura tenor la situaziun da l'aura (beta)",
+                        "production_sensor": "Energia producida (facultativ)",
+                        "snow_clear_power": "Naiv davent a partir da (% da la prestaziun maximala)",
+                        "dashboard_days": "Dis passads en il dashboard d'energia",
+                        "dashboard_forecast_day": "Prognosa dal dashboard memorisada",
+                        "dashboard_forecast_time": "Prognosa dal dashboard memorisada a las",
+                        "terrain_horizon": "Orizont dal terren",
+                        "module_height": "Autezza dals moduls sur il terren (m)"
+                    },
+                    "data_description": {
+                        "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
+                        "point": "Punct da la prognosa da MeteoSvizra: numers postals, staziuns meteorologicas e puncts da muntogna en la vischinanza.",
+                        "correction": "Curregia la prognosa da la producziun cun ils sbagls da prognosas passadas, tenor la situaziun da l'aura e la stagiun: da Vossa producziun sche Vus tschernis ses sensor, uschiglio a la staziun meteorologica da questa endataziun. Basegna intginas emnas da registraziun; fin lura resta la prognosa quasi nuncurregida. Vesair il README.",
+                        "production_sensor": "Dumbrader d'energia da Voss implant FV (kWh), registrà mintga ura. La correctura emprenda lura da Vossa producziun empè da la staziun meteorologica; ella vegn era cumparegliada cun la radiaziun mesirada.",
+                        "snow_clear_power": "Cun il sensor da l'energia producida: ina ura, en la quala Voss implant porta almain questa part da sia prestaziun maximala, mussa ils moduls libers da naiv. Dis cun naiv sin ils moduls emprendan da la staziun meteorologica.",
+                        "dashboard_days": "Il dashboard d'energia mussa quests dis passads cun la prognosa memorisada per els (vesair sutvart), nunmidada, per vesair quant bain ch'ella correspundeva a la producziun; 0 mussa mo oz. Dovra las registraziuns da la correctura (ina staziun meteorologica).",
+                        "dashboard_forecast_day": "Il dashboard d'energia mussa per mintga di la prognosa sco ch'ella era a quest'ura: il di avant (per vesair quant bain che la prognosa, cun la quala Vus avais planisà, correspundeva) u il di sez. Fin lura mussa oz la prognosa actuala.",
+                        "dashboard_forecast_time": "Ura locala; la prognosa vegn memorisada entaifer 15 minutas suenter.",
+                        "terrain_horizon": "Muntognas e collinas zuppan il sulegl: orizont da tia chasa tenor il model d'altezza da swisstopo, chargià giu ina giada (Svizra e Liechtenstein).",
+                        "module_height": "Autezza dals moduls sur il terren tar la chasa da Home Assistant, per l'orizont dal terren: pli aut, pli bler vesan els sur ina collina en vischinanza. Var 5 m per in tetg."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Midar la prognosa solara",
+                    "description": "Prognosa da l'urella da la radiaziun da MeteoSvizra per ils proxims nov dis.\n\n**Auto** utilisescha il punct da prognosa dal numer postal da questa endataziun ({automatic}) e suonda el, sch'il numer postal sa mida. In punct pli aut u ina staziun meteorologica en la vischinanza po correspunder meglier a Voss tetg, per exempel sur la tschajera.",
+                    "data": {
+                        "name": "Num",
+                        "point": "Punct da prognosa",
+                        "correction": "Correctura tenor la situaziun da l'aura (beta)",
+                        "production_sensor": "Energia producida (facultativ)",
+                        "snow_clear_power": "Naiv davent a partir da (% da la prestaziun maximala)",
+                        "dashboard_days": "Dis passads en il dashboard d'energia",
+                        "dashboard_forecast_day": "Prognosa dal dashboard memorisada",
+                        "dashboard_forecast_time": "Prognosa dal dashboard memorisada a las",
+                        "terrain_horizon": "Orizont dal terren",
+                        "module_height": "Autezza dals moduls sur il terren (m)"
+                    },
+                    "data_description": {
+                        "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
+                        "point": "Punct da la prognosa da MeteoSvizra: numers postals, staziuns meteorologicas e puncts da muntogna en la vischinanza.",
+                        "correction": "Curregia la prognosa da la producziun cun ils sbagls da prognosas passadas, tenor la situaziun da l'aura e la stagiun: da Vossa producziun sche Vus tschernis ses sensor, uschiglio a la staziun meteorologica da questa endataziun. Basegna intginas emnas da registraziun; fin lura resta la prognosa quasi nuncurregida. Vesair il README.",
+                        "production_sensor": "Dumbrader d'energia da Voss implant FV (kWh), registrà mintga ura. La correctura emprenda lura da Vossa producziun empè da la staziun meteorologica; ella vegn era cumparegliada cun la radiaziun mesirada.",
+                        "snow_clear_power": "Cun il sensor da l'energia producida: ina ura, en la quala Voss implant porta almain questa part da sia prestaziun maximala, mussa ils moduls libers da naiv. Dis cun naiv sin ils moduls emprendan da la staziun meteorologica.",
+                        "dashboard_days": "Il dashboard d'energia mussa quests dis passads cun la prognosa memorisada per els (vesair sutvart), nunmidada, per vesair quant bain ch'ella correspundeva a la producziun; 0 mussa mo oz. Dovra las registraziuns da la correctura (ina staziun meteorologica).",
+                        "dashboard_forecast_day": "Il dashboard d'energia mussa per mintga di la prognosa sco ch'ella era a quest'ura: il di avant (per vesair quant bain che la prognosa, cun la quala Vus avais planisà, correspundeva) u il di sez. Fin lura mussa oz la prognosa actuala.",
+                        "dashboard_forecast_time": "Ura locala; la prognosa vegn memorisada entaifer 15 minutas suenter.",
+                        "terrain_horizon": "Muntognas e collinas zuppan il sulegl: orizont da tia chasa tenor il model d'altezza da swisstopo, chargià giu ina giada (Svizra e Liechtenstein).",
+                        "module_height": "Autezza dals moduls sur il terren tar la chasa da Home Assistant, per l'orizont dal terren: pli aut, pli bler vesan els sur ina collina en vischinanza. Var 5 m per in tetg."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il num è vid",
+                "snow_clear_power_out_of_range": "La prestaziun che termina la naiv sto esser tranter {min_snow_clear_power} e {max_snow_clear_power} %",
+                "dashboard_days_out_of_range": "Ils dis en il dashboard d'energia ston esser in dumber entir tranter {min_dashboard_days} e {max_dashboard_days}",
+                "invalid_time": "Endatai in'ura en il format HH:MM",
+                "module_height_out_of_range": "L'autezza dals moduls sto esser tranter {min_module_height} e {max_module_height} m"
+            },
+            "abort": {
+                "already_configured": "Questa endataziun ha gia ina prognosa solara",
+                "cannot_connect": "La connexiun cun MeteoSvizra n'è betg reussida; empruvai pli tard anc ina giada",
+                "invalid_data": "MeteoSvizra ha midà il format da sias datas, e questa versiun da l'integraziun na las po betg leger; tschertgai p.pl. in update da l'integraziun",
+                "reconfigure_successful": "Las configuraziuns èn vegnidas midadas"
+            }
+        },
+        "pv_plane": {
+            "entry_type": "Surfatscha FV",
+            "initiate_flow": {
+                "user": "Agiuntar ina surfatscha FV"
+            },
+            "step": {
+                "user": {
+                    "title": "Surfatscha FV",
+                    "description": "Moduls cun la medema orientaziun. Agiuntai ina surfatscha per orientaziun, maximalmain {max_planes}; il tavlier d'energia las mussa ensemen.\n\nPussanza da piz: {min_peak_power} fin {max_peak_power} kWp. Inclinaziun: 0° plaun fin 90° vertical. Azimut: 0° nord, 90° ost, 180° sid, 270° vest. Performance ratio: {min_performance_ratio} fin {max_performance_ratio}, la part da l'energia che resta suenter las perditas da l'invertider, dals cabels, da la chalur e da la malnettezza.",
+                    "data": {
+                        "name": "Num",
+                        "peak_power": "Pussanza da piz",
+                        "tilt": "Inclinaziun",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Performance ratio",
+                        "temperature_correction": "Resguardar la temperatura da las cellas"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Reducescha il retgav en uras chaudas cun la prognosa da la temperatura dal numer postal. Utilisai lura ina performance ratio pli auta, circa 0,85 fin 0,9."
+                    }
+                },
+                "reconfigure": {
+                    "title": "Midar la surfatscha FV",
+                    "description": "Moduls cun la medema orientaziun. Agiuntai ina surfatscha per orientaziun, maximalmain {max_planes}; il tavlier d'energia las mussa ensemen.\n\nPussanza da piz: {min_peak_power} fin {max_peak_power} kWp. Inclinaziun: 0° plaun fin 90° vertical. Azimut: 0° nord, 90° ost, 180° sid, 270° vest. Performance ratio: {min_performance_ratio} fin {max_performance_ratio}, la part da l'energia che resta suenter las perditas da l'invertider, dals cabels, da la chalur e da la malnettezza.",
+                    "data": {
+                        "name": "Num",
+                        "peak_power": "Pussanza da piz",
+                        "tilt": "Inclinaziun",
+                        "azimuth": "Azimut",
+                        "performance_ratio": "Performance ratio",
+                        "temperature_correction": "Resguardar la temperatura da las cellas"
+                    },
+                    "data_description": {
+                        "temperature_correction": "Reducescha il retgav en uras chaudas cun la prognosa da la temperatura dal numer postal. Utilisai lura ina performance ratio pli auta, circa 0,85 fin 0,9."
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il num è vid",
+                "name_taken": "In'autra surfatscha FV ha quest num",
+                "peak_power_out_of_range": "La pussanza da piz sto esser tranter {min_peak_power} e {max_peak_power} kWp",
+                "tilt_out_of_range": "L'inclinaziun sto esser tranter 0 e 90 grads",
+                "azimuth_out_of_range": "L'azimut sto esser tranter 0 e 359 grads",
+                "performance_ratio_out_of_range": "La performance ratio sto esser tranter {min_performance_ratio} e {max_performance_ratio}"
+            },
+            "abort": {
+                "too_many_planes": "Ina endataziun po avair maximalmain {max_planes} surfatschas FV",
+                "reconfigure_successful": "Las configuraziuns èn vegnidas midadas"
+            }
+        },
+        "pollen": {
+            "entry_type": "Staziun da pollen",
+            "initiate_flow": {
+                "user": "Agiuntar ina staziun da pollen"
+            },
+            "step": {
+                "user": {
+                    "title": "Staziun da pollen",
+                    "description": "MeteoSvizra mesira il pollen da set plantas mintga ura, per m³ aria, e publitgescha mintga ura var 40 minutas suenter sia fin. Las staziuns èn ordinadas tenor lur distanza da chasa. I na dat nagina prognosa da pollen.",
+                    "data": {
+                        "name": "Num",
+                        "station": "Staziun"
+                    }
+                },
+                "reconfigure": {
+                    "title": "Midar la staziun da pollen",
+                    "description": "MeteoSvizra mesira il pollen da set plantas mintga ura, per m³ aria, e publitgescha mintga ura var 40 minutas suenter sia fin. Las staziuns èn ordinadas tenor lur distanza da chasa. I na dat nagina prognosa da pollen.",
+                    "data": {
+                        "name": "Num",
+                        "station": "Staziun"
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il num è vid",
+                "unknown_station": "MeteoSvizra n'ha nagina staziun da pollen cun quest code"
+            },
+            "abort": {
+                "already_configured": "Questa endataziun ha gia ina staziun da pollen",
+                "cannot_connect": "La connexiun cun MeteoSvizra n'è betg reussida; empruvai pli tard anc ina giada",
+                "invalid_data": "MeteoSvizra ha midà il format da sias datas, e questa versiun da l'integraziun na las po betg leger; tschertgai p.pl. in update da l'integraziun",
+                "reconfigure_successful": "Ils parameters èn vegnids midads"
+            }
+        }
+    },
+    "selector": {
+        "correction": {
+            "options": {
+                "off": "Deactivà",
+                "expected": "Spetgà (median)",
+                "cautious": "Precaut (quantil 30 %)",
+                "pessimistic": "Pessimistic (quantil 10 %)"
+            }
+        },
+        "dashboard_forecast_day": {
+            "options": {
+                "day_before": "Il di avant",
+                "same_day": "Il di sez"
             }
         }
     }
