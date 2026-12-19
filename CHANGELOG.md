@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0 (2026-12-19)
 
 Requires hamsclientfork 0.4.0, with the local forecasts of MeteoSwiss.
 Released from the fork `vistalba/homeassistant-meteoswiss`: add that

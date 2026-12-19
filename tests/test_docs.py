@@ -252,3 +252,21 @@ def test_links_open_the_repository_of_the_release() -> None:
     # In GitHub Actions: the repository that builds is the one released.
     if repository := os.environ.get("GITHUB_REPOSITORY"):
         assert documentation == f"https://github.com/{repository}"
+
+
+def test_version_is_the_newest_release_of_the_changelog() -> None:
+    """The manifest's version names the newest release of the changelog."""
+    import json
+
+    manifest = json.loads(
+        (
+            Path(__file__).parent.parent / "custom_components/meteoswiss/manifest.json"
+        ).read_text()
+    )
+    changelog = (Path(__file__).parent.parent / "CHANGELOG.md").read_text()
+    releases = [
+        line[3:].split()[0]
+        for line in changelog.splitlines()
+        if line.startswith("## ") and line != "## Unreleased"
+    ]
+    assert releases[0] == manifest["version"]
