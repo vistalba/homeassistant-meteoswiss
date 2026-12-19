@@ -86,7 +86,13 @@ from .correction import (
     snow_hours,
 )
 from .downloads import async_get_downloads
-from .horizon import HorizonError, async_get_horizon_cache, covers
+from .horizon import (
+    OBSERVER_HEIGHT,
+    HorizonError,
+    Terrain,
+    async_get_horizon_cache,
+    covers,
+)
 from .solar import Horizon, PVPlane, Radiation, plane_forecast
 from .solar_history import SolarHistory
 
@@ -293,6 +299,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             if solar
             else DEFAULT_TERRAIN_HORIZON
         )
+        self.module_height = OBSERVER_HEIGHT
         self.horizon: Horizon | None = None
         self._horizon_retry: datetime | None = None
         self._horizon_task: asyncio.Task[None] | None = None
@@ -345,7 +352,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
     async def async_load(self) -> None:
         """Restore the records, the horizon and the last forecast of the point."""
         if self.terrain_horizon:
-            self.horizon = await async_get_horizon_cache(self.hass).stored()
+            self._set_terrain(await async_get_horizon_cache(self.hass).stored())
         if self.records:
             await self.history.async_load(
                 dt_util.now().date(), dt_util.get_default_time_zone()
@@ -649,6 +656,10 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
                 corrected[start] = min(value * factor.value, peak) if factor else value
             data.energy[subentry_id] = corrected
 
+    def _set_terrain(self, terrain: Terrain | None) -> None:
+        """Take the horizon of the terrain seen from the modules."""
+        self.horizon = None if terrain is None else terrain.horizon(self.module_height)
+
     def _check_horizon(self, now: datetime) -> None:
         """Download the terrain horizon in the background if it is missing."""
         if (
@@ -666,7 +677,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
 
     async def _async_download_horizon(self) -> None:
         try:
-            horizon = await async_get_horizon_cache(self.hass).get()
+            terrain = await async_get_horizon_cache(self.hass).get()
         except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
             self._horizon_retry = dt_util.utcnow() + HORIZON_RETRY
             # HorizonError is a ValueError, like invalid JSON.
@@ -679,7 +690,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             self._horizon_failed = True
             return
         self._horizon_failed = False
-        self.horizon = horizon
+        self._set_terrain(terrain)
         if self.data is not None:
             self._compute_energy(self.data, dt_util.utcnow())
             self.async_set_updated_data(self.data)

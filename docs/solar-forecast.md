@@ -107,10 +107,16 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
 * Terrain horizon (`horizon.py`): the elevation profile service of
   swisstopo (`api3.geo.admin.ch/rest/services/profile.json`, LV95,
   `nb_points` 1001, a point every 50 m) along 18 lines of 50 km through
-  the home of Home Assistant gives the horizon every 10°, from 5 m above
-  the ground, without the terrain closer than 150 m (roof, garden,
-  neighbours), with the curvature of the earth and refraction (drop
-  d²/2R × 0.87).  WGS84 to LV95 with swisstopo's approximate formulas
+  the home of Home Assistant, and 18 lines of 600 m (`nb_points` 301, a
+  point every 2 m) for the terrain nearby, give the horizon every 10°,
+  from 5 m above the ground of the home (taken from the fine lines),
+  without the terrain closer than 25 m (the plot of the home, and the
+  position of the home is rarely exact), with the curvature of the earth
+  and refraction (drop d²/2R × 0.87).  Stored is the upper convex hull of
+  the terrain in each direction (distance, height over the ground of the
+  home), some hundred points: the highest terrain seen from any height
+  is one of its points.  Horizons stored by 1.7.0b14 and earlier, angles
+  only, are downloaded again.  WGS84 to LV95 with swisstopo's approximate formulas
   (about 1 m); grid north is within 1.5° of true north.  The height is
   `COMB`, else `DTM2` or `DTM25`; points without height are left out.
   Stored once for all entries (`meteoswiss.horizon`) with the position;

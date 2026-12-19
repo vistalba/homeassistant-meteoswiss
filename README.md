@@ -287,8 +287,12 @@ ratio, at most the peak power.
 Mountains and hills hide the sun, in the valleys of the Alps for hours
 of a winter day.  With *Terrain horizon* on (the default) the
 integration downloads, once, the horizon of the home of Home Assistant
-from the elevation model of swisstopo: 36 directions, terrain up to
-25 km away, with the curvature of the earth.  While the sun stands
+from the elevation model of swisstopo: 36 directions, terrain from
+25 m to 25 km away (within 300 m a point every 2 m, so a hill nearby
+counts), with the curvature of the earth.  The elevation model is the
+terrain: houses and trees are not in it.  Place the home of Home
+Assistant on your house: the height of the ground there is the base of
+the modules.  While the sun stands
 below it, the modules get only the diffuse light of the sky.  Until the
 horizon is there, and outside Switzerland and Liechtenstein, the
 forecast goes without; a failed download is tried again after 6 hours.
@@ -552,7 +556,7 @@ minutes keep it until it is changed.
 | Solar forecast checked for a new run | every 15 minutes, from 10 minutes after the hour after the run shown |
 | Time the downloads of the solar forecast may take | 180 seconds per update |
 | Solar forecast shown | until its run is 6 hours old |
-| Terrain horizon of the home | 36 directions, terrain up to 25 km away; downloaded again when the home moves more than 100 m; a failed download is tried again after 6 hours |
+| Terrain horizon of the home | 36 directions, terrain from 25 m to 25 km away, within 300 m a point every 2 m; downloaded again when the home moves more than 100 m; a failed download is tried again after 6 hours |
 | Past hours of the solar forecast kept | from the start of the local day |
 | Records of the forecast correction kept | 10 years |
 | Forecasts of a day recorded | each run, from 48 hours before the day until its end |

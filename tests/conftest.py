@@ -36,7 +36,12 @@ from custom_components.meteoswiss.const import (
     CONF_STATION,
     CONF_UPDATE_INTERVAL,
 )
-from custom_components.meteoswiss.horizon import PROFILE_URL, profile_lines
+from custom_components.meteoswiss.horizon import (
+    HORIZON_DISTANCE,
+    NEAR_LINE_DISTANCE,
+    PROFILE_URL,
+    profile_lines,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -90,7 +95,9 @@ RANGE_RE = re.compile(r"bytes=(\d+)-(\d+)")
 
 # Elevation profiles of swisstopo for the terrain horizon, recorded on
 # 2026-12-19 at 10:47 UTC: the 18 lines of horizon.profile_lines() of two
-# places, reduced to the heights and distances of the points.
+# places, reduced to the heights and distances of the points; the 18 lines
+# of the terrain nearby (NEAR_LINE_DISTANCE, near_profiles) were recorded
+# on 2026-12-19 too, later (near_recorded).
 HORIZON_PLACES = {
     "Solothurn": "horizon/solothurn.json.xz",
     "Sion": "horizon/sion.json.xz",
@@ -207,10 +214,14 @@ def _recorded_profiles() -> dict[str, list[Any]]:
     profiles = {}
     for place in HORIZON_PLACES:
         recording = horizon_recording(place)
-        lines = profile_lines(recording["latitude"], recording["longitude"])
-        for line, profile in zip(lines, recording["profiles"], strict=True):
-            geometry = json.dumps({"type": "LineString", "coordinates": line})
-            profiles[geometry] = profile
+        for length, key in (
+            (HORIZON_DISTANCE, "profiles"),
+            (NEAR_LINE_DISTANCE, "near_profiles"),
+        ):
+            lines = profile_lines(recording["latitude"], recording["longitude"], length)
+            for line, profile in zip(lines, recording[key], strict=True):
+                geometry = json.dumps({"type": "LineString", "coordinates": line})
+                profiles[geometry] = profile
     return profiles
 
 
