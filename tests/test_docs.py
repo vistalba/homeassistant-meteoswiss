@@ -270,3 +270,18 @@ def test_version_is_the_newest_release_of_the_changelog() -> None:
         if line.startswith("## ") and line != "## Unreleased"
     ]
     assert releases[0] == manifest["version"]
+
+
+def test_upgrade_notes_name_the_version_and_repository() -> None:
+    """Users of the upstream repository learn how to get this version."""
+    import json
+
+    manifest = json.loads(
+        (
+            Path(__file__).parent.parent / "custom_components/meteoswiss/manifest.json"
+        ).read_text()
+    )
+    repository = manifest["documentation"].split("github.com/")[1]
+    notes = README.split("## Upgrade notes")[1].split("\n## ")[0]
+    assert f"Version {manifest['version']} is released" in notes
+    assert f"`{repository}`" in notes
