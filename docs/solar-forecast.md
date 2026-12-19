@@ -251,3 +251,24 @@ separately.
 * Calibration against measured production (FR-3.6.2): not as a factor
   of the plant, but through the correction, which learns from the
   production per weather class and lead.
+
+## Planned
+
+Improvements of the PV model, to be checked one by one against recorded
+days (the plant factor of clear days should come near 1):
+
+* Reflection of the module glass at flat angles of incidence (incidence
+  angle modifier, Martin and Ruiz): less light at a low sun and on
+  planes facing away.
+* Cell temperature with the wind (Faiman) instead of NOCT without wind.
+* A factor per position of the sun (azimuth and elevation in steps),
+  learned hour by hour from the production: shade of trees, houses and
+  chimneys, and what the model of the plant misses otherwise.  Kept
+  apart from the correction by the weather situation, which then learns
+  only the weather.
+* Terrain horizon from the elevation model of swisstopo, read once per
+  place: the direct light counts only while the sun stands above it.
+  Matters in the valleys of the Alps; little on the Plateau.
+* Albedo of snow on the ground (0.6 instead of 0.2).  Needs the snow on
+  the ground for the hours ahead; the measurement files have no snow
+  depth, so this waits for a source.
