@@ -694,6 +694,7 @@ class PlantFactorSensor(_SolarEntity):
             self.hass.config.latitude,
             self.hass.config.longitude,
             dt_util.now().date(),
+            coordinator.horizon,
         )
 
     @property

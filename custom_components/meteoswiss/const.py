@@ -96,6 +96,9 @@ DASHBOARD_FORECAST_DAYS: Final = (DASHBOARD_DAY_BEFORE, DASHBOARD_SAME_DAY)
 DEFAULT_DASHBOARD_FORECAST_DAY: Final = DASHBOARD_DAY_BEFORE
 CONF_DASHBOARD_FORECAST_TIME: Final = "dashboard_forecast_time"
 DEFAULT_DASHBOARD_FORECAST_TIME: Final = "18:00"
+# Whether the terrain horizon of the home (swisstopo) hides the sun.
+CONF_TERRAIN_HORIZON: Final = "terrain_horizon"
+DEFAULT_TERRAIN_HORIZON: Final = True
 
 
 def dashboard_time(value: str) -> time:

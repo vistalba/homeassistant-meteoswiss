@@ -231,7 +231,8 @@
                         "snow_clear_power": "Neige partie dès (% de la puissance crête)",
                         "dashboard_days": "Jours passés dans le tableau de bord énergie",
                         "dashboard_forecast_day": "Prévision du tableau de bord enregistrée",
-                        "dashboard_forecast_time": "Prévision du tableau de bord enregistrée à"
+                        "dashboard_forecast_time": "Prévision du tableau de bord enregistrée à",
+                        "terrain_horizon": "Horizon du relief"
                     },
                     "data_description": {
                         "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
@@ -241,7 +242,8 @@
                         "snow_clear_power": "Avec le capteur de l'énergie produite : une heure où votre installation fournit au moins cette part de sa puissance crête montre les modules libres de neige. Les jours où la neige couvre les modules apprennent de la station météo.",
                         "dashboard_days": "Le tableau de bord énergie montre ces jours passés avec la prévision enregistrée pour eux (voir ci-dessous), inchangée, pour voir si elle correspondait à la production ; 0 ne montre qu'aujourd'hui. Nécessite les enregistrements de la correction (une station météo).",
                         "dashboard_forecast_day": "Le tableau de bord énergie montre pour chaque jour la prévision telle qu'elle était à cette heure : la veille (pour voir si la prévision avec laquelle vous avez planifié correspondait) ou le jour même. D'ici là, aujourd'hui montre la prévision actuelle.",
-                        "dashboard_forecast_time": "Heure locale ; la prévision est enregistrée dans les 15 minutes qui suivent."
+                        "dashboard_forecast_time": "Heure locale ; la prévision est enregistrée dans les 15 minutes qui suivent.",
+                        "terrain_horizon": "Les montagnes et les collines cachent le soleil : horizon de votre domicile selon le modèle d'altitude de swisstopo, téléchargé une fois (Suisse et Liechtenstein)."
                     }
                 },
                 "reconfigure": {
@@ -255,7 +257,8 @@
                         "snow_clear_power": "Neige partie dès (% de la puissance crête)",
                         "dashboard_days": "Jours passés dans le tableau de bord énergie",
                         "dashboard_forecast_day": "Prévision du tableau de bord enregistrée",
-                        "dashboard_forecast_time": "Prévision du tableau de bord enregistrée à"
+                        "dashboard_forecast_time": "Prévision du tableau de bord enregistrée à",
+                        "terrain_horizon": "Horizon du relief"
                     },
                     "data_description": {
                         "name": "Nom de l'appareil ; les identifiants des entités en sont formés.",
@@ -265,7 +268,8 @@
                         "snow_clear_power": "Avec le capteur de l'énergie produite : une heure où votre installation fournit au moins cette part de sa puissance crête montre les modules libres de neige. Les jours où la neige couvre les modules apprennent de la station météo.",
                         "dashboard_days": "Le tableau de bord énergie montre ces jours passés avec la prévision enregistrée pour eux (voir ci-dessous), inchangée, pour voir si elle correspondait à la production ; 0 ne montre qu'aujourd'hui. Nécessite les enregistrements de la correction (une station météo).",
                         "dashboard_forecast_day": "Le tableau de bord énergie montre pour chaque jour la prévision telle qu'elle était à cette heure : la veille (pour voir si la prévision avec laquelle vous avez planifié correspondait) ou le jour même. D'ici là, aujourd'hui montre la prévision actuelle.",
-                        "dashboard_forecast_time": "Heure locale ; la prévision est enregistrée dans les 15 minutes qui suivent."
+                        "dashboard_forecast_time": "Heure locale ; la prévision est enregistrée dans les 15 minutes qui suivent.",
+                        "terrain_horizon": "Les montagnes et les collines cachent le soleil : horizon de votre domicile selon le modèle d'altitude de swisstopo, téléchargé une fois (Suisse et Liechtenstein)."
                     }
                 }
             },

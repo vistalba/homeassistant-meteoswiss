@@ -231,7 +231,8 @@
                         "snow_clear_power": "Schnee weg ab (% der Spitzenleistung)",
                         "dashboard_days": "Vergangene Tage im Energie-Dashboard",
                         "dashboard_forecast_day": "Dashboard-Prognose gespeichert am",
-                        "dashboard_forecast_time": "Dashboard-Prognose gespeichert um"
+                        "dashboard_forecast_time": "Dashboard-Prognose gespeichert um",
+                        "terrain_horizon": "Geländehorizont"
                     },
                     "data_description": {
                         "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
@@ -241,7 +242,8 @@
                         "snow_clear_power": "Mit dem Sensor der produzierten Energie: Eine Stunde, in der deine Anlage mindestens diesen Anteil ihrer Spitzenleistung bringt, zeigt die Module schneefrei. Tage mit Schnee auf den Modulen lernen aus der Wetterstation.",
                         "dashboard_days": "Das Energie-Dashboard zeigt so viele vergangene Tage mit der für sie gespeicherten Prognose (siehe unten), unverändert, damit du siehst, wie gut sie zur Produktion passte; 0 zeigt nur heute. Braucht die Aufzeichnungen der Korrektur (eine Wetterstation).",
                         "dashboard_forecast_day": "Das Energie-Dashboard zeigt für jeden Tag die Prognose, wie sie zu dieser Zeit war: am Vortag (um zu sehen, wie gut die Prognose passte, mit der du geplant hast) oder am Tag selbst. Bis dahin zeigt heute die aktuelle Prognose.",
-                        "dashboard_forecast_time": "Lokale Zeit; die Prognose wird innerhalb von 15 Minuten danach gespeichert."
+                        "dashboard_forecast_time": "Lokale Zeit; die Prognose wird innerhalb von 15 Minuten danach gespeichert.",
+                        "terrain_horizon": "Berge und Hügel verdecken die Sonne: Horizont deines Zuhauses aus dem Höhenmodell von swisstopo, einmal heruntergeladen (Schweiz und Liechtenstein)."
                     }
                 },
                 "reconfigure": {
@@ -255,7 +257,8 @@
                         "snow_clear_power": "Schnee weg ab (% der Spitzenleistung)",
                         "dashboard_days": "Vergangene Tage im Energie-Dashboard",
                         "dashboard_forecast_day": "Dashboard-Prognose gespeichert am",
-                        "dashboard_forecast_time": "Dashboard-Prognose gespeichert um"
+                        "dashboard_forecast_time": "Dashboard-Prognose gespeichert um",
+                        "terrain_horizon": "Geländehorizont"
                     },
                     "data_description": {
                         "name": "Name des Geräts; daraus werden die Entitäts-IDs gebildet.",
@@ -265,7 +268,8 @@
                         "snow_clear_power": "Mit dem Sensor der produzierten Energie: Eine Stunde, in der deine Anlage mindestens diesen Anteil ihrer Spitzenleistung bringt, zeigt die Module schneefrei. Tage mit Schnee auf den Modulen lernen aus der Wetterstation.",
                         "dashboard_days": "Das Energie-Dashboard zeigt so viele vergangene Tage mit der für sie gespeicherten Prognose (siehe unten), unverändert, damit du siehst, wie gut sie zur Produktion passte; 0 zeigt nur heute. Braucht die Aufzeichnungen der Korrektur (eine Wetterstation).",
                         "dashboard_forecast_day": "Das Energie-Dashboard zeigt für jeden Tag die Prognose, wie sie zu dieser Zeit war: am Vortag (um zu sehen, wie gut die Prognose passte, mit der du geplant hast) oder am Tag selbst. Bis dahin zeigt heute die aktuelle Prognose.",
-                        "dashboard_forecast_time": "Lokale Zeit; die Prognose wird innerhalb von 15 Minuten danach gespeichert."
+                        "dashboard_forecast_time": "Lokale Zeit; die Prognose wird innerhalb von 15 Minuten danach gespeichert.",
+                        "terrain_horizon": "Berge und Hügel verdecken die Sonne: Horizont deines Zuhauses aus dem Höhenmodell von swisstopo, einmal heruntergeladen (Schweiz und Liechtenstein)."
                     }
                 }
             },

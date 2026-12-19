@@ -49,7 +49,15 @@ from .correction import (
     Sample,
     error_of,
 )
-from .solar import PVPlane, diffuse_share, hour_energy, plane_irradiance, sun_position
+from .solar import (
+    Horizon,
+    PVPlane,
+    diffuse_share,
+    hour_energy,
+    plane_irradiance,
+    sun_position,
+    sun_share,
+)
 
 COMPARISON_DAYS = 30
 # Energy expected (Wh) below which no factor is given: night and fog
@@ -93,6 +101,8 @@ class Plant:
     # Mean power of an hour, as a share of the peak power of the planes,
     # that modules under snow cannot give (see snow_days).
     snow_clear_power: float = DEFAULT_SNOW_CLEAR_POWER / 100
+    # The terrain horizon of the home (horizon.py), None without.
+    horizon: Horizon | None = None
 
 
 def expected_energy(
@@ -101,10 +111,12 @@ def expected_energy(
     start: datetime,
     latitude: float,
     longitude: float,
+    horizon: Horizon | None = None,
 ) -> float:
     """Return the energy in Wh the planes give in an hour of a measured radiation.
 
     start is the start of the hour (UTC); the sun is taken at its middle.
+    The terrain horizon of the home hides the sun.
     """
     elevation, sun_azimuth = sun_position(
         start + timedelta(minutes=30), latitude, longitude
@@ -112,6 +124,7 @@ def expected_energy(
     diffuse = global_radiation * diffuse_share(
         global_radiation, elevation, start.timetuple().tm_yday
     )
+    share = sun_share(start, latitude, longitude, horizon)
     total = 0.0
     for plane in planes:
         irradiance = plane_irradiance(
@@ -122,6 +135,7 @@ def expected_energy(
             plane.tilt,
             plane.azimuth,
             start.timetuple().tm_yday,
+            share,
         )
         # The plane as configured, without temperature.
         total += hour_energy(plane, irradiance)
@@ -129,7 +143,11 @@ def expected_energy(
 
 
 def _compare(
-    record: DayRecord, planes: list[PVPlane], latitude: float, longitude: float
+    record: DayRecord,
+    planes: list[PVPlane],
+    latitude: float,
+    longitude: float,
+    horizon: Horizon | None = None,
 ) -> tuple[int, float, float]:
     """Return the hours, produced and expected energy of a day.
 
@@ -144,7 +162,7 @@ def _compare(
             continue
         produced += energy
         expected += expected_energy(
-            planes, values[0] / values[1], start, latitude, longitude
+            planes, values[0] / values[1], start, latitude, longitude, horizon
         )
         hours += 1
     return hours, produced, expected
@@ -156,6 +174,7 @@ def plant_comparison(
     latitude: float,
     longitude: float,
     today: date,
+    horizon: Horizon | None = None,
 ) -> PlantComparison:
     """Return the produced and the expected energy of the last days.
 
@@ -171,7 +190,7 @@ def plant_comparison(
         if not first <= record.day < today or not plane_list:
             continue
         day_hours, day_produced, day_expected = _compare(
-            record, plane_list, latitude, longitude
+            record, plane_list, latitude, longitude, horizon
         )
         if day_hours:
             days.add(record.day)
@@ -184,7 +203,7 @@ def plant_comparison(
 def day_factor(record: DayRecord, plant: Plant) -> float | None:
     """Return the plant factor of a day, None with too little expected."""
     hours, produced, expected = _compare(
-        record, list(plant.planes), plant.latitude, plant.longitude
+        record, list(plant.planes), plant.latitude, plant.longitude, plant.horizon
     )
     return PlantComparison(1, hours, produced, expected).factor
 

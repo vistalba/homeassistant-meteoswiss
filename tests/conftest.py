@@ -9,6 +9,8 @@ only run with ``--live``.
 
 from __future__ import annotations
 
+import functools
+import json
 import lzma
 import re
 from collections.abc import Callable, Generator
@@ -34,6 +36,7 @@ from custom_components.meteoswiss.const import (
     CONF_STATION,
     CONF_UPDATE_INTERVAL,
 )
+from custom_components.meteoswiss.horizon import PROFILE_URL, profile_lines
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -84,6 +87,15 @@ LOCAL_FORECAST_FILE_RE = re.compile(
     + r"(gre000h0|ods000h0|sre000h0|nprolohs|jww003i0)\.csv"
 )
 RANGE_RE = re.compile(r"bytes=(\d+)-(\d+)")
+
+# Elevation profiles of swisstopo for the terrain horizon, recorded on
+# 2026-12-19 at 10:47 UTC: the 18 lines of horizon.profile_lines() of two
+# places, reduced to the heights and distances of the points.
+HORIZON_PLACES = {
+    "Solothurn": "horizon/solothurn.json.xz",
+    "Sion": "horizon/sion.json.xz",
+}
+PROFILE_RE = re.compile(re.escape(PROFILE_URL) + r"\?.*")
 
 # name: (postal code, latitude, longitude, weather station, rain station)
 LOCATIONS = {
@@ -171,6 +183,36 @@ def _plz_detail(url: str) -> tuple[int, dict[str, str], bytes]:
     return 200, {"Content-Type": "application/json"}, path.read_bytes()
 
 
+@functools.cache
+def horizon_recording(place: str) -> dict[str, Any]:
+    """Return the recorded profiles of a place of HORIZON_PLACES."""
+    data: dict[str, Any] = json.loads(
+        lzma.decompress(fixture_bytes(HORIZON_PLACES[place]))
+    )
+    return data
+
+
+@functools.cache
+def _recorded_profiles() -> dict[str, list[Any]]:
+    """Return the recorded profiles by the geometry asked for."""
+    profiles = {}
+    for place in HORIZON_PLACES:
+        recording = horizon_recording(place)
+        lines = profile_lines(recording["latitude"], recording["longitude"])
+        for line, profile in zip(lines, recording["profiles"], strict=True):
+            geometry = json.dumps({"type": "LineString", "coordinates": line})
+            profiles[geometry] = profile
+    return profiles
+
+
+def _profile(url: str) -> tuple[int, dict[str, str], bytes]:
+    geometry = URL(url).query["geom"]
+    profile = _recorded_profiles().get(geometry)
+    if profile is None:
+        return 404, {"Content-Type": "text/plain"}, b"not recorded"
+    return 200, {"Content-Type": "application/json"}, json.dumps(profile).encode()
+
+
 def _nominatim(url: str) -> tuple[int, dict[str, str], bytes]:
     name = "nominatim_2540.json" if "lat=47.19" in url else "nominatim_4500.json"
     return 200, {"Content-Type": "application/json"}, fixture_bytes(name)
@@ -204,6 +246,7 @@ class MeteoSwissAPI:
             FORECAST_RE: _forecast,
             PLZ_DETAIL_RE: _plz_detail,
             NOMINATIM_RE: _nominatim,
+            PROFILE_RE: _profile,
             LOCAL_FORECAST_FILE_RE: _local_forecast_file,
         }
         self.replace(

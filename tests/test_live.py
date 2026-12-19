@@ -182,3 +182,8 @@ async def test_solar_forecast(hass: HomeAssistant, place: str) -> None:
     forecast = await async_get_solar_forecast(hass, entry.entry_id)
     assert forecast is not None
     assert len(forecast["wh_hours"]) > 24 * 7
+    # The terrain horizon of swisstopo, downloaded in the background.
+    horizon = entry.runtime_data.solar.horizon
+    assert horizon is not None
+    assert len(horizon) == 36
+    assert all(0 <= angle < 45 for angle in horizon)
