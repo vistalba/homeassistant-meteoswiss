@@ -104,6 +104,9 @@
         },
         "solar_point_without_data": {
             "message": "MeteoSvizzera non ha previsioni per il punto {point}"
+        },
+        "pollen_update_failed": {
+            "message": "Errore nel recupero dei pollini della stazione {station} da MeteoSvizzera"
         }
     },
     "entity": {
@@ -194,6 +197,48 @@
             },
             "energy_forecast_error": {
                 "name": "Errore di previsione dell’energia"
+            },
+            "warning_level": {
+                "name": "Livello di allerta"
+            },
+            "warning": {
+                "name": "Allerta",
+                "state": {
+                    "none": "Nessuna",
+                    "wind": "Vento",
+                    "thunderstorm": "Temporali",
+                    "rain": "Pioggia",
+                    "snow": "Neve",
+                    "slippery_roads": "Strade sdrucciolevoli",
+                    "frost": "Gelo",
+                    "heat": "Canicola",
+                    "avalanches": "Valanghe",
+                    "earthquake": "Terremoto",
+                    "forest_fire": "Incendio boschivo",
+                    "flood": "Piena",
+                    "unknown": "Sconosciuta"
+                }
+            },
+            "pollen_hazel": {
+                "name": "Nocciolo"
+            },
+            "pollen_alder": {
+                "name": "Ontano"
+            },
+            "pollen_birch": {
+                "name": "Betulla"
+            },
+            "pollen_ash": {
+                "name": "Frassino"
+            },
+            "pollen_beech": {
+                "name": "Faggio"
+            },
+            "pollen_oak": {
+                "name": "Quercia"
+            },
+            "pollen_grasses": {
+                "name": "Graminacee"
             }
         }
     },
@@ -333,6 +378,40 @@
             },
             "abort": {
                 "too_many_planes": "Una voce può avere al massimo {max_planes} superfici FV",
+                "reconfigure_successful": "Le impostazioni sono state modificate"
+            }
+        },
+        "pollen": {
+            "entry_type": "Stazione dei pollini",
+            "initiate_flow": {
+                "user": "Aggiungi stazione dei pollini"
+            },
+            "step": {
+                "user": {
+                    "title": "Stazione dei pollini",
+                    "description": "MeteoSvizzera misura i pollini di sette piante ogni ora, per m³ d'aria, e pubblica ogni ora circa 40 minuti dopo la sua fine. Le stazioni sono ordinate secondo la distanza da casa. Non esiste una previsione dei pollini.",
+                    "data": {
+                        "name": "Nome",
+                        "station": "Stazione"
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifica la stazione dei pollini",
+                    "description": "MeteoSvizzera misura i pollini di sette piante ogni ora, per m³ d'aria, e pubblica ogni ora circa 40 minuti dopo la sua fine. Le stazioni sono ordinate secondo la distanza da casa. Non esiste una previsione dei pollini.",
+                    "data": {
+                        "name": "Nome",
+                        "station": "Stazione"
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il nome è vuoto",
+                "unknown_station": "MeteoSvizzera non ha nessuna stazione dei pollini con questo codice"
+            },
+            "abort": {
+                "already_configured": "Questa voce ha già una stazione dei pollini",
+                "cannot_connect": "Connessione a MeteoSvizzera non riuscita; riprova più tardi",
+                "invalid_data": "MeteoSvizzera ha cambiato il formato dei suoi dati e questa versione dell'integrazione non riesce a leggerli; cerca un aggiornamento dell'integrazione",
                 "reconfigure_successful": "Le impostazioni sono state modificate"
             }
         }

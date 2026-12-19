@@ -52,8 +52,10 @@ from homeassistant.helpers.typing import StateType
 from .const import DOMAIN
 from .coordinator import MeteoSwissConfigEntry, MeteoSwissDataUpdateCoordinator
 from .downloads import async_get_downloads
-from .entity import MeteoSwissEntity, station_device
+from .entity import MeteoSwissEntity, forecast_device, station_device
+from .pollen_sensor import async_add_pollen_entities
 from .solar_sensor import async_add_solar_entities
+from .weather_warnings import NO_WARNING, WARNING_STATES, most_severe
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -183,10 +185,18 @@ async def async_setup_entry(
     entry: MeteoSwissConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the sensors of the stations, the solar forecast and PV planes."""
+    """Set up the sensors of the stations, solar forecast, PV planes, pollen."""
     coordinator = entry.runtime_data
+    async_add_entities(
+        [
+            WarningLevelSensor(entry.entry_id, coordinator),
+            WarningSensor(entry.entry_id, coordinator),
+        ]
+    )
     if coordinator.solar is not None:
         async_add_solar_entities(hass, entry, coordinator.solar, async_add_entities)
+    if coordinator.pollen is not None:
+        async_add_pollen_entities(entry, coordinator.pollen, async_add_entities)
     for station_type, station in (
         (StationType.WEATHER, coordinator.weather_station),
         (StationType.PRECIPITATION, coordinator.precipitation_station),
@@ -301,3 +311,63 @@ class MeteoSwissSensor(MeteoSwissEntity, SensorEntity):
         """Handle data update."""
         self._data = self.coordinator.data
         self.async_write_ha_state()
+
+
+class _WarningEntity(MeteoSwissEntity, SensorEntity):
+    """A sensor of the warnings for the postal code of the forecast."""
+
+    _attr_has_entity_name = True
+    _object_id_name: str
+
+    def __init__(
+        self, integration_id: str, coordinator: MeteoSwissDataUpdateCoordinator
+    ) -> None:
+        super().__init__(coordinator)
+        self._attr_device_info = forecast_device(integration_id, coordinator)
+        self._attr_unique_id = f"sensor.{integration_id}-{self._key}"
+        self._attr_translation_key = self._key.replace("-", "_")
+
+    _key: str
+
+    @property
+    def suggested_object_id(self) -> str | None:
+        """Entity IDs in English in any language, after the forecast name."""
+        return self._object_id_name
+
+    @property
+    def available(self) -> bool:
+        """Without a forecast the warnings are not known."""
+        return super().available and self.coordinator.data["forecast"] is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        """Every warning, the most severe first, with its details."""
+        warnings = self.coordinator.data.get("warnings") or []
+        ordered = sorted(warnings, key=lambda w: -w["level"])
+        return {"warnings": [dict(w) for w in ordered]}
+
+
+class WarningLevelSensor(_WarningEntity):
+    """The highest level of the warnings, 0 without warning."""
+
+    _key = "warning-level"
+    _object_id_name = "warning level"
+
+    @property
+    def native_value(self) -> int:
+        warning = most_severe(self.coordinator.data.get("warnings") or [])
+        return warning["level"] if warning else 0
+
+
+class WarningSensor(_WarningEntity):
+    """The type of the most severe warning."""
+
+    _key = "warning"
+    _object_id_name = "warning"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = WARNING_STATES
+
+    @property
+    def native_value(self) -> str:
+        warning = most_severe(self.coordinator.data.get("warnings") or [])
+        return warning["type"] if warning else NO_WARNING

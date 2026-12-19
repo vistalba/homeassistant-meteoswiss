@@ -62,6 +62,9 @@ def entry_unique_id(data: Mapping[str, Any]) -> str:
 # Solar forecast and PV planes, kept as subentries of a config entry.
 SUBENTRY_SOLAR: Final = "solar_forecast"
 SUBENTRY_PV_PLANE: Final = "pv_plane"
+# Pollen measured at a station of the pollen network, a subentry too.
+SUBENTRY_POLLEN: Final = "pollen"
+CONF_POLLEN_STATION: Final = "station"
 CONF_SOLAR_POINT: Final = "point"
 # The point of the postal code; else a point "type:id".
 AUTOMATIC_POINT: Final = "automatic"

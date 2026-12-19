@@ -13,7 +13,7 @@
     "loggers": [
         "hamsclientfork"
     ],
-    "quality_scale": "silver",
+    "quality_scale": "platinum",
     "requirements": [
         "hamsclientfork@https://github.com/vistalba/hamsclientfork/archive/bd8a40321c0dcbaa3bdac7ac95ce541a775e1e0b.zip"
     ],

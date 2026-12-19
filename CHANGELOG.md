@@ -7,6 +7,16 @@ Existing entries are unchanged and download nothing more until a solar
 forecast or a PV plane is added.
 
 ### New
+- Pollen, added to an entry with *Add pollen station*: the pollen of
+  hazel, alder, birch, ash, beech, oak and grasses per m³ of air,
+  measured by the hour at a station of the MeteoSwiss pollen network,
+  the closest one suggested.  Entries without it download nothing more.
+- Warnings of MeteoSwiss for the postal code: the sensors *Warning
+  level* (highest level, 0 without warning) and *Warning* (type of the
+  most severe one) on the forecast device, with every warning, its
+  time, text and links in the attribute `warnings`.  The texts come in
+  the language of Home Assistant from the detailed forecast, which is
+  only downloaded while there are warnings (upstream #57).
 - Solar forecast, added to an entry with *Add solar forecast*: the
   hourly global and diffuse radiation and sunshine duration of the
   MeteoSwiss local forecasts for nine days, for the point of the postal
@@ -78,6 +88,9 @@ forecast or a PV plane is added.
   downloaded when an hourly forecast is shown, and kept for 30 minutes.
 
 ### Changed
+- The manifest names the quality scale tier the integration reaches,
+  platinum, instead of silver: every rule up to platinum is done or
+  exempt with a reason.
 - Only the rows of the forecast point are read from the files of the
   local forecasts (range requests), and only when MeteoSwiss published
   a run with new files.

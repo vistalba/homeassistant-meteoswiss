@@ -97,6 +97,15 @@ HORIZON_PLACES = {
 }
 PROFILE_RE = re.compile(re.escape(PROFILE_URL) + r"\?.*")
 
+# Pollen (Open Government Data), recorded on 2026-12-19 at 11:14 UTC: the
+# station list and the hours of the day of Bern (to 10:00 UTC) and Zürich
+# (to 09:00 UTC), all 0 in winter.  The hours of Bern of 2026-10-02 to
+# 08:00 UTC, with grass pollen, come from the file of the recent days.
+POLLEN_RECORDED_AT = "2026-12-19T11:14:00+00:00"
+POLLEN_BASE = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-pollen"
+POLLEN_STATIONS_URL = f"{POLLEN_BASE}/ogd-pollen_meta_stations.csv"
+POLLEN_RE = re.compile(re.escape(POLLEN_BASE) + r"/(\w+)/ogd-pollen_\w+_h_now\.csv")
+
 # name: (postal code, latitude, longitude, weather station, rain station)
 LOCATIONS = {
     "Solothurn": (4500, 47.2088, 7.5323, "GRE", "WHF"),
@@ -213,6 +222,15 @@ def _profile(url: str) -> tuple[int, dict[str, str], bytes]:
     return 200, {"Content-Type": "application/json"}, json.dumps(profile).encode()
 
 
+def _pollen(url: str) -> tuple[int, dict[str, str], bytes]:
+    match = POLLEN_RE.match(url)
+    assert match
+    name = f"pollen_{match.group(1)}_h_now.csv"
+    if not (FIXTURES / name).exists():
+        return 404, {"Content-Type": "text/html"}, b"Not Found"
+    return 200, {"Content-Type": "binary/octet-stream"}, fixture_bytes(name)
+
+
 def _nominatim(url: str) -> tuple[int, dict[str, str], bytes]:
     name = "nominatim_2540.json" if "lat=47.19" in url else "nominatim_4500.json"
     return 200, {"Content-Type": "application/json"}, fixture_bytes(name)
@@ -248,6 +266,7 @@ class MeteoSwissAPI:
             NOMINATIM_RE: _nominatim,
             PROFILE_RE: _profile,
             LOCAL_FORECAST_FILE_RE: _local_forecast_file,
+            POLLEN_RE: _pollen,
         }
         self.replace(
             LOCAL_FORECAST_ITEM_URL,
@@ -260,6 +279,7 @@ class MeteoSwissAPI:
             (CURRENT_PRECIPITATION_URL, "VQHA98.csv"),
             (STATION_URL, "stations_fr.csv"),
             (LOCAL_FORECAST_POINTS_URL, "local_forecast_points.csv"),
+            (POLLEN_STATIONS_URL, "pollen_stations.csv"),
         ):
             self.replace(
                 url, body=fixture_bytes(name), content_type="binary/octet-stream"

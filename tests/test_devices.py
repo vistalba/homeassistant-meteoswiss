@@ -40,7 +40,11 @@ async def test_devices(hass: HomeAssistant, freezer: object) -> None:
         assert entity.device_id is not None, entity.entity_id
         device = dr.async_get(hass).async_get(entity.device_id)
         by_device.setdefault(device.name, []).append(entity.entity_id)
-    assert by_device["Solothurn"] == ["weather.solothurn"]
+    assert sorted(by_device["Solothurn"]) == [
+        "sensor.solothurn_warning",
+        "sensor.solothurn_warning_level",
+        "weather.solothurn",
+    ]
     assert len(by_device["Grenchen"]) == 12
     assert len(by_device["Riedholz"]) == 12
     assert "sensor.grenchen_temperature" in by_device["Grenchen"]

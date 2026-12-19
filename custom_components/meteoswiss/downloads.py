@@ -18,6 +18,8 @@ from hamsclientfork import (
     AsyncMeteoSwissClient,
     ForecastPoint,
     ForecastRun,
+    PollenMeasurement,
+    PollenStation,
     StationType,
 )
 from hamsclientfork.client import Station, closest_station, filter_stations
@@ -28,6 +30,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
+from .weather_warnings import detail_language
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +45,8 @@ POINTS_TTL = timedelta(days=1)
 # The detailed forecast is only downloaded for hourly forecasts, which the
 # frontend asks for at every update; its symbols cover three hours each.
 PLZ_DETAIL_TTL = timedelta(minutes=30)
+# Pollen are measured by the hour and published some 40 minutes later.
+POLLEN_TTL = timedelta(minutes=10)
 
 type Rows = tuple[list[dict[str, str]], list[dict[str, str]]]
 
@@ -112,12 +117,17 @@ class SharedDownloads:
         )
 
     async def plz_detail(self, postcode: int) -> dict[str, Any]:
-        """Return the raw detailed forecast of a postal code."""
+        """Return the raw detailed forecast of a postal code.
+
+        The texts of its warnings are in the language of Home Assistant
+        (see weather_warnings.detail_language).
+        """
+        language = detail_language(self._hass.config.language)
         return cast(
             dict[str, Any],
             await self._get(
-                f"detailed forecast {postcode}",
-                lambda: self.client.get_plz_detail(postcode),
+                f"detailed forecast {postcode} {language}",
+                lambda: self.client.get_plz_detail(postcode, language),
                 PLZ_DETAIL_TTL,
             ),
         )
@@ -187,3 +197,23 @@ class SharedDownloads:
         """Return the name of a station, or None if it does not exist."""
         station = (await self.stations()).get(code)
         return station["name"] if station else None
+
+    async def pollen_stations(self) -> list[PollenStation]:
+        """Return the stations of the pollen network."""
+        return cast(
+            list[PollenStation],
+            await self._get(
+                "pollen stations", self.client.get_pollen_stations, STATIONS_TTL
+            ),
+        )
+
+    async def pollen(self, station: str) -> PollenMeasurement | None:
+        """Return the latest pollen of a station of the pollen network."""
+        return cast(
+            PollenMeasurement | None,
+            await self._get(
+                f"pollen {station}",
+                lambda: self.client.get_pollen(station),
+                POLLEN_TTL,
+            ),
+        )

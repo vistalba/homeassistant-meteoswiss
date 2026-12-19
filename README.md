@@ -6,6 +6,8 @@ This is the MeteoSwiss integration for Home Assistant.
 
 * Weather entity with the current condition and daily and hourly
   forecasts for a Swiss postal code.
+* Warnings of MeteoSwiss for the postal code (wind, thunderstorms, rain,
+  snow, avalanches, …): their level, type, time and text.
 * Sensors with the latest measurements of a real-time weather station
   and, optionally, of a precipitation station closer to you, grouped
   into devices.  Names are translated into seven languages; entity IDs
@@ -26,6 +28,9 @@ This is the MeteoSwiss integration for Home Assistant.
   sunshine duration for nine days, from the local forecasts of
   MeteoSwiss, and the expected energy of your PV modules per hour for
   the energy dashboard.
+* Optional pollen: the pollen of hazel, alder, birch, ash, beech, oak
+  and grasses measured by the hour at a station of the MeteoSwiss
+  pollen network.
 * **Beta:** correction of the PV forecast by the weather situation,
   learned from the measurements of your weather station: for instance
   much less energy when MeteoSwiss forecasts fog.
@@ -547,6 +552,10 @@ minutes keep it until it is changed.
 | Plant factor | the last 30 days, from 1 kWh expected |
 | Snow on the modules | 1 mm of precipitation at 2 °C or less, or 2 hours of snow symbols; until 50 % of the usual plant factor, or an hour of *Snow gone at* of the peak power; at most 14 days after the snow |
 | Forecast point list kept | for one day |
+| Pollen checked | every 15 minutes |
+| Pollen shared between entries | for 10 minutes |
+| Pollen shown | until their hour is 3 hours old |
+| Pollen station list kept | for one day |
 
 ### YAML (deprecated)
 
@@ -563,12 +572,72 @@ real-time station:
 
 | Device | Entities |
 |---|---|
-| Forecast (named after the forecast name) | `weather.<forecast name>`: current condition, daily and hourly forecasts; hourly forecasts have the condition and the probability of precipitation of each three hours |
+| Forecast (named after the forecast name) | `weather.<forecast name>`: current condition, daily and hourly forecasts; hourly forecasts have the condition and the probability of precipitation of each three hours; `sensor.<forecast name>_warning_level` and `sensor.<forecast name>_warning`, see [Warnings](#warnings) |
 | Weather station (named after the real-time name) | 12 sensors: temperature, 10 minute rain, 10 minute sun, sun irradiation, humidity, dew point, wind direction, wind speed, wind speed max, pressure, pressure QFF, pressure QNH |
+| Pollen station (optional, see [Pollen](#pollen)) | 7 sensors: hazel, alder, birch, ash, beech and oak (the last two disabled when created), grasses |
 | Precipitation station | the same 12 sensors; stations of the precipitation network only measure rain, so their other 11 sensors are disabled when they are created (you can enable them) |
 
 The entity IDs are in English whatever the language of Home Assistant,
 e.g. `sensor.grenchen_temperature`; the names shown are translated.
+
+### Warnings
+
+The warnings of MeteoSwiss for the postal code, as the MeteoSwiss app
+shows them, including warnings that start later:
+
+* **Warning level**: the highest level, 0 without warning.  The levels
+  are those of MeteoSwiss: 1 no or minimal danger, 2 moderate, 3
+  significant, 4 severe, 5 very severe danger.
+* **Warning**: the type of the warning of the highest level (the first
+  MeteoSwiss lists of equal ones): *none*, *wind*, *thunderstorm*,
+  *rain*, *snow*, *slippery_roads*, *frost*, *heat*, *avalanches*,
+  *earthquake*, *forest_fire*, *flood*, or *unknown*.
+
+Both have the attribute `warnings`, every warning with the most severe
+first: `type`, `type_code` (the number of MeteoSwiss), `level`,
+`valid_from` and `valid_to` (UTC), `outlook` (an early notice of a
+warning to come), `text` and `links`.  Time, text and links come from
+the detailed forecast, which is only downloaded while there are
+warnings, at most every 30 minutes; the texts are in the language of
+Home Assistant (German, French, Italian, else English; German for
+Romansh).  Avalanche warnings have no text, only the link to the
+bulletin of the SLF.  If the detailed forecast cannot be downloaded, the
+warnings have level and type only.
+
+MeteoSwiss does not document the types of the interface of its app;
+wind, rain, snow and avalanches were recorded with their texts, the
+others identified by users from their texts.  An automation example:
+
+```yaml
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.solothurn_warning_level
+    above: 2
+actions:
+  - action: notify.notify
+    data:
+      message: >
+        MeteoSwiss: {{ states('sensor.solothurn_warning') }},
+        level {{ states('sensor.solothurn_warning_level') }}
+```
+
+### Pollen
+
+MeteoSwiss measures the pollen in the air by the hour at 15 stations.
+To show them, open the entry and choose *Add pollen station*; the list
+starts with the station closest to the home of Home Assistant.  An
+entry has at most one pollen station; *Reconfigure* changes it, and
+deleting it removes its device.  Entries without a pollen station
+download nothing of the pollen.
+
+The device of the station has a sensor for each plant, in pollen per
+cubic metre of air (`p/m³`), the mean of the latest hour MeteoSwiss
+published: about 40 minutes after the end of the hour.  Beech and oak
+rarely cause allergies; their sensors are disabled when created.  The
+entity IDs are in English, e.g. `sensor.pollen_bern_birch`.  When an
+update fails, the last hour stays until it is three hours old; then the
+sensors are unavailable.  MeteoSwiss publishes no pollen forecast as
+open data, so there is none here.
 
 ## Data updates
 
@@ -767,8 +836,9 @@ This integration uses:
 * https://nominatim.openstreetmap.org, only while you set up an entry,
   to guess your postal code from the latitude and longitude you confirm
 * https://data.geo.admin.ch/ for the measurements of the stations, the
-  station list and, with a solar forecast or a PV plane, the local
-  forecasts (only the rows of your forecast point are downloaded)
+  station list, with a solar forecast or a PV plane, the local
+  forecasts (only the rows of your forecast point are downloaded), and
+  with a pollen station, its pollen
 * https://app-prod-ws.meteoswiss-app.ch, the service of the MeteoSwiss
   app, for the forecast of your postal code
 * https://api3.geo.admin.ch, the elevation profiles of swisstopo, once

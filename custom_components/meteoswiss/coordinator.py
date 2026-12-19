@@ -6,12 +6,13 @@ import logging
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING, TypeVar, cast
 
-from hamsclientfork.aio import parse_conditions, parse_forecast
+from hamsclientfork.aio import parse_conditions, parse_forecast, parse_warnings
 from hamsclientfork.client import (
     REQUEST_TIMEOUT,
     ClientResult,
     CurrentCondition,
     Forecast,
+    WarningDetail,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -34,8 +35,10 @@ from .const import (
     DOMAIN,
 )
 from .downloads import async_get_downloads
+from .weather_warnings import ShownWarning, warnings_of
 
 if TYPE_CHECKING:
+    from .pollen_coordinator import PollenCoordinator
     from .solar_coordinator import SolarForecastCoordinator
 
 _LOGGER = logging.getLogger(__package__)
@@ -59,6 +62,8 @@ class MeteoSwissClientResult(ClientResult):
     # Real-time precipitation station attributes.
     precipitation_station: str | None  # e.g. BEL
     real_time_precipitation_name: str | None
+    # The warnings of the forecast, with details where there are any.
+    warnings: list[ShownWarning]
 
 
 type MeteoSwissConfigEntry = ConfigEntry["MeteoSwissDataUpdateCoordinator"]
@@ -135,6 +140,8 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[MeteoSwissClientResu
         self._downloads = async_get_downloads(hass)
         # The solar forecast, if the entry has a solar or PV plane subentry.
         self.solar: SolarForecastCoordinator | None = None
+        # The pollen of a station, if the entry has a pollen subentry.
+        self.pollen: PollenCoordinator | None = None
         _LOGGER.debug("Client obtained")
 
         super().__init__(
@@ -374,4 +381,25 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[MeteoSwissClientResu
         newdata[CONF_REAL_TIME_PRECIPITATION_NAME] = (
             self.real_time_precipitation_station_name
         )
+        if forecast_error is not None and previous is not None:
+            newdata["warnings"] = previous.get("warnings", []) if forecast else []
+        else:
+            newdata["warnings"] = await self._warnings(forecast)
         return newdata
+
+    async def _warnings(self, forecast: Forecast | None) -> list[ShownWarning]:
+        """Return the warnings of a forecast, with the detailed forecast.
+
+        The detailed forecast is only downloaded while there are warnings,
+        and kept for a while (downloads.PLZ_DETAIL_TTL).  Without it, the
+        warnings have no details.
+        """
+        overview = forecast["warningsOverview"] if forecast else []
+        if not overview:
+            return []
+        details: list[WarningDetail] | None = None
+        try:
+            details = parse_warnings(await self._downloads.plz_detail(self.postcode))
+        except Exception as exc:  # The warnings count without details.
+            _LOGGER.debug("No details of the warnings of %s: %r", self.postcode, exc)
+        return warnings_of(overview, details)

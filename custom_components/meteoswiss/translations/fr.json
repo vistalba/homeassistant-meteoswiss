@@ -104,6 +104,9 @@
         },
         "solar_point_without_data": {
             "message": "MétéoSuisse n'a pas de prévision pour le point {point}"
+        },
+        "pollen_update_failed": {
+            "message": "Erreur lors de la récupération des pollens de la station {station} auprès de MétéoSuisse"
         }
     },
     "entity": {
@@ -194,6 +197,48 @@
             },
             "energy_forecast_error": {
                 "name": "Erreur de prévision d’énergie"
+            },
+            "warning_level": {
+                "name": "Niveau d'alerte"
+            },
+            "warning": {
+                "name": "Alerte",
+                "state": {
+                    "none": "Aucune",
+                    "wind": "Vent",
+                    "thunderstorm": "Orages",
+                    "rain": "Pluie",
+                    "snow": "Neige",
+                    "slippery_roads": "Routes glissantes",
+                    "frost": "Gel",
+                    "heat": "Canicule",
+                    "avalanches": "Avalanches",
+                    "earthquake": "Séisme",
+                    "forest_fire": "Incendie de forêt",
+                    "flood": "Crue",
+                    "unknown": "Inconnue"
+                }
+            },
+            "pollen_hazel": {
+                "name": "Noisetier"
+            },
+            "pollen_alder": {
+                "name": "Aulne"
+            },
+            "pollen_birch": {
+                "name": "Bouleau"
+            },
+            "pollen_ash": {
+                "name": "Frêne"
+            },
+            "pollen_beech": {
+                "name": "Hêtre"
+            },
+            "pollen_oak": {
+                "name": "Chêne"
+            },
+            "pollen_grasses": {
+                "name": "Graminées"
             }
         }
     },
@@ -333,6 +378,40 @@
             },
             "abort": {
                 "too_many_planes": "Une entrée peut avoir au plus {max_planes} surfaces PV",
+                "reconfigure_successful": "Les paramètres ont été modifiés"
+            }
+        },
+        "pollen": {
+            "entry_type": "Station de pollen",
+            "initiate_flow": {
+                "user": "Ajouter une station de pollen"
+            },
+            "step": {
+                "user": {
+                    "title": "Station de pollen",
+                    "description": "MétéoSuisse mesure les pollens de sept plantes chaque heure, par m³ d'air, et publie chaque heure environ 40 minutes après sa fin. Les stations sont classées selon leur distance du domicile. Il n'y a pas de prévision pollinique.",
+                    "data": {
+                        "name": "Nom",
+                        "station": "Station"
+                    }
+                },
+                "reconfigure": {
+                    "title": "Modifier la station de pollen",
+                    "description": "MétéoSuisse mesure les pollens de sept plantes chaque heure, par m³ d'air, et publie chaque heure environ 40 minutes après sa fin. Les stations sont classées selon leur distance du domicile. Il n'y a pas de prévision pollinique.",
+                    "data": {
+                        "name": "Nom",
+                        "station": "Station"
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Le nom est vide",
+                "unknown_station": "MétéoSuisse n'a pas de station de pollen avec ce code"
+            },
+            "abort": {
+                "already_configured": "Cette entrée a déjà une station de pollen",
+                "cannot_connect": "Échec de la connexion à MétéoSuisse ; veuillez réessayer plus tard",
+                "invalid_data": "MétéoSuisse a changé le format de ses données, et cette version de l'intégration ne peut pas les lire ; veuillez chercher une mise à jour de l'intégration",
                 "reconfigure_successful": "Les paramètres ont été modifiés"
             }
         }

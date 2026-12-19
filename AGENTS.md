@@ -34,6 +34,8 @@ waits until that library version is on PyPI.
 | `solar_sensor.py` | sensors of the solar forecast device and of each PV plane |
 | `energy.py` | forecast production of the energy dashboard |
 | `sensor.py`, `weather.py`, `entity.py` | entities, their devices and identifiers |
+| `weather_warnings.py` | types of the warnings, warnings with their details, language of the texts; pure functions |
+| `pollen_coordinator.py`, `pollen_sensor.py` | pollen of the station of the pollen subentry and their sensors |
 | `diagnostics.py` | diagnostics with the postal code and names redacted |
 | `quality_scale.yaml` | the status of every rule of the integration quality scale |
 | `translations/*.json` | `en.json` is the source; see rule 6 for the languages |
@@ -92,7 +94,8 @@ waits until that library version is on PyPI.
    download extra data only when it is shown.
 8. **Quality scale.**  `quality_scale.yaml` lists every rule; a rule that
    is `todo` or `exempt` needs a comment with the reason
-   (`tests/test_quality_scale.py`).  Keep it true when you change things.
+   (`tests/test_quality_scale.py`).  Keep it true when you change things;
+   the manifest names the highest tier with no rule `todo`.
 9. **Documentation follows the code** in the same change: README
    (settings, defaults and limits, which `tests/test_docs.py` compares
    with the code), CHANGELOG.md, and this file when a rule or a piece of
@@ -113,7 +116,21 @@ waits until that library version is on PyPI.
   `get_plz_detail()`): three-hour weather symbols and the probability of
   precipitation.  The symbols start at `graph.start` (local midnight),
   not at `startLowResolution`; night symbols (1xx) fall on night hours.
-  Download it only when it is shown.
+  It also has the warnings with time, text and links; the header
+  `Accept-Language` chooses the language of the texts (same URL).
+  Download it only when it is shown: for hourly forecasts and while the
+  forecast lists warnings.
+- **Warnings** (`warningsOverview` of the forecast): type and level 1 to
+  5.  The types are not documented; 0 wind, 2 rain, 3 snow and
+  8 avalanches were recorded with texts on 2026-12-19, the others come
+  from users (upstream #57: 1 thunderstorm, 4 slippery roads, 5 frost,
+  7 heat, 9 earthquake, 10 forest fire, 11 flood); 6 is unknown.  The
+  overview includes warnings that start later.
+- **Pollen** (`ch.meteoschweiz.ogd-pollen`): 15 stations, a small file
+  per station with the hours of the current UTC day (empty just after
+  midnight UTC), each hour published some 40 minutes after its end, UTC
+  at the end of the hour.  Download it only for entries with a pollen
+  subentry.  No pollen forecast in the open data.
 - **Measurements** (`data.geo.admin.ch`, `VQHA80.csv` weather network,
   `VQHA98.csv` precipitation network): one file for all stations, updated
   every ten minutes.  Each row carries the time of the measurement (UTC).

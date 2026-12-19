@@ -238,7 +238,7 @@ async def test_devices_of_old_stations_are_removed(hass: HomeAssistant) -> None:
     # The entities moved to the new devices and were kept.
     registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-    assert len(entities) == 25
+    assert len(entities) == 27
     assert all(entity.device_id for entity in entities)
 
 
@@ -271,7 +271,7 @@ async def test_reload_keeps_devices(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     assert _device_serials(hass, entry.entry_id) == devices
     registry = er.async_get(hass)
-    assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == 25
+    assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == 27
 
 
 async def test_station_list_in_unknown_format(

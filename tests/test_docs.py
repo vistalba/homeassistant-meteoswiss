@@ -14,6 +14,7 @@ from custom_components.meteoswiss import (
     correction,
     downloads,
     horizon,
+    pollen_coordinator,
     solar,
     solar_coordinator,
 )
@@ -96,6 +97,17 @@ def test_settings_of_the_solar_forecast() -> None:
         f"{const.MIN_PERFORMANCE_RATIO:g} to {const.MAX_PERFORMANCE_RATIO:g}" in ratio
     )
     assert f"at most {const.MAX_PV_PLANES}" in _row("PV planes of an entry")
+
+
+def test_fixed_values_of_the_pollen() -> None:
+    minutes = pollen_coordinator.POLLEN_UPDATE_INTERVAL.total_seconds() / 60
+    assert f"| every {minutes:g} minutes |" in _row("Pollen checked")
+    minutes = downloads.POLLEN_TTL.total_seconds() / 60
+    assert f"| for {minutes:g} minutes |" in _row("Pollen shared between entries")
+    hours = pollen_coordinator.POLLEN_MAX_AGE.total_seconds() / 3600
+    assert f"| until their hour is {hours:g} hours old |" in _row("Pollen shown")
+    assert "for one day" in _row("Pollen station list kept")
+    assert "three hours old" in README
 
 
 def test_fixed_values_of_the_solar_forecast() -> None:
