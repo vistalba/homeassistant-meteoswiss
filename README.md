@@ -249,8 +249,12 @@ MeteoSwiss forecasts the global and the diffuse radiation on a
 horizontal surface, as a mean of each hour, for postal codes, weather
 stations and mountain points.  The integration computes the position of
 the sun in the middle of each hour and from it the radiation on each
-plane: the direct part on the tilted modules, the diffuse sky seen by
-them, and 20 % of the radiation reflected by the ground.  The energy of
+plane: the direct part on the tilted modules, the diffuse light, and
+20 % of the radiation reflected by the ground.  Under a clear sky much
+of the diffuse light comes from the bright ring around the sun; it
+falls on the modules like the direct part, the rest from the sky they
+see (Hay and Davies).  This matters for steep modules and a low winter
+sun; a flat roof gets nearly the same as from an even sky.  The energy of
 an hour is the peak power × that radiation / 1000 W/m² × the performance
 ratio, at most the peak power.
 

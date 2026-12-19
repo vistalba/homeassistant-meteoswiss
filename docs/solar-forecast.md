@@ -84,8 +84,13 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
 * Position of the sun: NOAA's general solar position equations, at the
   middle of each hour; within 0.5° of astral for the test places.
 * Plane of array: direct normal irradiance (global − diffuse) / sin(h),
-  capped at 1100 W/m²; isotropic diffuse sky; ground reflection with an
-  albedo of 0.2.  Below 3° of elevation all radiation counts as diffuse,
+  capped at 1100 W/m²; diffuse radiation after Hay and Davies: the share
+  direct normal / extraterrestrial normal irradiance (anisotropy index)
+  comes from the sun's direction and is projected like the direct beam,
+  the rest from an isotropic sky; ground reflection with an albedo of
+  0.2.  The isotropic model of 1.7.0b7 and before gave clear winter days
+  at 40° tilt about 12 % too little (recorded plant factors of 1.21 to
+  1.23 against 1.07 to 1.09 with Hay and Davies).  Below 3° of elevation all radiation counts as diffuse,
   so a small error is not divided by a tiny sine.  Missing diffuse
   radiation counts the global radiation as diffuse.
 * Energy of an hour: peak power × irradiance / 1000 W/m² × performance

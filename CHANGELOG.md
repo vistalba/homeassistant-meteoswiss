@@ -52,6 +52,11 @@ forecast or a PV plane is added.
 - The records hold the snow of each day: the precipitation the weather
   station measured at 2 °C or less, and the hours of snow symbols in
   the last forecast of the day.
+- The diffuse light on the PV planes follows Hay and Davies: under a
+  clear sky the part around the sun falls on the modules like the
+  direct light.  Clear winter days on steep planes are forecast about
+  12 % higher, planes facing away from the sun a little lower;
+  overcast days and horizontal planes stay the same.
 - Hourly forecasts have a condition, so cards show their symbols, and the
   probability of precipitation, both for each three hours.  They come
   from the detailed forecast of the MeteoSwiss app, which is only

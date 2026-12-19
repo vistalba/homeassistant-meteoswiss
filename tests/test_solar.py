@@ -13,9 +13,11 @@ from astral.sun import elevation as astral_elevation
 
 from custom_components.meteoswiss.solar import (
     MAX_DIRECT_NORMAL,
+    SOLAR_CONSTANT,
     PVPlane,
     Radiation,
     hour_energy,
+    outside_radiation,
     plane_forecast,
     plane_irradiance,
     sun_position,
@@ -90,10 +92,82 @@ def test_tilted_south_plane_gains_in_winter() -> None:
 
 
 def test_plane_facing_away_gets_no_direct_radiation() -> None:
-    """A vertical north plane at noon only sees sky and ground."""
+    """A vertical north plane at noon sees the sky without the sun and the ground.
+
+    The diffuse radiation from around the sun does not reach it: only the
+    isotropic rest, 1 - 877 / 1361 of it, from half of the sky.
+    """
     irradiance = plane_irradiance(400, 100, 20, 180, 90, 0)
-    diffuse_and_ground = 100 * 0.5 + 400 * 0.2 * 0.5
+    direct_normal = 300 / math.sin(math.radians(20))
+    isotropic = 1 - direct_normal / SOLAR_CONSTANT
+    diffuse_and_ground = 100 * isotropic * 0.5 + 400 * 0.2 * 0.5
     assert irradiance == pytest.approx(diffuse_and_ground)
+
+
+def test_overcast_sky_is_isotropic() -> None:
+    """Without direct radiation no diffuse light comes from the sun's direction."""
+    cos_tilt = math.cos(math.radians(40))
+    for azimuth in (0, 90, 180):
+        irradiance = plane_irradiance(150, 150, 20, 180, 40, azimuth)
+        assert irradiance == pytest.approx(
+            150 * (1 + cos_tilt) / 2 + 150 * 0.2 * (1 - cos_tilt) / 2
+        )
+
+
+def test_clear_sky_adds_the_circumsolar_light() -> None:
+    """A plane facing the low sun gets more diffuse light than from an even sky."""
+    elevation, tilt = 20.0, 40.0
+    global_radiation, diffuse = 400.0, 80.0
+    sin_elevation = math.sin(math.radians(elevation))
+    direct_normal = (global_radiation - diffuse) / sin_elevation
+    cos_incidence = math.cos(math.radians(90 - elevation - tilt))
+    cos_tilt = math.cos(math.radians(tilt))
+    anisotropy = direct_normal / SOLAR_CONSTANT
+    expected = (
+        direct_normal * cos_incidence
+        + diffuse
+        * (
+            anisotropy * cos_incidence / sin_elevation
+            + (1 - anisotropy) * (1 + cos_tilt) / 2
+        )
+        + global_radiation * 0.2 * (1 - cos_tilt) / 2
+    )
+    irradiance = plane_irradiance(global_radiation, diffuse, elevation, 180, tilt, 180)
+    assert irradiance == pytest.approx(expected)
+    isotropic = (
+        direct_normal * cos_incidence
+        + diffuse * (1 + cos_tilt) / 2
+        + global_radiation * 0.2 * (1 - cos_tilt) / 2
+    )
+    assert irradiance > isotropic + 80
+
+
+def test_flat_roof_changes_little() -> None:
+    """At 10° the circumsolar light adds only a few percent to an even sky."""
+    elevation, tilt = 20.0, 10.0
+    sin_elevation = math.sin(math.radians(elevation))
+    direct_normal = 320 / sin_elevation
+    cos_incidence = math.cos(math.radians(90 - elevation - tilt))
+    cos_tilt = math.cos(math.radians(tilt))
+    isotropic = (
+        direct_normal * cos_incidence
+        + 80 * (1 + cos_tilt) / 2
+        + 400 * 0.2 * (1 - cos_tilt) / 2
+    )
+    flat = plane_irradiance(400, 80, elevation, 180, tilt, 180)
+    assert isotropic < flat < isotropic * 1.05
+    assert plane_irradiance(400, 80, elevation, 180, 0, 180) == pytest.approx(400)
+
+
+def test_day_of_year_refines_the_radiation_outside() -> None:
+    assert outside_radiation(None) == SOLAR_CONSTANT
+    assert outside_radiation(3) == pytest.approx(SOLAR_CONSTANT * 1.033, rel=1e-3)
+    assert outside_radiation(185) == pytest.approx(SOLAR_CONSTANT * 0.967, rel=1e-3)
+    # The sun is nearer in winter: a little less of the diffuse light
+    # counts as circumsolar.
+    winter = plane_irradiance(400, 80, 20, 180, 40, 180, 3)
+    summer = plane_irradiance(400, 80, 20, 180, 40, 180, 185)
+    assert winter < summer
 
 
 def test_low_sun_counts_as_diffuse() -> None:
@@ -149,10 +223,12 @@ def test_plane_forecast() -> None:
     energy = plane_forecast(SOUTH, radiation, 47.2088, 7.5323)
     assert set(energy) == {night, noon, noon + timedelta(hours=2)}
     assert energy[night] == 0
-    # By hand: sun at 19.8° nearly south, direct normal 200 / sin(19.8°)
-    # = 590 W/m², 0.76 of it on the plane, plus 93 diffuse and 4 from the
-    # ground: about 548 W/m², times 10 kWp and 0.8.
-    assert energy[noon] == pytest.approx(4380, rel=0.03)
+    # By hand: sun at 20.5° nearly south, direct normal 200 / sin(20.5°)
+    # = 571 W/m², 0.77 of it on the plane: 441.  Diffuse after Hay and
+    # Davies: 571 / 1401 = 0.41 of it from the sun's direction, 2.2 times
+    # stronger on the plane than on the ground, the rest from 0.93 of the
+    # sky: 145.  Plus 4 from the ground: 590 W/m², times 10 kWp and 0.8.
+    assert energy[noon] == pytest.approx(4718, rel=0.01)
     # No diffuse radiation: all of it counts as diffuse.
     all_diffuse = (
         200 * (1 + math.cos(math.radians(30))) / 2

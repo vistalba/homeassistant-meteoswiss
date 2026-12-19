@@ -115,7 +115,13 @@ def expected_energy(
     total = 0.0
     for plane in planes:
         irradiance = plane_irradiance(
-            global_radiation, diffuse, elevation, sun_azimuth, plane.tilt, plane.azimuth
+            global_radiation,
+            diffuse,
+            elevation,
+            sun_azimuth,
+            plane.tilt,
+            plane.azimuth,
+            start.timetuple().tm_yday,
         )
         # The plane as configured, without temperature.
         total += hour_energy(plane, irradiance)
