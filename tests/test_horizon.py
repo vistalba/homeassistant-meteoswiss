@@ -15,7 +15,12 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.meteoswiss.calibration import Plant, expected_energy
-from custom_components.meteoswiss.const import CONF_TERRAIN_HORIZON, DOMAIN
+from custom_components.meteoswiss.const import (
+    CONF_MODULE_HEIGHT,
+    CONF_TERRAIN_HORIZON,
+    DEFAULT_MODULE_HEIGHT,
+    DOMAIN,
+)
 from custom_components.meteoswiss.diagnostics import (
     async_get_config_entry_diagnostics,
 )
@@ -546,6 +551,7 @@ async def test_solar_forecast_downloads_the_horizon(
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
     assert diagnostics["solar"]["terrain_horizon"] == {
         "setting": True,
+        "module_height": 5.0,
         "loaded": True,
     }
 
@@ -563,6 +569,47 @@ async def test_horizon_lowers_the_forecast_in_sion(
     solar.horizon = None
     solar._compute_energy(solar.data, datetime.fromisoformat(SOLAR_NOW))
     assert with_horizon < _energy(entry)
+
+
+@pytest.mark.freeze_time(SOLAR_NOW)
+@pytest.mark.parametrize(
+    ("setting", "height"),
+    [
+        (20.0, 20.0),
+        (0, 0.0),
+        # Not set through the flow, which checks it: the default.
+        (100.5, DEFAULT_MODULE_HEIGHT),
+        ("roof", DEFAULT_MODULE_HEIGHT),
+        (None, DEFAULT_MODULE_HEIGHT),
+    ],
+)
+async def test_horizon_seen_from_the_module_height(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    setting: object,
+    height: float,
+) -> None:
+    """One download for every height: the stored terrain gives the horizon."""
+    await _set_home(hass, SION)
+    subentry = solar_subentry_data()
+    subentry["data"] = {**subentry["data"], CONF_MODULE_HEIGHT: setting}
+    entry = await setup_solar_entry(hass, subentries=[subentry, plane_subentry_data()])
+    solar = entry.runtime_data.solar
+    assert solar.module_height == height
+    assert solar.horizon == recorded_horizon("Sion", height)
+    assert len(profile_calls(meteoswiss_api)) == DOWNLOAD_CALLS
+    # After a restart from the store, with another height: no download.
+    await hass.config_entries.async_unload(entry.entry_id)
+    subentry_id = next(iter(entry.subentries))
+    hass.config_entries.async_update_subentry(
+        entry,
+        entry.subentries[subentry_id],
+        data={**entry.subentries[subentry_id].data, CONF_MODULE_HEIGHT: 12.0},
+    )
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.solar.horizon == recorded_horizon("Sion", 12.0)
+    assert len(profile_calls(meteoswiss_api)) == DOWNLOAD_CALLS
 
 
 @pytest.mark.freeze_time(SOLAR_NOW)

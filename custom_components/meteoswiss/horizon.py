@@ -35,7 +35,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
-from .const import DOMAIN
+from .const import DEFAULT_MODULE_HEIGHT, DOMAIN
 from .solar import HORIZON_DIRECTIONS, Horizon
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,7 +49,7 @@ PROFILE_POINTS = 1001
 NEAR_LINE_DISTANCE = 300.0
 NEAR_PROFILE_POINTS = 301
 # Height of the modules above the ground unless set (CONF_MODULE_HEIGHT).
-OBSERVER_HEIGHT = 5.0
+OBSERVER_HEIGHT = DEFAULT_MODULE_HEIGHT
 # Terrain closer than this is the plot of the home itself: its slope and
 # the position of the home, which is rarely exact to some metres, would
 # make a horizon of the ground under the modules.

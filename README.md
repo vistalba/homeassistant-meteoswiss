@@ -237,6 +237,7 @@ delete it there.
 | Dashboard forecast taken on | *Add solar forecast*; *Reconfigure* | the day before | the day before or the day itself |
 | Dashboard forecast taken at | *Add solar forecast*; *Reconfigure* | 18:00 | a local time HH:MM; the forecast is taken within 15 minutes after it |
 | Terrain horizon | *Add solar forecast*; *Reconfigure* | on | on or off; mountains and hills hide the sun, see [below](#how-the-forecast-is-computed) |
+| Height of the modules above the ground | *Add solar forecast*; *Reconfigure* | 5 m | 0 to 100 m; the terrain horizon is seen from this height above the ground of the home, so higher modules see over a hill nearby |
 | PV planes of an entry | | | at most 4 |
 
 The *performance ratio* is the share of the energy that is left after
@@ -292,7 +293,8 @@ from the elevation model of swisstopo: 36 directions, terrain from
 counts), with the curvature of the earth.  The elevation model is the
 terrain: houses and trees are not in it.  Place the home of Home
 Assistant on your house: the height of the ground there is the base of
-the modules.  While the sun stands
+the modules, and *Height of the modules above the ground* (5 m unless
+you set it) their eye.  Changing the height needs no new download.  While the sun stands
 below it, the modules get only the diffuse light of the sky.  Until the
 horizon is there, and outside Switzerland and Liechtenstein, the
 forecast goes without; a failed download is tried again after 6 hours.

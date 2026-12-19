@@ -289,7 +289,8 @@
                         "dashboard_days": "Dis passads en il dashboard d'energia",
                         "dashboard_forecast_day": "Prognosa dal dashboard memorisada",
                         "dashboard_forecast_time": "Prognosa dal dashboard memorisada a las",
-                        "terrain_horizon": "Orizont dal terren"
+                        "terrain_horizon": "Orizont dal terren",
+                        "module_height": "Autezza dals moduls sur il terren (m)"
                     },
                     "data_description": {
                         "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
@@ -300,7 +301,8 @@
                         "dashboard_days": "Il dashboard d'energia mussa quests dis passads cun la prognosa memorisada per els (vesair sutvart), nunmidada, per vesair quant bain ch'ella correspundeva a la producziun; 0 mussa mo oz. Dovra las registraziuns da la correctura (ina staziun meteorologica).",
                         "dashboard_forecast_day": "Il dashboard d'energia mussa per mintga di la prognosa sco ch'ella era a quest'ura: il di avant (per vesair quant bain che la prognosa, cun la quala Vus avais planisà, correspundeva) u il di sez. Fin lura mussa oz la prognosa actuala.",
                         "dashboard_forecast_time": "Ura locala; la prognosa vegn memorisada entaifer 15 minutas suenter.",
-                        "terrain_horizon": "Muntognas e collinas zuppan il sulegl: orizont da tia chasa tenor il model d'altezza da swisstopo, chargià giu ina giada (Svizra e Liechtenstein)."
+                        "terrain_horizon": "Muntognas e collinas zuppan il sulegl: orizont da tia chasa tenor il model d'altezza da swisstopo, chargià giu ina giada (Svizra e Liechtenstein).",
+                        "module_height": "Autezza dals moduls sur il terren tar la chasa da Home Assistant, per l'orizont dal terren: pli aut, pli bler vesan els sur ina collina en vischinanza. Var 5 m per in tetg."
                     }
                 },
                 "reconfigure": {
@@ -315,7 +317,8 @@
                         "dashboard_days": "Dis passads en il dashboard d'energia",
                         "dashboard_forecast_day": "Prognosa dal dashboard memorisada",
                         "dashboard_forecast_time": "Prognosa dal dashboard memorisada a las",
-                        "terrain_horizon": "Orizont dal terren"
+                        "terrain_horizon": "Orizont dal terren",
+                        "module_height": "Autezza dals moduls sur il terren (m)"
                     },
                     "data_description": {
                         "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
@@ -326,7 +329,8 @@
                         "dashboard_days": "Il dashboard d'energia mussa quests dis passads cun la prognosa memorisada per els (vesair sutvart), nunmidada, per vesair quant bain ch'ella correspundeva a la producziun; 0 mussa mo oz. Dovra las registraziuns da la correctura (ina staziun meteorologica).",
                         "dashboard_forecast_day": "Il dashboard d'energia mussa per mintga di la prognosa sco ch'ella era a quest'ura: il di avant (per vesair quant bain che la prognosa, cun la quala Vus avais planisà, correspundeva) u il di sez. Fin lura mussa oz la prognosa actuala.",
                         "dashboard_forecast_time": "Ura locala; la prognosa vegn memorisada entaifer 15 minutas suenter.",
-                        "terrain_horizon": "Muntognas e collinas zuppan il sulegl: orizont da tia chasa tenor il model d'altezza da swisstopo, chargià giu ina giada (Svizra e Liechtenstein)."
+                        "terrain_horizon": "Muntognas e collinas zuppan il sulegl: orizont da tia chasa tenor il model d'altezza da swisstopo, chargià giu ina giada (Svizra e Liechtenstein).",
+                        "module_height": "Autezza dals moduls sur il terren tar la chasa da Home Assistant, per l'orizont dal terren: pli aut, pli bler vesan els sur ina collina en vischinanza. Var 5 m per in tetg."
                     }
                 }
             },
@@ -334,7 +338,8 @@
                 "empty_name": "Il num è vid",
                 "snow_clear_power_out_of_range": "La prestaziun che termina la naiv sto esser tranter {min_snow_clear_power} e {max_snow_clear_power} %",
                 "dashboard_days_out_of_range": "Ils dis en il dashboard d'energia ston esser in dumber entir tranter {min_dashboard_days} e {max_dashboard_days}",
-                "invalid_time": "Endatai in'ura en il format HH:MM"
+                "invalid_time": "Endatai in'ura en il format HH:MM",
+                "module_height_out_of_range": "L'autezza dals moduls sto esser tranter {min_module_height} e {max_module_height} m"
             },
             "abort": {
                 "already_configured": "Questa endataziun ha gia ina prognosa solara",

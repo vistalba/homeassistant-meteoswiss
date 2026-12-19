@@ -102,6 +102,12 @@ DEFAULT_DASHBOARD_FORECAST_TIME: Final = "18:00"
 # Whether the terrain horizon of the home (swisstopo) hides the sun.
 CONF_TERRAIN_HORIZON: Final = "terrain_horizon"
 DEFAULT_TERRAIN_HORIZON: Final = True
+# Height of the modules above the ground (m), from which the terrain
+# horizon is seen.
+CONF_MODULE_HEIGHT: Final = "module_height"
+DEFAULT_MODULE_HEIGHT: Final = 5.0
+MIN_MODULE_HEIGHT: Final = 0.0
+MAX_MODULE_HEIGHT: Final = 100.0
 
 
 def dashboard_time(value: str) -> time:

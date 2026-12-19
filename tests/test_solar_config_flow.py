@@ -22,6 +22,7 @@ from custom_components.meteoswiss.const import (
     CONF_DASHBOARD_DAYS,
     CONF_DASHBOARD_FORECAST_DAY,
     CONF_DASHBOARD_FORECAST_TIME,
+    CONF_MODULE_HEIGHT,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
     CONF_PRODUCTION_SENSOR,
@@ -33,12 +34,15 @@ from custom_components.meteoswiss.const import (
     DASHBOARD_DAY_BEFORE,
     DASHBOARD_SAME_DAY,
     DEFAULT_DASHBOARD_DAYS,
+    DEFAULT_MODULE_HEIGHT,
     DEFAULT_SNOW_CLEAR_POWER,
     DOMAIN,
     MAX_DASHBOARD_DAYS,
+    MAX_MODULE_HEIGHT,
     MAX_PV_PLANES,
     MAX_SNOW_CLEAR_POWER,
     MIN_DASHBOARD_DAYS,
+    MIN_MODULE_HEIGHT,
     MIN_SNOW_CLEAR_POWER,
     POINT_CHOICES,
     SUBENTRY_PV_PLANE,
@@ -124,6 +128,8 @@ async def test_add_solar_forecast(
         "max_snow_clear_power": "80",
         "min_dashboard_days": "0",
         "max_dashboard_days": "30",
+        "min_module_height": "0",
+        "max_module_height": "100",
     }
     options = options_of(result, CONF_SOLAR_POINT)
     assert options[0] == {
@@ -158,6 +164,7 @@ async def test_add_solar_forecast(
         CONF_DASHBOARD_FORECAST_DAY: DASHBOARD_DAY_BEFORE,
         CONF_DASHBOARD_FORECAST_TIME: "18:00",
         CONF_TERRAIN_HORIZON: True,
+        CONF_MODULE_HEIGHT: DEFAULT_MODULE_HEIGHT,
     }
     # The entry reloads with the new device and its sensors.
     state = hass.states.get("sensor.home_solar_forecast_run")
@@ -184,6 +191,7 @@ async def test_suggested_name(
         CONF_DASHBOARD_FORECAST_DAY: DASHBOARD_DAY_BEFORE,
         CONF_DASHBOARD_FORECAST_TIME: "18:00",
         CONF_TERRAIN_HORIZON: True,
+        CONF_MODULE_HEIGHT: DEFAULT_MODULE_HEIGHT,
     }
 
 
@@ -588,6 +596,7 @@ async def test_correction_and_production_sensor(
             CONF_DASHBOARD_FORECAST_DAY: DASHBOARD_SAME_DAY,
             CONF_DASHBOARD_FORECAST_TIME: "06:30:00",
             CONF_TERRAIN_HORIZON: False,
+            CONF_MODULE_HEIGHT: 12.5,
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -602,9 +611,11 @@ async def test_correction_and_production_sensor(
         CONF_DASHBOARD_FORECAST_DAY: DASHBOARD_SAME_DAY,
         CONF_DASHBOARD_FORECAST_TIME: "06:30",
         CONF_TERRAIN_HORIZON: False,
+        CONF_MODULE_HEIGHT: 12.5,
     }
     solar = entry.runtime_data.solar
     assert not solar.terrain_horizon
+    assert solar.module_height == 12.5
     assert not solar.dashboard_day_before
     assert solar.dashboard_time == time(6, 30)
     assert solar.snow_clear_power == 15.0
@@ -626,6 +637,7 @@ async def test_correction_and_production_sensor(
     assert suggested[CONF_DASHBOARD_FORECAST_DAY] == DASHBOARD_SAME_DAY
     assert suggested[CONF_DASHBOARD_FORECAST_TIME] == "06:30"
     assert suggested[CONF_TERRAIN_HORIZON] is False
+    assert suggested[CONF_MODULE_HEIGHT] == 12.5
     # Without the sensor and with the correction off.
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
@@ -645,8 +657,46 @@ async def test_correction_and_production_sensor(
         CONF_DASHBOARD_FORECAST_DAY: DASHBOARD_DAY_BEFORE,
         CONF_DASHBOARD_FORECAST_TIME: "18:00",
         CONF_TERRAIN_HORIZON: True,
+        CONF_MODULE_HEIGHT: DEFAULT_MODULE_HEIGHT,
     }
     assert entry.runtime_data.solar.production_sensor is None
+
+
+@pytest.mark.parametrize(
+    ("height", "valid"),
+    [
+        (MIN_MODULE_HEIGHT - 0.5, False),
+        (MIN_MODULE_HEIGHT, True),
+        (MAX_MODULE_HEIGHT, True),
+        (MAX_MODULE_HEIGHT + 0.5, False),
+        ("roof", False),
+        (None, False),
+    ],
+)
+async def test_module_height_limits(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    height: object,
+    valid: bool,
+) -> None:
+    entry = await setup_solar_entry(hass, subentries=[])
+    result = await _start(hass, entry.entry_id, SUBENTRY_SOLAR)
+    flow = hass.config_entries.subentries._progress[result["flow_id"]]
+    result = await flow.async_step_user(
+        {
+            "name": "Home solar",
+            CONF_SOLAR_POINT: AUTOMATIC_POINT,
+            CONF_CORRECTION: CORRECTION_CAUTIOUS,
+            CONF_MODULE_HEIGHT: height,
+        }
+    )
+    if valid:
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert result["data"][CONF_MODULE_HEIGHT] == height
+    else:
+        assert result["type"] is FlowResultType.FORM
+        assert result["errors"] == {CONF_MODULE_HEIGHT: "module_height_out_of_range"}
+        assert_subentry_errors_translated(SUBENTRY_SOLAR, result)
 
 
 @pytest.mark.parametrize(

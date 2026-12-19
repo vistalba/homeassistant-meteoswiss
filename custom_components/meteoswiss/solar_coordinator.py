@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -47,6 +48,7 @@ from .const import (
     CONF_DASHBOARD_DAYS,
     CONF_DASHBOARD_FORECAST_DAY,
     CONF_DASHBOARD_FORECAST_TIME,
+    CONF_MODULE_HEIGHT,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
     CONF_PRODUCTION_SENSOR,
@@ -59,9 +61,12 @@ from .const import (
     DEFAULT_DASHBOARD_DAYS,
     DEFAULT_DASHBOARD_FORECAST_DAY,
     DEFAULT_DASHBOARD_FORECAST_TIME,
+    DEFAULT_MODULE_HEIGHT,
     DEFAULT_SNOW_CLEAR_POWER,
     DEFAULT_TERRAIN_HORIZON,
     DOMAIN,
+    MAX_MODULE_HEIGHT,
+    MIN_MODULE_HEIGHT,
     SUBENTRY_PV_PLANE,
     SUBENTRY_SOLAR,
     dashboard_time,
@@ -87,7 +92,6 @@ from .correction import (
 )
 from .downloads import async_get_downloads
 from .horizon import (
-    OBSERVER_HEIGHT,
     HorizonError,
     Terrain,
     async_get_horizon_cache,
@@ -299,7 +303,21 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             if solar
             else DEFAULT_TERRAIN_HORIZON
         )
-        self.module_height = OBSERVER_HEIGHT
+        # The height of the modules above the ground, the eye of the horizon.
+        try:
+            height = float(
+                solar.data.get(CONF_MODULE_HEIGHT, DEFAULT_MODULE_HEIGHT)
+                if solar
+                else DEFAULT_MODULE_HEIGHT
+            )
+        except (TypeError, ValueError):
+            height = math.nan
+        # Not set through the flow, which checks it.
+        self.module_height = (
+            height
+            if MIN_MODULE_HEIGHT <= height <= MAX_MODULE_HEIGHT
+            else DEFAULT_MODULE_HEIGHT
+        )
         self.horizon: Horizon | None = None
         self._horizon_retry: datetime | None = None
         self._horizon_task: asyncio.Task[None] | None = None

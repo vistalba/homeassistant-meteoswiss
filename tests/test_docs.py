@@ -91,6 +91,10 @@ def test_settings_of_the_solar_forecast() -> None:
     assert "| the day before |" in _row("Dashboard forecast taken on")
     assert const.DEFAULT_TERRAIN_HORIZON is True
     assert "| on |" in _row("Terrain horizon")
+    height = _row("Height of the modules above the ground")
+    assert f"| {const.DEFAULT_MODULE_HEIGHT:g} m |" in height
+    assert f"{const.MIN_MODULE_HEIGHT:g} to {const.MAX_MODULE_HEIGHT:g} m" in height
+    assert f"({const.DEFAULT_MODULE_HEIGHT:g} m unless\nyou set it)" in README
     ratio = _row("Performance ratio")
     assert f"| {const.DEFAULT_PERFORMANCE_RATIO:g} |" in ratio
     assert (
