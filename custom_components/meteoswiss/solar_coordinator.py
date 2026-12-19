@@ -38,6 +38,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .backfill import backfill
 from .calibration import Plant, snow_days
 from .const import (
     AUTOMATIC_POINT,
@@ -330,6 +331,18 @@ class SolarForecastCoordinator(DataUpdateCoordinator[SolarData]):
             await self.history.async_load(
                 dt_util.now().date(), dt_util.get_default_time_zone()
             )
+            # TEMPORARY, for testing 1.7.0: see backfill.py.
+            for day in backfill(
+                self.history.records.values(),
+                self.planes.values(),
+                self.hass.config.latitude,
+                self.hass.config.longitude,
+                self.dashboard_day_before,
+                self.dashboard_time,
+                dt_util.utcnow(),
+                dt_util.get_default_time_zone(),
+            ):
+                self.history.changed(day)
         stored = await self._store.async_load()
         if not stored or stored.get("choice") != self.choice:
             return
