@@ -266,6 +266,7 @@ def test_record_round_trip() -> None:
             factor=0.5,
             hours=dict.fromkeys(HOURS, 100.0),
             low_cloud=dict.fromkeys(HOURS, 0.9),
+            energy=dict.fromkeys(HOURS, 2500.0),
         )
     }
     assert DayRecord.from_dict(day.as_dict()) == day
@@ -287,6 +288,7 @@ def test_stored_record() -> None:
                 factor=0.5,
                 hours={HOURS[0]: 12.0, HOURS[1]: 101.25},
                 low_cloud={HOURS[1]: 0.875},
+                energy={HOURS[0]: 250.04, HOURS[1]: 2101.25},
             )
         },
         measured={
@@ -311,6 +313,7 @@ def test_stored_record() -> None:
                 "factor": 0.5,
                 "radiation": "- 12 101.2",
                 "low_cloud": "- - 0.88",
+                "energy": "- 250 2101",
             }
         },
         "measured": "0 - 612.3",
@@ -322,6 +325,16 @@ def test_stored_record() -> None:
     restored = DayRecord.from_dict(day.as_dict())
     assert restored.measured[HOURS[1]] == [612.3, 5.0]
     assert restored.profiles[PROFILE_MORNING].low_cloud == {HOURS[1]: 0.88}
+    assert restored.profiles[PROFILE_MORNING].energy == {
+        HOURS[0]: 250.0,
+        HOURS[1]: 2101.0,
+    }
+    # A profile without energy (of 1.7.0b8 and before, or of the morning)
+    # stores none.
+    restored.profiles[PROFILE_MORNING].energy = {}
+    data = restored.as_dict()
+    assert "energy" not in data["profiles"][PROFILE_MORNING]
+    assert DayRecord.from_dict(data).profiles[PROFILE_MORNING].energy == {}
 
 
 def test_run_with_energy() -> None:

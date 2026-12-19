@@ -405,6 +405,8 @@ async def test_morning_forecast_is_recorded(
     assert snapshot.hours == {
         start: radiation[start].global_radiation for start in snapshot.hours
     }
+    # The morning keeps no energy: the dashboard shows the evening.
+    assert snapshot.energy == {}
     # The low cloud cover of the hours, as the run forecast it.
     assert snapshot.low_cloud
     assert snapshot.low_cloud == {
@@ -507,6 +509,9 @@ async def test_forecast_of_the_evening_before(
     snapshot = record.profiles[PROFILE_EVENING]
     assert snapshot.run == run
     assert len(snapshot.hours) == 24
+    # The energy of all planes of each hour, as shown: for the dashboard.
+    shown = coordinator.data.total_energy()
+    assert snapshot.energy == {start: round(shown[start]) for start in snapshot.hours}
     assert snapshot.icon == 3  # Symbol of 2026-12-06 in the app forecast.
 
 
@@ -1072,11 +1077,12 @@ async def test_runs_of_old_days_are_reduced(
     assert len(records[kept].leads) == 2
 
 
-def test_a_year_of_records_takes_less_than_a_megabyte() -> None:
+def test_a_year_of_records_takes_at_most_1_1_megabytes() -> None:
     """As the README says, written as Home Assistant writes its stores.
 
     The largest records: every hour measured and produced, both profiles,
-    the runs of every hour in two classes, those of 30 days kept.
+    the energy of the evening shown, the runs of every hour in two
+    classes, those of 30 days kept.
     """
     zone = ZoneInfo("Europe/Zurich")
     records = []
@@ -1101,6 +1107,7 @@ def test_a_year_of_records_takes_less_than_a_megabyte() -> None:
                 0.873,
                 dict.fromkeys(hours, 512.3),
                 dict.fromkeys(hours, 0.62),
+                dict.fromkeys(hours, 12345.0) if name == PROFILE_EVENING else {},
             )
             for name in (PROFILE_EVENING, PROFILE_MORNING)
         }
@@ -1120,7 +1127,7 @@ def test_a_year_of_records_takes_less_than_a_megabyte() -> None:
     _, data = prepare_save_json(
         {"version": 1, "minor_version": 1, "key": key, "data": {"records": records}}
     )
-    assert len(data) < 1_000_000
+    assert len(data) < 1_100_000
 
 
 async def test_plant_factor(
@@ -1228,8 +1235,18 @@ def evening_profiles(days: int) -> list[DayRecord]:
             day_class=MIXED,
             factor=0.8,
             hours={noon - HOUR: 300.0, noon: 400.0},
+            energy={noon - HOUR: 1500.0 + back, noon: 2000.0 + back},
         )
-        records.append(DayRecord(day, "GRE", profiles={PROFILE_EVENING: snapshot}))
+        morning = replace(
+            snapshot, energy={noon - HOUR: 9.0, noon: 9.0}, taken_at=noon - 4 * HOUR
+        )
+        records.append(
+            DayRecord(
+                day,
+                "GRE",
+                profiles={PROFILE_EVENING: snapshot, PROFILE_MORNING: morning},
+            )
+        )
     return records
 
 
@@ -1253,22 +1270,16 @@ async def test_energy_dashboard_shows_the_evening_forecast_of_past_days(
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     coordinator = solar(entry)
-    (plane,) = coordinator.planes.values()
-    point = coordinator.data.point
     dashboard = await async_get_solar_forecast(hass, entry.entry_id)
     assert dashboard is not None
     hours = {datetime.fromisoformat(h): v for h, v in dashboard["wh_hours"].items()}
     shown = {dt_util.as_local(hour).date() for hour in hours}
     assert min(shown) == TODAY - timedelta(days=days)
     assert len(shown) > days
+    # As shown then, not computed again.
     yesterday = datetime(2026, 12, 4, 11, tzinfo=UTC)
-    assert hours[yesterday] == round(
-        0.8
-        * expected_energy(
-            [plane], 400.0, yesterday, point["latitude"], point["longitude"]
-        ),
-        1,
-    )
+    assert hours[yesterday] == 2001.0
+    assert hours[yesterday - HOUR] == 1501.0
     # Today and the days ahead come from the current forecast, as before.
     current = coordinator.data.total_energy()
     today = datetime(2026, 12, 5, 11, tzinfo=UTC)

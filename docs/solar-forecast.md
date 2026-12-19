@@ -124,11 +124,11 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
 `energy.py` gives the energy of all planes of an entry per hour, in Wh,
 from local midnight on (FR-3.5.4), without network access.  The days
 before, up to the setting *Days in the energy dashboard* (`dashboard_days`,
-0 to 30, default 7), come from the records: the profile of the evening
-before, else that of the morning, with the factor applied then
-(`calibration.past_forecast`).  The profile holds the global radiation
-only; the diffuse part follows Erbs, without the loss of hot cells, as
-for the plant factor.  The dashboard shows forecast hours of any period,
+0 to 30, default 7), come from the records: the energy of all planes the
+evening profile stored, as it was shown then, corrected
+(`Snapshot.energy`, `calibration.past_forecast`).  Nothing is computed
+again: days recorded without it (1.7.0b8 and before, or without planes)
+show no forecast.  The dashboard shows forecast hours of any period,
 so it compares past days too.  An outdated forecast leaves only the past
 days.  It gives nothing for an entry without planes, without data, or
 not loaded.
@@ -163,8 +163,9 @@ separately.
   symbols.  A day had snow with 1 mm or 2 hours (`DayRecord.snowy`).  Stored compactly,
   as Home Assistant writes a list one value per line: values by the hour
   as series (one string from the record's first hour, `-` for none),
-  runs and leads as one string each; a year takes less than one megabyte
-  (`test_a_year_of_records_takes_less_than_a_megabyte`).  Records of 1.7.0b2
+  runs and leads as one string each; a year takes at most 1.1 megabytes
+  (`test_a_year_of_records_takes_at_most_1_1_megabytes`), of which the
+  energy of the evening profile, in whole Wh, takes about 45 kB.  Records of 1.7.0b2
   (profiles only) get their runs and sunny hours from the profiles.
 * The low cloud cover (`nprolohs`) and the three-hour weather symbol
   (`jww003i0`) of the point are downloaded with the radiation once the

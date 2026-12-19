@@ -44,7 +44,6 @@ from .correction import (
     MORNING,
     PRODUCTION,
     PROFILE_EVENING,
-    PROFILE_MORNING,
     STATION,
     DayRecord,
     ForecastError,
@@ -131,35 +130,19 @@ def expected_energy(
 
 
 def past_forecast(
-    records: Iterable[DayRecord],
-    planes: Iterable[PVPlane],
-    latitude: float,
-    longitude: float,
-    first: date,
-    last: date,
+    records: Iterable[DayRecord], first: date, last: date
 ) -> dict[datetime, float]:
-    """Return the energy in Wh the planes were forecast, by hour, from first to last.
+    """Return the energy in Wh forecast for the planes, by hour, from first to last.
 
-    The forecast of a day is that of the evening before, else that of the
-    morning, as recorded, with the factor of the correction applied then:
-    the forecast the day was planned with.  The profiles hold only the
-    global radiation; its diffuse part is estimated, and the energy is
-    without the loss of hot cells, like the expected energy.
+    The forecast of a day is that of the evening before, as it was shown
+    then: the forecast the day was planned with, corrected, with the
+    planes of then.  Days recorded without it are left out.
     """
-    planes = list(planes)
-    peak = sum(plane.peak_power for plane in planes) * 1000
     energy: dict[datetime, float] = {}
     for record in records:
-        if not first <= record.day <= last:
-            continue
-        profile = record.profiles.get(PROFILE_EVENING) or record.profiles.get(
-            PROFILE_MORNING
-        )
-        if profile is None:
-            continue
-        for start, radiation in profile.hours.items():
-            value = expected_energy(planes, radiation, start, latitude, longitude)
-            energy[start] = min(value * profile.factor, peak)
+        profile = record.profiles.get(PROFILE_EVENING)
+        if first <= record.day <= last and profile is not None:
+            energy |= profile.energy
     return dict(sorted(energy.items()))
 
 
