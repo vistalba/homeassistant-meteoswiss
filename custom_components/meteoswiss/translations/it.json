@@ -194,6 +194,27 @@
             },
             "energy_forecast_error": {
                 "name": "Errore di previsione dell’energia"
+            },
+            "warning_level": {
+                "name": "Livello di allerta"
+            },
+            "warning": {
+                "name": "Allerta",
+                "state": {
+                    "none": "Nessuna",
+                    "wind": "Vento",
+                    "thunderstorm": "Temporali",
+                    "rain": "Pioggia",
+                    "snow": "Neve",
+                    "slippery_roads": "Strade sdrucciolevoli",
+                    "frost": "Gelo",
+                    "heat": "Canicola",
+                    "avalanches": "Valanghe",
+                    "earthquake": "Terremoto",
+                    "forest_fire": "Incendio boschivo",
+                    "flood": "Piena",
+                    "unknown": "Sconosciuta"
+                }
             }
         }
     },

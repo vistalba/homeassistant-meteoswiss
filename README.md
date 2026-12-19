@@ -6,6 +6,8 @@ This is the MeteoSwiss integration for Home Assistant.
 
 * Weather entity with the current condition and daily and hourly
   forecasts for a Swiss postal code.
+* Warnings of MeteoSwiss for the postal code (wind, thunderstorms, rain,
+  snow, avalanches, …): their level, type, time and text.
 * Sensors with the latest measurements of a real-time weather station
   and, optionally, of a precipitation station closer to you, grouped
   into devices.  Names are translated into seven languages; entity IDs
@@ -563,12 +565,53 @@ real-time station:
 
 | Device | Entities |
 |---|---|
-| Forecast (named after the forecast name) | `weather.<forecast name>`: current condition, daily and hourly forecasts; hourly forecasts have the condition and the probability of precipitation of each three hours |
+| Forecast (named after the forecast name) | `weather.<forecast name>`: current condition, daily and hourly forecasts; hourly forecasts have the condition and the probability of precipitation of each three hours; `sensor.<forecast name>_warning_level` and `sensor.<forecast name>_warning`, see [Warnings](#warnings) |
 | Weather station (named after the real-time name) | 12 sensors: temperature, 10 minute rain, 10 minute sun, sun irradiation, humidity, dew point, wind direction, wind speed, wind speed max, pressure, pressure QFF, pressure QNH |
 | Precipitation station | the same 12 sensors; stations of the precipitation network only measure rain, so their other 11 sensors are disabled when they are created (you can enable them) |
 
 The entity IDs are in English whatever the language of Home Assistant,
 e.g. `sensor.grenchen_temperature`; the names shown are translated.
+
+### Warnings
+
+The warnings of MeteoSwiss for the postal code, as the MeteoSwiss app
+shows them, including warnings that start later:
+
+* **Warning level**: the highest level, 0 without warning.  The levels
+  are those of MeteoSwiss: 1 no or minimal danger, 2 moderate, 3
+  significant, 4 severe, 5 very severe danger.
+* **Warning**: the type of the warning of the highest level (the first
+  MeteoSwiss lists of equal ones): *none*, *wind*, *thunderstorm*,
+  *rain*, *snow*, *slippery_roads*, *frost*, *heat*, *avalanches*,
+  *earthquake*, *forest_fire*, *flood*, or *unknown*.
+
+Both have the attribute `warnings`, every warning with the most severe
+first: `type`, `type_code` (the number of MeteoSwiss), `level`,
+`valid_from` and `valid_to` (UTC), `outlook` (an early notice of a
+warning to come), `text` and `links`.  Time, text and links come from
+the detailed forecast, which is only downloaded while there are
+warnings, at most every 30 minutes; the texts are in the language of
+Home Assistant (German, French, Italian, else English; German for
+Romansh).  Avalanche warnings have no text, only the link to the
+bulletin of the SLF.  If the detailed forecast cannot be downloaded, the
+warnings have level and type only.
+
+MeteoSwiss does not document the types of the interface of its app;
+wind, rain, snow and avalanches were recorded with their texts, the
+others identified by users from their texts.  An automation example:
+
+```yaml
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.solothurn_warning_level
+    above: 2
+actions:
+  - action: notify.notify
+    data:
+      message: >
+        MeteoSwiss: {{ states('sensor.solothurn_warning') }},
+        level {{ states('sensor.solothurn_warning_level') }}
+```
 
 ## Data updates
 

@@ -194,6 +194,27 @@
             },
             "energy_forecast_error": {
                 "name": "Sbagl da la prognosa d’energia"
+            },
+            "warning_level": {
+                "name": "Grad d'avertiment"
+            },
+            "warning": {
+                "name": "Avertiment",
+                "state": {
+                    "none": "Nagin",
+                    "wind": "Vent",
+                    "thunderstorm": "Urizi",
+                    "rain": "Plievgia",
+                    "snow": "Naiv",
+                    "slippery_roads": "Vias glischas",
+                    "frost": "Gelira",
+                    "heat": "Chalira",
+                    "avalanches": "Lavinas",
+                    "earthquake": "Terratrembel",
+                    "forest_fire": "Incendi da guaud",
+                    "flood": "Auazun",
+                    "unknown": "Nunenconuschent"
+                }
             }
         }
     },

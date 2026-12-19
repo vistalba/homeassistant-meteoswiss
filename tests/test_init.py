@@ -45,7 +45,7 @@ async def test_setup_retries_when_service_is_down(
 
 
 async def test_forecast_only_entry(hass: HomeAssistant, freezer: object) -> None:
-    """An entry without real-time stations only creates the weather entity."""
+    """An entry without real-time stations: the forecast and its warnings."""
     freezer.move_to(RECORDED_AT)  # type: ignore[attr-defined]
     entry = await setup_entry(
         hass,
@@ -53,7 +53,10 @@ async def test_forecast_only_entry(hass: HomeAssistant, freezer: object) -> None
         title="Grenchen",
     )
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.states.async_entity_ids("sensor") == []
+    assert sorted(hass.states.async_entity_ids("sensor")) == [
+        "sensor.grenchen_warning",
+        "sensor.grenchen_warning_level",
+    ]
     state = hass.states.get("weather.grenchen")
     assert state is not None
     assert state.state == "fog"

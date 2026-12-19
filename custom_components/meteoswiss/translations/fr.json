@@ -194,6 +194,27 @@
             },
             "energy_forecast_error": {
                 "name": "Erreur de prévision d’énergie"
+            },
+            "warning_level": {
+                "name": "Niveau d'alerte"
+            },
+            "warning": {
+                "name": "Alerte",
+                "state": {
+                    "none": "Aucune",
+                    "wind": "Vent",
+                    "thunderstorm": "Orages",
+                    "rain": "Pluie",
+                    "snow": "Neige",
+                    "slippery_roads": "Routes glissantes",
+                    "frost": "Gel",
+                    "heat": "Canicule",
+                    "avalanches": "Avalanches",
+                    "earthquake": "Séisme",
+                    "forest_fire": "Incendie de forêt",
+                    "flood": "Crue",
+                    "unknown": "Inconnue"
+                }
             }
         }
     },

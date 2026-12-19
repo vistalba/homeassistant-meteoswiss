@@ -34,6 +34,7 @@ waits until that library version is on PyPI.
 | `solar_sensor.py` | sensors of the solar forecast device and of each PV plane |
 | `energy.py` | forecast production of the energy dashboard |
 | `sensor.py`, `weather.py`, `entity.py` | entities, their devices and identifiers |
+| `weather_warnings.py` | types of the warnings, warnings with their details, language of the texts; pure functions |
 | `diagnostics.py` | diagnostics with the postal code and names redacted |
 | `quality_scale.yaml` | the status of every rule of the integration quality scale |
 | `translations/*.json` | `en.json` is the source; see rule 6 for the languages |
@@ -114,7 +115,16 @@ waits until that library version is on PyPI.
   `get_plz_detail()`): three-hour weather symbols and the probability of
   precipitation.  The symbols start at `graph.start` (local midnight),
   not at `startLowResolution`; night symbols (1xx) fall on night hours.
-  Download it only when it is shown.
+  It also has the warnings with time, text and links; the header
+  `Accept-Language` chooses the language of the texts (same URL).
+  Download it only when it is shown: for hourly forecasts and while the
+  forecast lists warnings.
+- **Warnings** (`warningsOverview` of the forecast): type and level 1 to
+  5.  The types are not documented; 0 wind, 2 rain, 3 snow and
+  8 avalanches were recorded with texts on 2026-12-19, the others come
+  from users (upstream #57: 1 thunderstorm, 4 slippery roads, 5 frost,
+  7 heat, 9 earthquake, 10 forest fire, 11 flood); 6 is unknown.  The
+  overview includes warnings that start later.
 - **Measurements** (`data.geo.admin.ch`, `VQHA80.csv` weather network,
   `VQHA98.csv` precipitation network): one file for all stations, updated
   every ten minutes.  Each row carries the time of the measurement (UTC).

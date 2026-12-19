@@ -28,6 +28,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
+from .weather_warnings import detail_language
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -112,12 +113,17 @@ class SharedDownloads:
         )
 
     async def plz_detail(self, postcode: int) -> dict[str, Any]:
-        """Return the raw detailed forecast of a postal code."""
+        """Return the raw detailed forecast of a postal code.
+
+        The texts of its warnings are in the language of Home Assistant
+        (see weather_warnings.detail_language).
+        """
+        language = detail_language(self._hass.config.language)
         return cast(
             dict[str, Any],
             await self._get(
-                f"detailed forecast {postcode}",
-                lambda: self.client.get_plz_detail(postcode),
+                f"detailed forecast {postcode} {language}",
+                lambda: self.client.get_plz_detail(postcode, language),
                 PLZ_DETAIL_TTL,
             ),
         )

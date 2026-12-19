@@ -87,6 +87,29 @@
       },
       "energy_forecast_error": {
         "default": "mdi:solar-power-variant"
+      },
+      "warning_level": {
+        "default": "mdi:alert",
+        "state": {
+          "0": "mdi:check-circle-outline"
+        }
+      },
+      "warning": {
+        "default": "mdi:alert",
+        "state": {
+          "none": "mdi:check-circle-outline",
+          "wind": "mdi:weather-windy",
+          "thunderstorm": "mdi:weather-lightning",
+          "rain": "mdi:weather-pouring",
+          "snow": "mdi:weather-snowy-heavy",
+          "slippery_roads": "mdi:car-traction-control",
+          "frost": "mdi:snowflake-thermometer",
+          "heat": "mdi:thermometer-alert",
+          "avalanches": "mdi:image-filter-hdr",
+          "earthquake": "mdi:home-alert",
+          "forest_fire": "mdi:fire-alert",
+          "flood": "mdi:home-flood"
+        }
       }
     }
   }
