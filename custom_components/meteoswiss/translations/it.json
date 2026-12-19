@@ -229,7 +229,9 @@
                         "correction": "Correzione secondo la situazione meteo (beta)",
                         "production_sensor": "Energia prodotta (facoltativo)",
                         "snow_clear_power": "Neve sparita da (% della potenza di picco)",
-                        "dashboard_days": "Giorni passati nella dashboard energia"
+                        "dashboard_days": "Giorni passati nella dashboard energia",
+                        "dashboard_forecast_day": "Previsione della dashboard registrata",
+                        "dashboard_forecast_time": "Previsione della dashboard registrata alle"
                     },
                     "data_description": {
                         "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
@@ -237,7 +239,9 @@
                         "correction": "Corregge la previsione di produzione con gli errori delle previsioni passate, secondo la situazione meteo e la stagione: della tua produzione se scegli il suo sensore, altrimenti alla stazione meteo di questa voce. Richiede alcune settimane di registrazioni; fino ad allora la previsione resta quasi non corretta. Vedi il README.",
                         "production_sensor": "Contatore di energia del tuo impianto FV (kWh), registrato ogni ora. La correzione impara allora dalla tua produzione invece che dalla stazione meteo; è anche confrontata con la radiazione misurata.",
                         "snow_clear_power": "Con il sensore dell'energia prodotta: un'ora in cui il tuo impianto fornisce almeno questa quota della sua potenza di picco mostra i moduli liberi dalla neve. I giorni con neve sui moduli imparano dalla stazione meteo.",
-                        "dashboard_days": "La dashboard energia mostra questi giorni con la previsione della sera prima, per vedere quanto corrispondeva alla produzione; 0 mostra solo oggi. Richiede le registrazioni della correzione (una stazione meteo)."
+                        "dashboard_days": "La dashboard energia mostra questi giorni passati con la previsione registrata per loro (vedi sotto), invariata, per vedere quanto corrispondeva alla produzione; 0 mostra solo oggi. Richiede le registrazioni della correzione (una stazione meteo).",
+                        "dashboard_forecast_day": "La dashboard energia mostra per ogni giorno la previsione com'era a quest'ora: il giorno prima (per vedere quanto corrispondeva la previsione con cui hai pianificato) o il giorno stesso. Fino ad allora oggi mostra la previsione attuale.",
+                        "dashboard_forecast_time": "Ora locale; la previsione viene registrata entro 15 minuti."
                     }
                 },
                 "reconfigure": {
@@ -249,7 +253,9 @@
                         "correction": "Correzione secondo la situazione meteo (beta)",
                         "production_sensor": "Energia prodotta (facoltativo)",
                         "snow_clear_power": "Neve sparita da (% della potenza di picco)",
-                        "dashboard_days": "Giorni passati nella dashboard energia"
+                        "dashboard_days": "Giorni passati nella dashboard energia",
+                        "dashboard_forecast_day": "Previsione della dashboard registrata",
+                        "dashboard_forecast_time": "Previsione della dashboard registrata alle"
                     },
                     "data_description": {
                         "name": "Nome del dispositivo; gli ID delle entità ne derivano.",
@@ -257,14 +263,17 @@
                         "correction": "Corregge la previsione di produzione con gli errori delle previsioni passate, secondo la situazione meteo e la stagione: della tua produzione se scegli il suo sensore, altrimenti alla stazione meteo di questa voce. Richiede alcune settimane di registrazioni; fino ad allora la previsione resta quasi non corretta. Vedi il README.",
                         "production_sensor": "Contatore di energia del tuo impianto FV (kWh), registrato ogni ora. La correzione impara allora dalla tua produzione invece che dalla stazione meteo; è anche confrontata con la radiazione misurata.",
                         "snow_clear_power": "Con il sensore dell'energia prodotta: un'ora in cui il tuo impianto fornisce almeno questa quota della sua potenza di picco mostra i moduli liberi dalla neve. I giorni con neve sui moduli imparano dalla stazione meteo.",
-                        "dashboard_days": "La dashboard energia mostra questi giorni con la previsione della sera prima, per vedere quanto corrispondeva alla produzione; 0 mostra solo oggi. Richiede le registrazioni della correzione (una stazione meteo)."
+                        "dashboard_days": "La dashboard energia mostra questi giorni passati con la previsione registrata per loro (vedi sotto), invariata, per vedere quanto corrispondeva alla produzione; 0 mostra solo oggi. Richiede le registrazioni della correzione (una stazione meteo).",
+                        "dashboard_forecast_day": "La dashboard energia mostra per ogni giorno la previsione com'era a quest'ora: il giorno prima (per vedere quanto corrispondeva la previsione con cui hai pianificato) o il giorno stesso. Fino ad allora oggi mostra la previsione attuale.",
+                        "dashboard_forecast_time": "Ora locale; la previsione viene registrata entro 15 minuti."
                     }
                 }
             },
             "error": {
                 "empty_name": "Il nome è vuoto",
                 "snow_clear_power_out_of_range": "La potenza che pone fine alla neve deve essere tra {min_snow_clear_power} e {max_snow_clear_power} %",
-                "dashboard_days_out_of_range": "I giorni nella dashboard energia devono essere un numero intero tra {min_dashboard_days} e {max_dashboard_days}"
+                "dashboard_days_out_of_range": "I giorni nella dashboard energia devono essere un numero intero tra {min_dashboard_days} e {max_dashboard_days}",
+                "invalid_time": "Inserisci un'ora nel formato HH:MM"
             },
             "abort": {
                 "already_configured": "Questa voce ha già una previsione solare",
@@ -331,6 +340,12 @@
                 "expected": "Attesa (mediana)",
                 "cautious": "Prudente (quantile 30 %)",
                 "pessimistic": "Pessimistica (quantile 10 %)"
+            }
+        },
+        "dashboard_forecast_day": {
+            "options": {
+                "day_before": "Il giorno prima",
+                "same_day": "Il giorno stesso"
             }
         }
     }

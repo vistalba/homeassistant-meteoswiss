@@ -81,6 +81,11 @@ def test_settings_of_the_solar_forecast() -> None:
         f"({const.DEFAULT_DASHBOARD_DAYS} by default, up to {const.MAX_DASHBOARD_DAYS})"
         in README
     )
+    assert f"| {const.DEFAULT_DASHBOARD_FORECAST_TIME} |" in _row(
+        "Dashboard forecast taken at"
+    )
+    assert const.DEFAULT_DASHBOARD_FORECAST_DAY == const.DASHBOARD_DAY_BEFORE
+    assert "| the day before |" in _row("Dashboard forecast taken on")
     ratio = _row("Performance ratio")
     assert f"| {const.DEFAULT_PERFORMANCE_RATIO:g} |" in ratio
     assert (

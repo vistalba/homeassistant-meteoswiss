@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -23,8 +23,11 @@ from custom_components.meteoswiss.calibration import expected_energy
 from custom_components.meteoswiss.const import (
     CONF_CORRECTION,
     CONF_DASHBOARD_DAYS,
+    CONF_DASHBOARD_FORECAST_DAY,
+    CONF_DASHBOARD_FORECAST_TIME,
     CONF_PRODUCTION_SENSOR,
     CONF_STATION,
+    DASHBOARD_SAME_DAY,
     DEFAULT_DASHBOARD_DAYS,
     DOMAIN,
     MAX_DASHBOARD_DAYS,
@@ -42,6 +45,7 @@ from custom_components.meteoswiss.correction import (
     PROFILE_MORNING,
     RECORD_HOURS,
     RUNS_KEEP_DAYS,
+    DashboardForecast,
     DayForecast,
     DayRecord,
     RunRecord,
@@ -405,8 +409,6 @@ async def test_morning_forecast_is_recorded(
     assert snapshot.hours == {
         start: radiation[start].global_radiation for start in snapshot.hours
     }
-    # The morning keeps no energy: the dashboard shows the evening.
-    assert snapshot.energy == {}
     # The low cloud cover of the hours, as the run forecast it.
     assert snapshot.low_cloud
     assert snapshot.low_cloud == {
@@ -509,9 +511,6 @@ async def test_forecast_of_the_evening_before(
     snapshot = record.profiles[PROFILE_EVENING]
     assert snapshot.run == run
     assert len(snapshot.hours) == 24
-    # The energy of all planes of each hour, as shown: for the dashboard.
-    shown = coordinator.data.total_energy()
-    assert snapshot.energy == {start: round(shown[start]) for start in snapshot.hours}
     assert snapshot.icon == 3  # Symbol of 2026-12-06 in the app forecast.
 
 
@@ -1081,7 +1080,7 @@ def test_a_year_of_records_takes_at_most_1_1_megabytes() -> None:
     """As the README says, written as Home Assistant writes its stores.
 
     The largest records: every hour measured and produced, both profiles,
-    the energy of the evening shown, the runs of every hour in two
+    the dashboard forecast, the runs of every hour in two
     classes, those of 30 days kept.
     """
     zone = ZoneInfo("Europe/Zurich")
@@ -1107,7 +1106,6 @@ def test_a_year_of_records_takes_at_most_1_1_megabytes() -> None:
                 0.873,
                 dict.fromkeys(hours, 512.3),
                 dict.fromkeys(hours, 0.62),
-                dict.fromkeys(hours, 12345.0) if name == PROFILE_EVENING else {},
             )
             for name in (PROFILE_EVENING, PROFILE_MORNING)
         }
@@ -1119,6 +1117,7 @@ def test_a_year_of_records_takes_at_most_1_1_megabytes() -> None:
             profiles=profiles,
             measured={h: [3012.4, 6.0] for h in hours},
             production=dict.fromkeys(hours, 1234.5),
+            dashboard=DashboardForecast(start, start, dict.fromkeys(hours, 12345.0)),
         )
         if index < 365 - RUNS_KEEP_DAYS:
             record.compact(zone)
@@ -1222,31 +1221,19 @@ async def test_no_plant_factor_without_production_sensor(
     assert registry.async_get(error_id) is None
 
 
-def evening_profiles(days: int) -> list[DayRecord]:
-    """Records of the days before today with the forecast of the evening before."""
+def dashboard_records(days: int, first: int = 1) -> list[DayRecord]:
+    """Records of the days before today (from today with first 0) with the
+    forecast taken for the dashboard: 1500 + n and 2000 + n Wh, n days ago."""
     records = []
-    for back in range(1, days + 1):
+    for back in range(first, days + 1):
         day = TODAY - timedelta(days=back)
         noon = datetime(day.year, day.month, day.day, 11, tzinfo=UTC)
-        snapshot = Snapshot(
+        dashboard = DashboardForecast(
             taken_at=noon - timedelta(hours=16),
             run=noon - timedelta(hours=17),
-            icon=None,
-            day_class=MIXED,
-            factor=0.8,
-            hours={noon - HOUR: 300.0, noon: 400.0},
             energy={noon - HOUR: 1500.0 + back, noon: 2000.0 + back},
         )
-        morning = replace(
-            snapshot, energy={noon - HOUR: 9.0, noon: 9.0}, taken_at=noon - 4 * HOUR
-        )
-        records.append(
-            DayRecord(
-                day,
-                "GRE",
-                profiles={PROFILE_EVENING: snapshot, PROFILE_MORNING: morning},
-            )
-        )
+        records.append(DayRecord(day, "GRE", dashboard=dashboard))
     return records
 
 
@@ -1254,19 +1241,19 @@ def evening_profiles(days: int) -> list[DayRecord]:
     ("setting", "days"),
     [({}, DEFAULT_DASHBOARD_DAYS), ({CONF_DASHBOARD_DAYS: MAX_DASHBOARD_DAYS}, 30)],
 )
-async def test_energy_dashboard_shows_the_evening_forecast_of_past_days(
+async def test_energy_dashboard_shows_the_forecast_taken_for_past_days(
     hass: HomeAssistant,
     meteoswiss_api: MeteoSwissAPI,
     hass_storage: dict[str, Any],
     setting: dict[str, Any],
     days: int,
 ) -> None:
-    """Yesterday shows the forecast of the evening before, for the days set.
+    """Yesterday shows the forecast taken for it, for the days set.
 
     Entries of 1.7.0b7 and before have no setting: 7 days.
     """
     entry = solar_entry(hass, subentries=[solar_data(**setting), plane_subentry_data()])
-    stored(hass_storage, entry.entry_id, evening_profiles(days + 2))
+    stored(hass_storage, entry.entry_id, dashboard_records(days + 2))
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     coordinator = solar(entry)
@@ -1280,11 +1267,34 @@ async def test_energy_dashboard_shows_the_evening_forecast_of_past_days(
     yesterday = datetime(2026, 12, 4, 11, tzinfo=UTC)
     assert hours[yesterday] == 2001.0
     assert hours[yesterday - HOUR] == 1501.0
-    # Today and the days ahead come from the current forecast, as before.
+    # Today without a forecast taken, and the days ahead: the current one.
     current = coordinator.data.total_energy()
     today = datetime(2026, 12, 5, 11, tzinfo=UTC)
     assert hours[today] == round(current[today], 1)
     assert max(hours) == max(current)
+    assert list(hours) == sorted(hours)
+
+
+async def test_energy_dashboard_shows_the_forecast_taken_for_today(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Today shows the forecast taken the evening before, not the current one."""
+    entry = solar_entry(hass, subentries=[solar_data(), plane_subentry_data()])
+    stored(hass_storage, entry.entry_id, dashboard_records(1, first=0))
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = solar(entry)
+    dashboard = await async_get_solar_forecast(hass, entry.entry_id)
+    assert dashboard is not None
+    hours = {datetime.fromisoformat(h): v for h, v in dashboard["wh_hours"].items()}
+    noon = datetime(2026, 12, 5, 11, tzinfo=UTC)
+    today = {h: v for h, v in hours.items() if dt_util.as_local(h).date() == TODAY}
+    assert today == {noon - HOUR: 1500.0, noon: 2000.0}
+    # Tomorrow is the current forecast.
+    current = coordinator.data.total_energy()
+    assert hours[noon + 24 * HOUR] == round(current[noon + 24 * HOUR], 1)
 
 
 async def test_energy_dashboard_of_an_outdated_forecast_shows_only_the_past(
@@ -1294,7 +1304,7 @@ async def test_energy_dashboard_of_an_outdated_forecast_shows_only_the_past(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     entry = solar_entry(hass, subentries=[solar_data(), plane_subentry_data()])
-    stored(hass_storage, entry.entry_id, evening_profiles(2))
+    stored(hass_storage, entry.entry_id, dashboard_records(2))
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     coordinator = solar(entry)
@@ -1318,14 +1328,118 @@ async def test_energy_dashboard_without_past_days(
     meteoswiss_api: MeteoSwissAPI,
     hass_storage: dict[str, Any],
 ) -> None:
-    """0 days: today from midnight on, as before."""
+    """0 days: today from midnight on."""
     entry = solar_entry(
         hass, subentries=[solar_data(**{CONF_DASHBOARD_DAYS: 0}), plane_subentry_data()]
     )
-    stored(hass_storage, entry.entry_id, evening_profiles(3))
+    stored(hass_storage, entry.entry_id, dashboard_records(3))
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     dashboard = await async_get_solar_forecast(hass, entry.entry_id)
     assert dashboard is not None
     first = min(datetime.fromisoformat(h) for h in dashboard["wh_hours"])
     assert first >= datetime(2026, 12, 4, 23, tzinfo=UTC)
+
+
+async def test_dashboard_forecast_is_taken_the_evening_before(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """By default at 18:00 of the day before: the whole day, as shown, once."""
+    entry = await setup_solar_entry(hass)
+    coordinator = solar(entry)
+    tomorrow = date(2026, 12, 6)
+    run = datetime(2026, 12, 5, 16, tzinfo=UTC)
+    coordinator.data.run = run
+    freezer.move_to("2026-12-05T16:59:00+00:00")  # 17:59 local time.
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    record = coordinator.history.records[tomorrow]
+    assert record.dashboard is None
+    freezer.move_to("2026-12-05T17:00:01+00:00")  # 18:00 local time.
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    taken = record.dashboard
+    assert taken is not None
+    assert taken.run == run
+    assert taken.taken_at.replace(microsecond=0) == datetime(
+        2026, 12, 5, 17, 0, 1, tzinfo=UTC
+    )
+    shown = coordinator.data.total_energy()
+    day = [datetime(2026, 12, 5, 23, tzinfo=UTC) + h * HOUR for h in range(24)]
+    assert taken.energy == {start: round(shown[start]) for start in day}
+    # Taken once: later updates keep it.
+    freezer.move_to("2026-12-05T18:30:00+00:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert record.dashboard is taken
+    # Today was not taken: it was due yesterday.
+    assert coordinator.history.records[TODAY].dashboard is None
+
+
+@pytest.mark.parametrize(("at", "taken"), [("11:20", True), ("11:21", False)])
+async def test_dashboard_forecast_of_the_day_itself(
+    hass: HomeAssistant, meteoswiss_api: MeteoSwissAPI, at: str, taken: bool
+) -> None:
+    """Set to the day itself: today is taken from the time on, tomorrow not yet.
+
+    The update at 11:20 takes it if it is due at 11:20, not at 11:21.
+    """
+    await hass.config.async_set_time_zone("Europe/Zurich")
+    entry = solar_entry(
+        hass,
+        subentries=[
+            solar_data(
+                **{
+                    CONF_DASHBOARD_FORECAST_DAY: DASHBOARD_SAME_DAY,
+                    CONF_DASHBOARD_FORECAST_TIME: at,
+                }
+            ),
+            plane_subentry_data(),
+        ],
+    )
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = solar(entry)
+    records = coordinator.history.records
+    dashboard = records[TODAY].dashboard
+    assert (dashboard is not None) is taken
+    if dashboard is not None:
+        shown = coordinator.data.total_energy()
+        noon = datetime(2026, 12, 5, 11, tzinfo=UTC)
+        assert dashboard.energy[noon] == round(shown[noon])
+        assert len(dashboard.energy) == 24
+    assert records[date(2026, 12, 6)].dashboard is None
+
+
+async def test_no_dashboard_forecast_without_planes(
+    hass: HomeAssistant,
+    meteoswiss_api: MeteoSwissAPI,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    entry = solar_entry(hass, subentries=[solar_data()])
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    freezer.move_to("2026-12-05T17:00:01+00:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    records = solar(entry).history.records
+    assert all(record.dashboard is None for record in records.values())
+
+
+async def test_invalid_dashboard_forecast_time_is_the_default(
+    hass: HomeAssistant, meteoswiss_api: MeteoSwissAPI
+) -> None:
+    """A time not set through the flow: 18:00, and the entry works."""
+    entry = solar_entry(
+        hass,
+        subentries=[
+            solar_data(**{CONF_DASHBOARD_FORECAST_TIME: "25:99"}),
+            plane_subentry_data(),
+        ],
+    )
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert solar(entry).dashboard_time == time(18, 0)
+    assert await async_get_solar_forecast(hass, entry.entry_id) is not None

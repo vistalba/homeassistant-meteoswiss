@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
+from datetime import time
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final
 
@@ -85,6 +87,23 @@ CONF_DASHBOARD_DAYS: Final = "dashboard_days"
 MIN_DASHBOARD_DAYS: Final = 0
 MAX_DASHBOARD_DAYS: Final = 30
 DEFAULT_DASHBOARD_DAYS: Final = 7
+# When the forecast the energy dashboard shows for a day is taken: at a
+# time (HH:MM, local) of the day before or of the day itself.
+CONF_DASHBOARD_FORECAST_DAY: Final = "dashboard_forecast_day"
+DASHBOARD_DAY_BEFORE: Final = "day_before"
+DASHBOARD_SAME_DAY: Final = "same_day"
+DASHBOARD_FORECAST_DAYS: Final = (DASHBOARD_DAY_BEFORE, DASHBOARD_SAME_DAY)
+DEFAULT_DASHBOARD_FORECAST_DAY: Final = DASHBOARD_DAY_BEFORE
+CONF_DASHBOARD_FORECAST_TIME: Final = "dashboard_forecast_time"
+DEFAULT_DASHBOARD_FORECAST_TIME: Final = "18:00"
+
+
+def dashboard_time(value: str) -> time:
+    """Return the time of a setting HH:MM or HH:MM:SS; raises ValueError."""
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?", value):
+        raise ValueError(f"not a time HH:MM: {value!r}")
+    return time.fromisoformat(value).replace(second=0)
+
 
 MIN_PEAK_POWER: Final = 0.1
 MAX_PEAK_POWER: Final = 100.0

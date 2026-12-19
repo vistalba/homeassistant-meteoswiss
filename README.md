@@ -228,7 +228,9 @@ delete it there.
 | Correction by the weather situation (beta) | *Add solar forecast*; *Reconfigure* | *Cautious* | *Off*, *Expected*, *Cautious*, *Pessimistic*; see [below](#forecast-correction-by-the-weather-situation-beta) |
 | Produced energy | *Add solar forecast*; *Reconfigure* | none | optional: an energy sensor (Wh, kWh or MWh) of your PV system; the correction learns from it |
 | Snow gone at | *Add solar forecast*; *Reconfigure* | 20 % | 5 to 80 % of the peak power of the planes; an hour with this mean power ends a snow cover, see [below](#forecast-correction-by-the-weather-situation-beta) |
-| Days in the energy dashboard | *Add solar forecast*; *Reconfigure* | 7 | 0 to 30 days before today, shown with the forecast of the evening before; 0 shows only today, see [Energy dashboard](#energy-dashboard) |
+| Days in the energy dashboard | *Add solar forecast*; *Reconfigure* | 7 | 0 to 30 days before today, shown with the forecast taken for them; 0 shows only today, see [Energy dashboard](#energy-dashboard) |
+| Dashboard forecast taken on | *Add solar forecast*; *Reconfigure* | the day before | the day before or the day itself |
+| Dashboard forecast taken at | *Add solar forecast*; *Reconfigure* | 18:00 | a local time HH:MM; the forecast is taken within 15 minutes after it |
 | PV planes of an entry | | | at most 4 |
 
 The *performance ratio* is the share of the energy that is left after
@@ -244,14 +246,18 @@ on *Forecast production* with the MeteoSwiss entry.  The dashboard shows
 the expected energy of all planes of the entry per hour, from midnight
 on, next to what your system produced.
 
-The days before today show the forecast of the evening before, the one
-you planned the day with: so you see how well the forecast matched the
-production.  The last forecast of a day would match nearly by itself,
-since it already knows most of the day.  *Days in the energy dashboard*
-of the solar forecast sets how many days (7 by default, up to 30).  The
-energy of the evening forecast is stored as it was shown, in the
-records of the correction, so it needs a weather station; days before
-it was stored show none.
+Each day shows the forecast as it was at a set time, unchanged, by
+default at 18:00 of the day before: the forecast you planned the day
+with.  So today and the days before show how well it matched the
+production; the last forecast of a day would match nearly by itself,
+since it already knows most of the day.  The energy is stored as the
+sensors showed it then, temperature and correction included, and never
+computed again.  Until the forecast of today is taken (with *Dashboard
+forecast taken on* the day itself), and for the days ahead, the
+dashboard shows the current forecast.  *Days in the energy dashboard*
+sets how many days before today are shown (7 by default, up to 30).
+The forecasts are stored in the records of the correction, so they need
+a weather station; days before they were stored show none.
 
 ### How the forecast is computed
 

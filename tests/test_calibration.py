@@ -18,7 +18,6 @@ from custom_components.meteoswiss.calibration import (
     energy_error,
     expected_energy,
     learning_samples,
-    past_forecast,
     plant_comparison,
     produced_total,
     snow_days,
@@ -30,13 +29,10 @@ from custom_components.meteoswiss.correction import (
     MIXED,
     MORNING,
     PRODUCTION,
-    PROFILE_EVENING,
-    PROFILE_MORNING,
     STATION,
     DayForecast,
     DayRecord,
     RunRecord,
-    Snapshot,
 )
 from custom_components.meteoswiss.solar import (
     MIN_ELEVATION,
@@ -447,50 +443,3 @@ def test_snow_days_learn_from_the_station() -> None:
     (sample,) = learning_samples([record], ZURICH, PLANT)
     assert sample.source == PRODUCTION
     assert sample.ratio == 0.0
-
-
-def profile(day: date, energy: float | None) -> Snapshot:
-    """A profile of 10 to 13 UTC with the same radiation and energy each hour."""
-    hours = [
-        datetime(day.year, day.month, day.day, h, tzinfo=UTC) for h in range(10, 14)
-    ]
-    return Snapshot(
-        taken_at=hours[0] - timedelta(hours=16),
-        run=hours[0] - timedelta(hours=17),
-        icon=None,
-        day_class=MIXED,
-        factor=0.8,
-        hours=dict.fromkeys(hours, 400.0),
-        energy={} if energy is None else dict.fromkeys(hours, energy),
-    )
-
-
-def test_past_forecast() -> None:
-    """The energy of the evening before as shown then; nothing else."""
-    days = [TODAY - timedelta(days=back) for back in range(1, 5)]
-    records = [
-        DayRecord(
-            days[0],
-            profiles={
-                PROFILE_EVENING: profile(days[0], 4000.0),
-                PROFILE_MORNING: profile(days[0], None),
-            },
-        ),
-        # Only the morning: installed in the night.  Not the evening.
-        DayRecord(days[1], profiles={PROFILE_MORNING: profile(days[1], None)}),
-        # Recorded without energy (1.7.0b8 and before, or without planes):
-        # nothing, not an estimate.
-        DayRecord(days[2], profiles={PROFILE_EVENING: profile(days[2], None)}),
-        # Before the first day.
-        DayRecord(days[3], profiles={PROFILE_EVENING: profile(days[3], 500.0)}),
-    ]
-    energy = past_forecast(reversed(records), days[2], days[0])
-    assert energy == profile(days[0], 4000.0).energy
-    assert past_forecast(records, days[3], days[0]) == {
-        **profile(days[3], 500.0).energy,
-        **profile(days[0], 4000.0).energy,
-    }
-    assert list(past_forecast(records, days[3], days[0])) == sorted(
-        past_forecast(records, days[3], days[0])
-    )
-    assert past_forecast([], days[3], days[0]) == {}

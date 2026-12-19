@@ -361,15 +361,21 @@ class Snapshot:
     hours: dict[datetime, float]
     # Low cloud cover (0 to 1) by the start of the hour, where known.
     low_cloud: dict[datetime, float] = field(default_factory=dict)
-    # Energy of all PV planes (whole Wh) by the start of the hour, as shown
-    # then: corrected, for the energy dashboard.  Only in the profile of the
-    # evening; empty without planes and in the records of 1.7.0b8 and before.
-    energy: dict[datetime, float] = field(default_factory=dict)
 
     @property
     def total(self) -> float:
         """Return the forecast radiation of the day in Wh/m²."""
         return sum(self.hours.values())
+
+
+@dataclass
+class DashboardForecast:
+    """The energy forecast of a day as the sensors showed it at a set time."""
+
+    taken_at: datetime
+    run: datetime
+    # Energy of all PV planes, corrected, in whole Wh by the start of the hour.
+    energy: dict[datetime, float]
 
 
 def _decimal(value: float) -> str:
@@ -433,6 +439,8 @@ class DayRecord:
     measured: dict[datetime, list[float]] = field(default_factory=dict)
     # Produced energy in Wh by the start of the hour.
     production: dict[datetime, float] = field(default_factory=dict)
+    # The forecast the energy dashboard shows for the day, kept as shown.
+    dashboard: DashboardForecast | None = None
     # Precipitation (mm) measured at temperatures of snow; None if the
     # station measured no precipitation.
     snowfall: float | None = None
@@ -476,7 +484,9 @@ class DayRecord:
         """Return the hours the record has values of."""
         result = set(self.sunny) | set(self.measured) | set(self.production)
         for profile in self.profiles.values():
-            result |= set(profile.hours) | set(profile.low_cloud) | set(profile.energy)
+            result |= set(profile.hours) | set(profile.low_cloud)
+        if self.dashboard is not None:
+            result |= set(self.dashboard.energy)
         return result
 
     def as_dict(self) -> dict[str, Any]:
@@ -504,11 +514,6 @@ class DayRecord:
                     "factor": p.factor,
                     "radiation": _series(first, p.hours, _decimal),
                     "low_cloud": _series(first, p.low_cloud, _hundredths),
-                    **(
-                        {"energy": _series(first, p.energy, _integer)}
-                        if p.energy
-                        else {}
-                    ),
                 }
                 for name, p in self.profiles.items()
             },
@@ -523,6 +528,17 @@ class DayRecord:
                 _integer,
             ),
             "production": _series(first, self.production, _decimal),
+            **(
+                {
+                    "dashboard": {
+                        "taken_at": self.dashboard.taken_at.isoformat(),
+                        "run": self.dashboard.run.isoformat(),
+                        "energy": _series(first, self.dashboard.energy, _integer),
+                    }
+                }
+                if self.dashboard is not None
+                else {}
+            ),
             "snowfall": self.snowfall,
             "snow_forecast": self.snow_forecast,
         }
@@ -551,8 +567,24 @@ class DayRecord:
                 factor=float(p["factor"]),
                 hours=_parse_series(first, p["radiation"]),
                 low_cloud=_parse_series(first, p["low_cloud"]),
-                energy=_parse_series(first, p.get("energy", "")),
             )
+        dashboard = None
+        if "dashboard" in data:
+            d = data["dashboard"]
+            dashboard = DashboardForecast(
+                taken_at=datetime.fromisoformat(d["taken_at"]),
+                run=datetime.fromisoformat(d["run"]),
+                energy=_parse_series(first, d["energy"]),
+            )
+        else:
+            # The test build 1.7.0b9 stored it in the profile of the evening.
+            evening = data["profiles"].get(PROFILE_EVENING) or {}
+            if evening.get("energy"):
+                dashboard = DashboardForecast(
+                    taken_at=datetime.fromisoformat(evening["taken_at"]),
+                    run=datetime.fromisoformat(evening["run"]),
+                    energy=_parse_series(first, evening["energy"]),
+                )
         return cls(
             day=date.fromisoformat(data["day"]),
             station=data.get("station"),
@@ -565,6 +597,7 @@ class DayRecord:
             profiles=profiles,
             measured={k: [v, counts[k]] for k, v in sums.items()},
             production=_parse_series(first, data["production"]),
+            dashboard=dashboard,
             snowfall=None if data.get("snowfall") is None else float(data["snowfall"]),
             snow_forecast=None
             if data.get("snow_forecast") is None
@@ -780,6 +813,16 @@ def due_profile(day: date, local_now: datetime) -> str | None:
     if day == today and MORNING_HOURS[0] <= local_now.hour < MORNING_HOURS[1]:
         return PROFILE_MORNING
     return None
+
+
+def dashboard_due(day: date, local_now: datetime, day_before: bool, at: time) -> bool:
+    """Return whether the dashboard forecast of a day is to be taken now.
+
+    At the time at of the day before or of the day itself, or later on that
+    date (after a restart), never on another date.
+    """
+    taken_on = day - timedelta(days=1) if day_before else day
+    return local_now.date() == taken_on and local_now.time() >= at
 
 
 def measurement_hour(measured: datetime) -> datetime:

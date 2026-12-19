@@ -28,6 +28,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
     TextSelector,
+    TimeSelector,
 )
 from homeassistant.util import location
 
@@ -36,6 +37,8 @@ from .const import (
     CONF_AZIMUTH,
     CONF_CORRECTION,
     CONF_DASHBOARD_DAYS,
+    CONF_DASHBOARD_FORECAST_DAY,
+    CONF_DASHBOARD_FORECAST_TIME,
     CONF_FORECAST_NAME,
     CONF_LAT,
     CONF_LON,
@@ -54,8 +57,11 @@ from .const import (
     CONF_TEMPERATURE_CORRECTION,
     CONF_TILT,
     CONF_UPDATE_INTERVAL,
+    DASHBOARD_FORECAST_DAYS,
     DEFAULT_AZIMUTH,
     DEFAULT_DASHBOARD_DAYS,
+    DEFAULT_DASHBOARD_FORECAST_DAY,
+    DEFAULT_DASHBOARD_FORECAST_TIME,
     DEFAULT_PERFORMANCE_RATIO,
     DEFAULT_SNOW_CLEAR_POWER,
     DEFAULT_TILT,
@@ -83,6 +89,7 @@ from .const import (
     SUBENTRY_PV_PLANE,
     SUBENTRY_SOLAR,
     USER_AGENT,
+    dashboard_time,
     entry_unique_id,
     max_age,
     update_interval,
@@ -860,6 +867,8 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 CONF_CORRECTION: DEFAULT_CORRECTION,
                 CONF_SNOW_CLEAR_POWER: DEFAULT_SNOW_CLEAR_POWER,
                 CONF_DASHBOARD_DAYS: DEFAULT_DASHBOARD_DAYS,
+                CONF_DASHBOARD_FORECAST_DAY: DEFAULT_DASHBOARD_FORECAST_DAY,
+                CONF_DASHBOARD_FORECAST_TIME: DEFAULT_DASHBOARD_FORECAST_TIME,
             },
         )
 
@@ -879,6 +888,12 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 ),
                 CONF_DASHBOARD_DAYS: subentry.data.get(
                     CONF_DASHBOARD_DAYS, DEFAULT_DASHBOARD_DAYS
+                ),
+                CONF_DASHBOARD_FORECAST_DAY: subentry.data.get(
+                    CONF_DASHBOARD_FORECAST_DAY, DEFAULT_DASHBOARD_FORECAST_DAY
+                ),
+                CONF_DASHBOARD_FORECAST_TIME: subentry.data.get(
+                    CONF_DASHBOARD_FORECAST_TIME, DEFAULT_DASHBOARD_FORECAST_TIME
                 ),
                 **(
                     {CONF_PRODUCTION_SENSOR: sensor}
@@ -936,12 +951,32 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 or not dashboard_days.is_integer()
             ):
                 errors[CONF_DASHBOARD_DAYS] = "dashboard_days_out_of_range"
+            # The selector allows only the known days.
+            forecast_day = str(
+                user_input.get(
+                    CONF_DASHBOARD_FORECAST_DAY, DEFAULT_DASHBOARD_FORECAST_DAY
+                )
+            )
+            try:
+                forecast_time = dashboard_time(
+                    str(
+                        user_input.get(
+                            CONF_DASHBOARD_FORECAST_TIME,
+                            DEFAULT_DASHBOARD_FORECAST_TIME,
+                        )
+                    )
+                ).strftime("%H:%M")
+            except ValueError:
+                forecast_time = ""
+                errors[CONF_DASHBOARD_FORECAST_TIME] = "invalid_time"
             if not errors:
                 data: dict[str, Any] = {
                     CONF_SOLAR_POINT: current,
                     CONF_CORRECTION: correction,
                     CONF_SNOW_CLEAR_POWER: snow_clear_power,
                     CONF_DASHBOARD_DAYS: int(dashboard_days),
+                    CONF_DASHBOARD_FORECAST_DAY: forecast_day,
+                    CONF_DASHBOARD_FORECAST_TIME: forecast_time,
                 }
                 if sensor := user_input.get(CONF_PRODUCTION_SENSOR):
                     data[CONF_PRODUCTION_SENSOR] = sensor
@@ -974,6 +1009,14 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 ),
                 vol.Optional(CONF_SNOW_CLEAR_POWER): _number(1, "%"),
                 vol.Optional(CONF_DASHBOARD_DAYS): _number(1, "d"),
+                vol.Optional(CONF_DASHBOARD_FORECAST_DAY): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(DASHBOARD_FORECAST_DAYS),
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key=CONF_DASHBOARD_FORECAST_DAY,
+                    )
+                ),
+                vol.Optional(CONF_DASHBOARD_FORECAST_TIME): TimeSelector(),
             }
         )
         return self.async_show_form(
