@@ -808,6 +808,17 @@ logger:
 
 ## Upgrade notes / known issues
 
+* Version 1.7.0 is released from the fork
+  `vistalba/homeassistant-meteoswiss`; the repository of Rudd-O stays at
+  1.4.0.  To switch, keep your entries in *Devices & services*: remove
+  `Rudd-O/homeassistant-meteoswiss` from the Marketplace (or HACS), add
+  `vistalba/homeassistant-meteoswiss` as described under
+  [Installation](#installation), install it and restart Home Assistant.
+  Entity IDs, unique IDs and history stay; Home Assistant installs the
+  library hamsclientfork 0.4.0 from GitHub, as it is not on PyPI.
+  Solar forecast, PV planes, warnings and pollen are new; existing
+  entries download nothing more until you add them.
+
 * Version 1.5.0 groups the entities into devices (the forecast and each
   station) and translates their names, for instance "Grenchen
   temperature" or "Grenchen Temperatur".  Entity IDs, unique IDs, units
@@ -842,8 +853,11 @@ logger:
 ## Information sources
 
 Data comes from the MeteoSwiss official data sources.
-Forecasts are extracted from the MeteoSwiss API.
-Current conditions are from official data files.
+Forecasts and warnings are extracted from the MeteoSwiss API.
+Current conditions are from official data files.  The solar forecast
+uses the local forecasts and the pollen the pollen measurements of the
+MeteoSwiss Open Government Data; the terrain horizon uses the elevation
+profiles of swisstopo.
 
 A primer on Swiss weather stations can be found at https://rudd-o.com/meteostations .
 Information on the provided values is available at
@@ -877,7 +891,10 @@ the energy your system produced.
 
 This was forked from https://github.com/websylv/homeassistant-meteoswiss because
 the original author is unresponsive and the original integration was
-broken beyond fixing.  Use this in your Home Assistant by deleting
+broken beyond fixing, and continued as
+[Rudd-O/homeassistant-meteoswiss](https://github.com/Rudd-O/homeassistant-meteoswiss).
+This repository is a fork of that one, with the solar forecast, the
+warnings and the pollen; see [CHANGELOG.md](CHANGELOG.md).  Use this in your Home Assistant by deleting
 the original integration, then adding this repository in the
 Marketplace (or HACS), and installing the integration from it.
 
