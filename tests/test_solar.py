@@ -16,6 +16,8 @@ from custom_components.meteoswiss.solar import (
     SOLAR_CONSTANT,
     PVPlane,
     Radiation,
+    angular_loss,
+    diffuse_angular_losses,
     hour_energy,
     outside_radiation,
     plane_forecast,
@@ -72,17 +74,72 @@ def test_no_radiation_gives_no_irradiance() -> None:
     assert plane_irradiance(-5, 0, 30, 180, 30, 180) == 0
 
 
-def test_horizontal_plane_gets_the_global_radiation() -> None:
-    """Direct and diffuse parts add up to the global radiation again."""
-    assert plane_irradiance(500, 200, 40, 170, 0, 180) == pytest.approx(500)
+def cos_from(angle: float) -> float:
+    return math.cos(math.radians(angle))
+
+
+def test_horizontal_plane_gets_the_global_radiation_less_the_glass() -> None:
+    """Direct and diffuse parts add up to the global radiation again.
+
+    Less what the glass reflects: of the sun at 40° (incidence 50°) and of
+    the even sky.
+    """
+    sky_loss, _ = diffuse_angular_losses(0)
+    beam_loss = angular_loss(cos_from(50))
+    anisotropy = 300 / math.sin(math.radians(40)) / SOLAR_CONSTANT
+    expected = 300 * beam_loss + 200 * (
+        anisotropy * beam_loss + (1 - anisotropy) * sky_loss
+    )
+    assert plane_irradiance(500, 200, 40, 170, 0, 180) == pytest.approx(expected)
+    assert 0.95 * 500 < expected < 0.99 * 500
 
 
 def test_diffuse_above_global_counts_as_global() -> None:
-    assert plane_irradiance(100, 150, 40, 180, 0, 180) == pytest.approx(100)
+    sky_loss, _ = diffuse_angular_losses(0)
+    assert plane_irradiance(100, 150, 40, 180, 0, 180) == pytest.approx(100 * sky_loss)
 
 
 def test_negative_diffuse_counts_as_zero() -> None:
-    assert plane_irradiance(500, -10, 40, 180, 0, 180) == pytest.approx(500)
+    assert plane_irradiance(500, -10, 40, 180, 0, 180) == pytest.approx(
+        500 * angular_loss(cos_from(50))
+    )
+
+
+def test_glass_lets_through_light_falling_in_straight() -> None:
+    """Martin and Ruiz with the coefficient 0.16, values of pvlib 0.13."""
+    assert angular_loss(1.0) == 1.0
+    assert angular_loss(cos_from(30)) == pytest.approx(0.9975, abs=1e-4)
+    assert angular_loss(cos_from(60)) == pytest.approx(0.9579, abs=1e-4)
+    assert angular_loss(cos_from(80)) == pytest.approx(0.6635, abs=1e-4)
+    assert angular_loss(0.0) == 0.0
+    assert angular_loss(-0.5) == 0.0
+
+
+def test_glass_reflects_some_of_the_sky_and_the_ground() -> None:
+    """Values of pvlib's martin_ruiz_diffuse (0.13), coefficient 0.16."""
+    sky, ground = diffuse_angular_losses(0)
+    assert sky == pytest.approx(0.9515, abs=1e-4)
+    assert ground == 1.0
+    sky, ground = diffuse_angular_losses(30)
+    assert sky == pytest.approx(0.9550, abs=1e-4)
+    assert ground == pytest.approx(0.7945, abs=1e-4)
+    sky, ground = diffuse_angular_losses(90)
+    assert sky == ground == pytest.approx(0.9515, abs=1e-4)
+    # Flat planes see little ground, and that only along the glass.
+    assert diffuse_angular_losses(10)[1] < diffuse_angular_losses(30)[1]
+    assert diffuse_angular_losses(-5) == diffuse_angular_losses(0)
+
+
+def test_glass_costs_more_at_a_low_sun() -> None:
+    """The same direct light on the plane gives less when it falls in flat."""
+    # Sun at 50° due south on a plane of 40°: the light falls in straight.
+    reflected = 400 * 0.2 * (1 - cos_from(40)) / 2 * diffuse_angular_losses(40)[1]
+    straight = plane_irradiance(400, 0, 50, 180, 40, 180) - reflected
+    assert straight == pytest.approx(400 / math.sin(math.radians(50)))
+    # On a horizontal plane the sun at 10° falls in at 80°: a third is
+    # reflected, of the sun at 60° nearly nothing.
+    assert plane_irradiance(100, 0, 10, 180, 0, 180) == pytest.approx(66.35, abs=0.01)
+    assert plane_irradiance(100, 0, 60, 180, 0, 180) == pytest.approx(99.75, abs=0.01)
 
 
 def test_tilted_south_plane_gains_in_winter() -> None:
@@ -100,17 +157,22 @@ def test_plane_facing_away_gets_no_direct_radiation() -> None:
     irradiance = plane_irradiance(400, 100, 20, 180, 90, 0)
     direct_normal = 300 / math.sin(math.radians(20))
     isotropic = 1 - direct_normal / SOLAR_CONSTANT
-    diffuse_and_ground = 100 * isotropic * 0.5 + 400 * 0.2 * 0.5
+    sky_loss, ground_loss = diffuse_angular_losses(90)
+    diffuse_and_ground = (
+        100 * isotropic * 0.5 * sky_loss + 400 * 0.2 * 0.5 * ground_loss
+    )
     assert irradiance == pytest.approx(diffuse_and_ground)
 
 
 def test_overcast_sky_is_isotropic() -> None:
     """Without direct radiation no diffuse light comes from the sun's direction."""
     cos_tilt = math.cos(math.radians(40))
+    sky_loss, ground_loss = diffuse_angular_losses(40)
     for azimuth in (0, 90, 180):
         irradiance = plane_irradiance(150, 150, 20, 180, 40, azimuth)
         assert irradiance == pytest.approx(
-            150 * (1 + cos_tilt) / 2 + 150 * 0.2 * (1 - cos_tilt) / 2
+            150 * (1 + cos_tilt) / 2 * sky_loss
+            + 150 * 0.2 * (1 - cos_tilt) / 2 * ground_loss
         )
 
 
@@ -123,21 +185,23 @@ def test_clear_sky_adds_the_circumsolar_light() -> None:
     cos_incidence = math.cos(math.radians(90 - elevation - tilt))
     cos_tilt = math.cos(math.radians(tilt))
     anisotropy = direct_normal / SOLAR_CONSTANT
+    beam_loss = angular_loss(cos_incidence)
+    sky_loss, ground_loss = diffuse_angular_losses(tilt)
     expected = (
-        direct_normal * cos_incidence
+        direct_normal * cos_incidence * beam_loss
         + diffuse
         * (
-            anisotropy * cos_incidence / sin_elevation
-            + (1 - anisotropy) * (1 + cos_tilt) / 2
+            anisotropy * cos_incidence / sin_elevation * beam_loss
+            + (1 - anisotropy) * (1 + cos_tilt) / 2 * sky_loss
         )
-        + global_radiation * 0.2 * (1 - cos_tilt) / 2
+        + global_radiation * 0.2 * (1 - cos_tilt) / 2 * ground_loss
     )
     irradiance = plane_irradiance(global_radiation, diffuse, elevation, 180, tilt, 180)
     assert irradiance == pytest.approx(expected)
     isotropic = (
-        direct_normal * cos_incidence
-        + diffuse * (1 + cos_tilt) / 2
-        + global_radiation * 0.2 * (1 - cos_tilt) / 2
+        direct_normal * cos_incidence * beam_loss
+        + diffuse * (1 + cos_tilt) / 2 * sky_loss
+        + global_radiation * 0.2 * (1 - cos_tilt) / 2 * ground_loss
     )
     assert irradiance > isotropic + 80
 
@@ -149,14 +213,14 @@ def test_flat_roof_changes_little() -> None:
     direct_normal = 320 / sin_elevation
     cos_incidence = math.cos(math.radians(90 - elevation - tilt))
     cos_tilt = math.cos(math.radians(tilt))
+    sky_loss, ground_loss = diffuse_angular_losses(tilt)
     isotropic = (
-        direct_normal * cos_incidence
-        + 80 * (1 + cos_tilt) / 2
-        + 400 * 0.2 * (1 - cos_tilt) / 2
+        direct_normal * cos_incidence * angular_loss(cos_incidence)
+        + 80 * (1 + cos_tilt) / 2 * sky_loss
+        + 400 * 0.2 * (1 - cos_tilt) / 2 * ground_loss
     )
     flat = plane_irradiance(400, 80, elevation, 180, tilt, 180)
     assert isotropic < flat < isotropic * 1.05
-    assert plane_irradiance(400, 80, elevation, 180, 0, 180) == pytest.approx(400)
 
 
 def test_day_of_year_refines_the_radiation_outside() -> None:
@@ -173,15 +237,20 @@ def test_day_of_year_refines_the_radiation_outside() -> None:
 def test_low_sun_counts_as_diffuse() -> None:
     """Below 3° no huge direct irradiance from dividing by a tiny sine."""
     irradiance = plane_irradiance(50, 0, 1, 180, 90, 180)
-    assert irradiance == pytest.approx(50 * 0.5 + 50 * 0.2 * 0.5)
+    sky_loss, ground_loss = diffuse_angular_losses(90)
+    assert irradiance == pytest.approx(
+        50 * 0.5 * sky_loss + 50 * 0.2 * 0.5 * ground_loss
+    )
 
 
 def test_direct_normal_is_limited() -> None:
     """Inconsistent data (much direct radiation, low sun) is capped."""
     irradiance = plane_irradiance(600, 0, 5, 180, 90, 180)
     cos_incidence = math.cos(math.radians(5))
-    reflected = 600 * 0.2 * 0.5
-    assert irradiance == pytest.approx(MAX_DIRECT_NORMAL * cos_incidence + reflected)
+    reflected = 600 * 0.2 * 0.5 * diffuse_angular_losses(90)[1]
+    assert irradiance == pytest.approx(
+        MAX_DIRECT_NORMAL * cos_incidence * angular_loss(cos_incidence) + reflected
+    )
 
 
 def test_hour_energy() -> None:
@@ -227,12 +296,15 @@ def test_plane_forecast() -> None:
     # = 571 W/m², 0.77 of it on the plane: 441.  Diffuse after Hay and
     # Davies: 571 / 1401 = 0.41 of it from the sun's direction, 2.2 times
     # stronger on the plane than on the ground, the rest from 0.93 of the
-    # sky: 145.  Plus 4 from the ground: 590 W/m², times 10 kWp and 0.8.
-    assert energy[noon] == pytest.approx(4718, rel=0.01)
+    # sky: 145.  Plus 4 from the ground: 590 W/m².  The glass reflects
+    # 0.6 % of the light falling in at 40° and 4.5 % of the even sky and
+    # the ground: 583 W/m², times 10 kWp and 0.8.
+    assert energy[noon] == pytest.approx(4665, rel=0.01)
     # No diffuse radiation: all of it counts as diffuse.
+    sky_loss, ground_loss = diffuse_angular_losses(30)
     all_diffuse = (
-        200 * (1 + math.cos(math.radians(30))) / 2
-        + 200 * 0.2 * (1 - math.cos(math.radians(30))) / 2
+        200 * (1 + math.cos(math.radians(30))) / 2 * sky_loss
+        + 200 * 0.2 * (1 - math.cos(math.radians(30))) / 2 * ground_loss
     )
     assert energy[noon + timedelta(hours=2)] == pytest.approx(10 * 0.8 * all_diffuse)
 

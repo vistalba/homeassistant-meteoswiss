@@ -16,6 +16,16 @@ array) is the sum of three parts, with the sun at the middle of the hour:
   this is the isotropic sky of Liu and Jordan;
 - reflected: the global radiation reflected by the ground (albedo 0.2).
 
+The module glass reflects more of the light that falls in flat (Martin and
+Ruiz, angular loss coefficient 0.16): the direct and the circumsolar light
+by their angle of incidence, the light of the sky and of the ground by
+the tilt.  Relative to light falling in straight, for which the peak
+power is rated.
+
+A terrain horizon (horizon.py) hides the sun: the direct and the
+circumsolar light count only for the share of the hour the sun stands
+above it.
+
 The energy of an hour is peak power × irradiance / 1000 W/m² ×
 performance ratio × correction factor, optionally with the loss of hot
 cells, and never more than the peak power for an hour.
@@ -40,6 +50,15 @@ MAX_DIRECT_NORMAL = 1100.0
 NOCT = 45.0
 TEMPERATURE_COEFFICIENT = -0.004
 STANDARD_IRRADIANCE = 1000.0
+# Angular loss coefficient of Martin and Ruiz, for glass of usual modules.
+ANGULAR_LOSS = 0.16
+# Directions of a terrain horizon, every 10° from north, clockwise.
+HORIZON_DIRECTIONS = 36
+# Positions of the sun in an hour checked against the horizon.
+HORIZON_SAMPLES = 6
+
+# Height of the terrain in degrees, per direction (HORIZON_DIRECTIONS).
+type Horizon = tuple[float, ...]
 SOLAR_CONSTANT = 1361.0  # W/m²
 
 
@@ -127,30 +146,105 @@ def plane_irradiance(
     tilt: float,
     azimuth: float,
     day_of_year: int | None = None,
+    sun_share: float = 1.0,
 ) -> float:
     """Return the irradiance in W/m² on a plane from horizontal radiation.
 
     day_of_year refines the radiation outside the atmosphere (±3 %).
+    sun_share is the share of the hour the sun stands above the terrain;
+    the direct and the circumsolar light count only for it.
     """
     if global_radiation <= 0:
         return 0.0
     diffuse = min(max(diffuse_radiation, 0.0), global_radiation)
     cos_tilt = math.cos(math.radians(tilt))
-    reflected = global_radiation * ALBEDO * (1 - cos_tilt) / 2
+    sky_loss, ground_loss = diffuse_angular_losses(tilt)
+    reflected = global_radiation * ALBEDO * (1 - cos_tilt) / 2 * ground_loss
     if elevation < MIN_ELEVATION:
-        return global_radiation * (1 + cos_tilt) / 2 + reflected
+        return global_radiation * (1 + cos_tilt) / 2 * sky_loss + reflected
     sin_elevation = math.sin(math.radians(elevation))
     direct_normal = min((global_radiation - diffuse) / sin_elevation, MAX_DIRECT_NORMAL)
     cos_incidence = sin_elevation * cos_tilt + math.cos(
         math.radians(elevation)
     ) * math.sin(math.radians(tilt)) * math.cos(math.radians(sun_azimuth - azimuth))
-    direct = direct_normal * max(0.0, cos_incidence)
+    beam_loss = angular_loss(cos_incidence)
+    direct = direct_normal * max(0.0, cos_incidence) * beam_loss * sun_share
     # Hay and Davies: the anisotropy index is the share of the diffuse
     # radiation that comes from the sun's direction.
     anisotropy = min(max(direct_normal / outside_radiation(day_of_year), 0.0), 1.0)
     beam_ratio = max(0.0, cos_incidence) / sin_elevation
-    sky = anisotropy * beam_ratio + (1 - anisotropy) * (1 + cos_tilt) / 2
+    sky = (
+        anisotropy * beam_ratio * beam_loss * sun_share
+        + (1 - anisotropy) * (1 + cos_tilt) / 2 * sky_loss
+    )
     return direct + diffuse * sky + reflected
+
+
+def horizon_elevation(horizon: Horizon, azimuth: float) -> float:
+    """Return the height of the terrain in a direction, between two directions."""
+    step = 360 / len(horizon)
+    position = (azimuth % 360) / step
+    index = int(position) % len(horizon)
+    share = position - int(position)
+    following = horizon[(index + 1) % len(horizon)]
+    return horizon[index] * (1 - share) + following * share
+
+
+def sun_share(
+    start: datetime, latitude: float, longitude: float, horizon: Horizon | None
+) -> float:
+    """Return the share of the hour the sun stands above the terrain.
+
+    Of the positions of the hour with the sun above the astronomical
+    horizon, those above the terrain: the hourly mean of the direct light
+    falls on them.  1 without horizon or with the sun down all the hour.
+    """
+    if not horizon:
+        return 1.0
+    up = visible = 0
+    for sample in range(HORIZON_SAMPLES):
+        moment = start + timedelta(minutes=(sample + 0.5) * 60 / HORIZON_SAMPLES)
+        elevation, azimuth = sun_position(moment, latitude, longitude)
+        if elevation <= 0:
+            continue
+        up += 1
+        if elevation > horizon_elevation(horizon, azimuth):
+            visible += 1
+    return visible / up if up else 1.0
+
+
+def angular_loss(cos_incidence: float) -> float:
+    """Return the share of direct light the glass lets through (Martin and Ruiz).
+
+    1 for light falling in straight, 0 for light along the glass or from
+    behind.
+    """
+    if cos_incidence <= 0:
+        return 0.0
+    return (1 - math.exp(-cos_incidence / ANGULAR_LOSS)) / (
+        1 - math.exp(-1 / ANGULAR_LOSS)
+    )
+
+
+def diffuse_angular_losses(tilt: float) -> tuple[float, float]:
+    """Return the share of the light of the sky and of the ground let through.
+
+    Martin and Ruiz's approximation for an isotropic sky and ground seen by
+    a plane of this tilt.  A horizontal plane sees no ground: 1.
+    """
+    beta = math.radians(min(max(tilt, 0.0), 180.0))
+    first = 4 / (3 * math.pi)
+    second = ANGULAR_LOSS / 2 - 0.154
+
+    def loss(term: float) -> float:
+        return 1 - math.exp(-(first + second * term) * term / ANGULAR_LOSS)
+
+    sin_beta = math.sin(beta)
+    sky = loss(sin_beta + (math.pi - beta - sin_beta) / (1 + math.cos(beta)))
+    if beta < 1e-6:
+        return sky, 1.0
+    ground = loss(sin_beta + (beta - sin_beta) / (1 - math.cos(beta)))
+    return sky, ground
 
 
 def hour_energy(
@@ -175,10 +269,12 @@ def plane_forecast(
     latitude: float,
     longitude: float,
     temperatures: Mapping[datetime, float] | None = None,
+    horizon: Horizon | None = None,
 ) -> dict[datetime, float]:
     """Return the energy in Wh of each hour, by the start of the hour (UTC).
 
-    Hours without global radiation are left out.
+    Hours without global radiation are left out.  The terrain horizon hides
+    the sun (sun_share).
     """
     energy: dict[datetime, float] = {}
     for start, hour in radiation.items():
@@ -197,6 +293,7 @@ def plane_forecast(
             plane.tilt,
             plane.azimuth,
             start.timetuple().tm_yday,
+            sun_share(start, latitude, longitude, horizon),
         )
         temperature = temperatures.get(start) if temperatures else None
         energy[start] = hour_energy(plane, irradiance, temperature)

@@ -231,7 +231,8 @@
                         "snow_clear_power": "Naiv davent a partir da (% da la prestaziun maximala)",
                         "dashboard_days": "Dis passads en il dashboard d'energia",
                         "dashboard_forecast_day": "Prognosa dal dashboard memorisada",
-                        "dashboard_forecast_time": "Prognosa dal dashboard memorisada a las"
+                        "dashboard_forecast_time": "Prognosa dal dashboard memorisada a las",
+                        "terrain_horizon": "Orizont dal terren"
                     },
                     "data_description": {
                         "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
@@ -241,7 +242,8 @@
                         "snow_clear_power": "Cun il sensor da l'energia producida: ina ura, en la quala Voss implant porta almain questa part da sia prestaziun maximala, mussa ils moduls libers da naiv. Dis cun naiv sin ils moduls emprendan da la staziun meteorologica.",
                         "dashboard_days": "Il dashboard d'energia mussa quests dis passads cun la prognosa memorisada per els (vesair sutvart), nunmidada, per vesair quant bain ch'ella correspundeva a la producziun; 0 mussa mo oz. Dovra las registraziuns da la correctura (ina staziun meteorologica).",
                         "dashboard_forecast_day": "Il dashboard d'energia mussa per mintga di la prognosa sco ch'ella era a quest'ura: il di avant (per vesair quant bain che la prognosa, cun la quala Vus avais planisà, correspundeva) u il di sez. Fin lura mussa oz la prognosa actuala.",
-                        "dashboard_forecast_time": "Ura locala; la prognosa vegn memorisada entaifer 15 minutas suenter."
+                        "dashboard_forecast_time": "Ura locala; la prognosa vegn memorisada entaifer 15 minutas suenter.",
+                        "terrain_horizon": "Muntognas e collinas zuppan il sulegl: orizont da tia chasa tenor il model d'altezza da swisstopo, chargià giu ina giada (Svizra e Liechtenstein)."
                     }
                 },
                 "reconfigure": {
@@ -255,7 +257,8 @@
                         "snow_clear_power": "Naiv davent a partir da (% da la prestaziun maximala)",
                         "dashboard_days": "Dis passads en il dashboard d'energia",
                         "dashboard_forecast_day": "Prognosa dal dashboard memorisada",
-                        "dashboard_forecast_time": "Prognosa dal dashboard memorisada a las"
+                        "dashboard_forecast_time": "Prognosa dal dashboard memorisada a las",
+                        "terrain_horizon": "Orizont dal terren"
                     },
                     "data_description": {
                         "name": "Num da l'apparat; ils IDs da las entitads vegnan furmads da quel.",
@@ -265,7 +268,8 @@
                         "snow_clear_power": "Cun il sensor da l'energia producida: ina ura, en la quala Voss implant porta almain questa part da sia prestaziun maximala, mussa ils moduls libers da naiv. Dis cun naiv sin ils moduls emprendan da la staziun meteorologica.",
                         "dashboard_days": "Il dashboard d'energia mussa quests dis passads cun la prognosa memorisada per els (vesair sutvart), nunmidada, per vesair quant bain ch'ella correspundeva a la producziun; 0 mussa mo oz. Dovra las registraziuns da la correctura (ina staziun meteorologica).",
                         "dashboard_forecast_day": "Il dashboard d'energia mussa per mintga di la prognosa sco ch'ella era a quest'ura: il di avant (per vesair quant bain che la prognosa, cun la quala Vus avais planisà, correspundeva) u il di sez. Fin lura mussa oz la prognosa actuala.",
-                        "dashboard_forecast_time": "Ura locala; la prognosa vegn memorisada entaifer 15 minutas suenter."
+                        "dashboard_forecast_time": "Ura locala; la prognosa vegn memorisada entaifer 15 minutas suenter.",
+                        "terrain_horizon": "Muntognas e collinas zuppan il sulegl: orizont da tia chasa tenor il model d'altezza da swisstopo, chargià giu ina giada (Svizra e Liechtenstein)."
                     }
                 }
             },

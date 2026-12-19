@@ -32,7 +32,9 @@ of an existing entry:
   weather situation (beta), the optional sensor of the produced energy,
   the power that ends a snow cover (`snow_clear_power`), the days
   before today in the energy dashboard (`dashboard_days`) and when its
-  forecast is taken (`dashboard_forecast_day`, `dashboard_forecast_time`).
+  forecast is taken (`dashboard_forecast_day`, `dashboard_forecast_time`),
+  and whether the terrain horizon hides the sun (`terrain_horizon`, on
+  by default; planes without the device also have it on).
 * `pv_plane` (at most four): name, peak power, tilt, azimuth,
   performance ratio, temperature correction (FR-3.4.1).
 
@@ -92,9 +94,40 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
   the rest from an isotropic sky; ground reflection with an albedo of
   0.2.  The isotropic model of 1.7.0b7 and before gave clear winter days
   at 40° tilt about 12 % too little (recorded plant factors of 1.21 to
-  1.23 against 1.07 to 1.09 with Hay and Davies).  Below 3° of elevation all radiation counts as diffuse,
+  1.23 against 1.07 to 1.09 with Hay and Davies).  Reflection of the
+  module glass (incidence angle modifier of Martin and Ruiz, angular
+  loss coefficient 0.16): the direct and the circumsolar light by their
+  angle of incidence, the isotropic sky and the ground by the tilt
+  (Martin and Ruiz's approximation, as pvlib's `martin_ruiz_diffuse`);
+  relative to light falling in straight, for which the peak power is
+  rated.  It lowers the expected energy of the recorded December days by
+  2 to 5 % (clear days: plant factor 1.09 to 1.11).  Below 3° of elevation all radiation counts as diffuse,
   so a small error is not divided by a tiny sine.  Missing diffuse
   radiation counts the global radiation as diffuse.
+* Terrain horizon (`horizon.py`): the elevation profile service of
+  swisstopo (`api3.geo.admin.ch/rest/services/profile.json`, LV95,
+  `nb_points` 1001, a point every 50 m) along 18 lines of 50 km through
+  the home of Home Assistant gives the horizon every 10°, from 5 m above
+  the ground, without the terrain closer than 150 m (roof, garden,
+  neighbours), with the curvature of the earth and refraction (drop
+  d²/2R × 0.87).  WGS84 to LV95 with swisstopo's approximate formulas
+  (about 1 m); grid north is within 1.5° of true north.  The height is
+  `COMB`, else `DTM2` or `DTM25`; points without height are left out.
+  Stored once for all entries (`meteoswiss.horizon`) with the position;
+  downloaded again when the home moves more than 100 m, in the
+  background, sequentially; a failure leaves the forecast without the
+  horizon and is tried again after 6 hours (one warning, then debug).
+  Homes outside the area of LV95 around Switzerland download nothing.
+  The sun's share of an hour is that of six positions (every 10
+  minutes) above the astronomical horizon that stand above the terrain
+  (interpolated between directions); the direct and the circumsolar
+  light count for that share, the isotropic sky and the ground fully
+  (the sky hidden by the terrain is left out; little for horizons of
+  some degrees).  Below 3° of elevation nothing changes.  The plant
+  factor and the learning from the production use the same horizon.
+  Recorded horizons: Solothurn, the Jura 9° in the north, 1 to 2° in
+  the south; Sion, 10 to 17° around but 0° down the Rhône, so on
+  5 December the sun comes out at about 08:20 UTC, risen before 07:30.
 * Energy of an hour: peak power × irradiance / 1000 W/m² × performance
   ratio, at most the peak power (FR-3.5.1).
 * Temperature correction (FR-3.5.2): cell temperature from the air
@@ -247,7 +280,11 @@ separately.
 ## Privacy and security
 
 * Only `data.geo.admin.ch` over HTTPS; download links from the
-  catalogue are checked against that host by the library.
+  catalogue are checked against that host by the library.  With the
+  terrain horizon also `api3.geo.admin.ch`, once: the lines cross at
+  the home, so swisstopo learns its position; its coordinates are only
+  logged at debug level, and the horizon is not in the diagnostics (it
+  may be matched with the elevation model).
 * Diagnostics redact the chosen point (it may be the postal code), the
   point's name, IDs, coordinates and elevation, and subentry titles.
 * Response sizes are limited by the library.
@@ -265,18 +302,12 @@ separately.
 Improvements of the PV model, to be checked one by one against recorded
 days (the plant factor of clear days should come near 1):
 
-* Reflection of the module glass at flat angles of incidence (incidence
-  angle modifier, Martin and Ruiz): less light at a low sun and on
-  planes facing away.
 * Cell temperature with the wind (Faiman) instead of NOCT without wind.
 * A factor per position of the sun (azimuth and elevation in steps),
   learned hour by hour from the production: shade of trees, houses and
   chimneys, and what the model of the plant misses otherwise.  Kept
   apart from the correction by the weather situation, which then learns
   only the weather.
-* Terrain horizon from the elevation model of swisstopo, read once per
-  place: the direct light counts only while the sun stands above it.
-  Matters in the valleys of the Alps; little on the Plateau.
 * Albedo of snow on the ground (0.6 instead of 0.2).  Needs the snow on
   the ground for the hours ahead; the measurement files have no snow
   depth, so this waits for a source.

@@ -231,6 +231,7 @@ delete it there.
 | Days in the energy dashboard | *Add solar forecast*; *Reconfigure* | 7 | 0 to 30 days before today, shown with the forecast taken for them; 0 shows only today, see [Energy dashboard](#energy-dashboard) |
 | Dashboard forecast taken on | *Add solar forecast*; *Reconfigure* | the day before | the day before or the day itself |
 | Dashboard forecast taken at | *Add solar forecast*; *Reconfigure* | 18:00 | a local time HH:MM; the forecast is taken within 15 minutes after it |
+| Terrain horizon | *Add solar forecast*; *Reconfigure* | on | on or off; mountains and hills hide the sun, see [below](#how-the-forecast-is-computed) |
 | PV planes of an entry | | | at most 4 |
 
 The *performance ratio* is the share of the energy that is left after
@@ -271,11 +272,25 @@ plane: the direct part on the tilted modules, the diffuse light, and
 of the diffuse light comes from the bright ring around the sun; it
 falls on the modules like the direct part, the rest from the sky they
 see (Hay and Davies).  This matters for steep modules and a low winter
-sun; a flat roof gets nearly the same as from an even sky.  The energy of
+sun; a flat roof gets nearly the same as from an even sky.  The module
+glass reflects some of the light, more of what falls in flat: of a low
+sun, on planes facing away from it, and of the sky and the ground
+(Martin and Ruiz); about 2 to 5 % of a winter day.  The energy of
 an hour is the peak power × that radiation / 1000 W/m² × the performance
 ratio, at most the peak power.
 
-The forecast of a plane is a model: it knows neither shade, snow on the
+Mountains and hills hide the sun, in the valleys of the Alps for hours
+of a winter day.  With *Terrain horizon* on (the default) the
+integration downloads, once, the horizon of the home of Home Assistant
+from the elevation model of swisstopo: 36 directions, terrain up to
+25 km away, with the curvature of the earth.  While the sun stands
+below it, the modules get only the diffuse light of the sky.  Until the
+horizon is there, and outside Switzerland and Liechtenstein, the
+forecast goes without; a failed download is tried again after 6 hours.
+The horizon is downloaded again when the home moves.
+
+The forecast of a plane is a model: it knows neither the shade of
+trees and houses, snow on the
 modules, nor the limit of your inverter.  Compare it with your
 production on some clear days and adjust the performance ratio.  The
 errors of the weather forecast itself are the task of the correction
@@ -518,6 +533,7 @@ minutes keep it until it is changed.
 | Solar forecast checked for a new run | every 15 minutes, from 10 minutes after the hour after the run shown |
 | Time the downloads of the solar forecast may take | 180 seconds per update |
 | Solar forecast shown | until its run is 6 hours old |
+| Terrain horizon of the home | 36 directions, terrain up to 25 km away; downloaded again when the home moves more than 100 m; a failed download is tried again after 6 hours |
 | Past hours of the solar forecast kept | from the start of the local day |
 | Records of the forecast correction kept | 10 years |
 | Forecasts of a day recorded | each run, from 48 hours before the day until its end |
@@ -755,9 +771,14 @@ This integration uses:
   forecasts (only the rows of your forecast point are downloaded)
 * https://app-prod-ws.meteoswiss-app.ch, the service of the MeteoSwiss
   app, for the forecast of your postal code
+* https://api3.geo.admin.ch, the elevation profiles of swisstopo, once
+  with a solar forecast or a PV plane and *Terrain horizon* on: the
+  lines it asks for cross at the home of Home Assistant, so swisstopo
+  sees its position.  Turn *Terrain horizon* off to avoid this.
 
 The diagnostics you download for a bug report leave out your postal code,
-the names you chose and the forecast point of the solar forecast.  They
+the names you chose, the forecast point of the solar forecast and the
+terrain horizon (it may tell where the home is).  They
 contain the records of the forecast correction: forecasts and
 measurements of the weather station by hour, and, if you chose a sensor,
 the energy your system produced.

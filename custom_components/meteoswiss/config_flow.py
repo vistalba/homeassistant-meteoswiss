@@ -55,6 +55,7 @@ from .const import (
     CONF_SOLAR_POINT,
     CONF_STATION,
     CONF_TEMPERATURE_CORRECTION,
+    CONF_TERRAIN_HORIZON,
     CONF_TILT,
     CONF_UPDATE_INTERVAL,
     DASHBOARD_FORECAST_DAYS,
@@ -64,6 +65,7 @@ from .const import (
     DEFAULT_DASHBOARD_FORECAST_TIME,
     DEFAULT_PERFORMANCE_RATIO,
     DEFAULT_SNOW_CLEAR_POWER,
+    DEFAULT_TERRAIN_HORIZON,
     DEFAULT_TILT,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
@@ -869,6 +871,7 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 CONF_DASHBOARD_DAYS: DEFAULT_DASHBOARD_DAYS,
                 CONF_DASHBOARD_FORECAST_DAY: DEFAULT_DASHBOARD_FORECAST_DAY,
                 CONF_DASHBOARD_FORECAST_TIME: DEFAULT_DASHBOARD_FORECAST_TIME,
+                CONF_TERRAIN_HORIZON: DEFAULT_TERRAIN_HORIZON,
             },
         )
 
@@ -894,6 +897,9 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                 ),
                 CONF_DASHBOARD_FORECAST_TIME: subentry.data.get(
                     CONF_DASHBOARD_FORECAST_TIME, DEFAULT_DASHBOARD_FORECAST_TIME
+                ),
+                CONF_TERRAIN_HORIZON: subentry.data.get(
+                    CONF_TERRAIN_HORIZON, DEFAULT_TERRAIN_HORIZON
                 ),
                 **(
                     {CONF_PRODUCTION_SENSOR: sensor}
@@ -977,6 +983,9 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                     CONF_DASHBOARD_DAYS: int(dashboard_days),
                     CONF_DASHBOARD_FORECAST_DAY: forecast_day,
                     CONF_DASHBOARD_FORECAST_TIME: forecast_time,
+                    CONF_TERRAIN_HORIZON: bool(
+                        user_input.get(CONF_TERRAIN_HORIZON, DEFAULT_TERRAIN_HORIZON)
+                    ),
                 }
                 if sensor := user_input.get(CONF_PRODUCTION_SENSOR):
                     data[CONF_PRODUCTION_SENSOR] = sensor
@@ -1017,6 +1026,7 @@ class SolarForecastSubentryFlow(config_entries.ConfigSubentryFlow):
                     )
                 ),
                 vol.Optional(CONF_DASHBOARD_FORECAST_TIME): TimeSelector(),
+                vol.Optional(CONF_TERRAIN_HORIZON): BooleanSelector(),
             }
         )
         return self.async_show_form(

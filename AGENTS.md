@@ -25,7 +25,8 @@ waits until that library version is on PyPI.
 | `coordinator.py` | one update per entry: forecast and measurements, kept separately when one part fails; repair issues |
 | `downloads.py` | downloads shared by all entries (measurement files, forecasts, station list, local forecast points, runs and rows), with time-to-live and no cached errors |
 | `config_flow.py` | setup (3 steps), reconfiguration, options, YAML import; subentry flows of the solar forecast and the PV planes |
-| `solar.py` | position of the sun and PV yield of an hour; pure functions, no Home Assistant |
+| `solar.py` | position of the sun and PV yield of an hour, glass reflection, sun behind the terrain horizon; pure functions, no Home Assistant |
+| `horizon.py` | terrain horizon of the home from the elevation profiles of swisstopo, stored once for all entries |
 | `solar_coordinator.py` | solar forecast of an entry: new runs, checksums, stored forecast with 30 days of history, energy of the planes, repair issues |
 | `correction.py` | correction of the PV forecast by the weather situation (beta): day records, runs and their leads, weather classes, weighted quantiles; pure functions, no Home Assistant |
 | `calibration.py` | comparison of the production with the energy expected from the measured radiation (plant factor, beta); samples of the correction from the production, days of snow; pure functions, no Home Assistant |
@@ -143,6 +144,12 @@ waits until that library version is on PyPI.
   the radiation files (the library knows both orders).  Correct a run by
   what runs of the same lead missed: a run of the morning that already
   sees the fog must not get the factor of the day before.
+- **Terrain horizon** (`api3.geo.admin.ch/rest/services/profile.json`,
+  swisstopo, not MeteoSwiss): heights along a line in LV95 (`sr=2056`),
+  `alts` with `COMB`, `DTM2` and `DTM25`, and `dist` from the start;
+  `nb_points` is a wish, the service may answer with fewer points.  It
+  also answers outside Switzerland (status 203) where its models reach.
+  Spare it like MeteoSwiss: once per home, one request after the other.
 - Record new test data from the real services into `tests/fixtures`
   (with the time of recording); do not invent answers.  To compare two
   formats, record them at the same time, with a different URL each.

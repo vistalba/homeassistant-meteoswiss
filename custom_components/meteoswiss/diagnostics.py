@@ -108,6 +108,12 @@ def _solar_diagnostics(solar: SolarForecastCoordinator) -> dict[str, Any]:
         "last_exception": repr(solar.last_exception) if solar.last_exception else None,
         "automatic_point": solar.choice == AUTOMATIC_POINT,
         "planes": len(solar.planes),
+        # Not the angles: matched with the elevation model, they may tell
+        # where the home is.
+        "terrain_horizon": {
+            "setting": solar.terrain_horizon,
+            "loaded": solar.horizon is not None,
+        },
         "data": summary,
         # The records of the correction by the weather situation: the export
         # to check and improve the model.  They hold no place, only the
