@@ -239,6 +239,18 @@
             },
             "pollen_grasses": {
                 "name": "Gramineas"
+            },
+            "dashboard_forecast_bias_7_days": {
+                "name": "Deviaziun da la prognosa dal dashboard 7 dis"
+            },
+            "dashboard_forecast_bias_30_days": {
+                "name": "Deviaziun da la prognosa dal dashboard 30 dis"
+            },
+            "dashboard_forecast_error_7_days": {
+                "name": "Sbagl da la prognosa dal dashboard 7 dis"
+            },
+            "dashboard_forecast_error_30_days": {
+                "name": "Sbagl da la prognosa dal dashboard 30 dis"
             }
         }
     },

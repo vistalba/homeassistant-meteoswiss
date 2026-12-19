@@ -294,6 +294,64 @@ def energy_error(
     return error_of(chosen)
 
 
+# Days the accuracy of the dashboard forecast is computed over.
+ACCURACY_DAYS = (7, 30)
+
+
+@dataclass(frozen=True)
+class DashboardAccuracy:
+    """How well the forecast of the energy dashboard met the production."""
+
+    days: int
+    # Energy forecast and produced on those days, in Wh.
+    forecast: float
+    produced: float
+    # (forecast - produced) / produced, in %: above 0 the forecast was
+    # too high.
+    bias: float | None
+    # Sum of the daily absolute errors / produced, in %.
+    error: float | None
+
+
+def dashboard_accuracy(
+    records: Iterable[DayRecord], today: date, days: int, excluded: set[date]
+) -> DashboardAccuracy:
+    """Return the accuracy of the dashboard forecast of the last days.
+
+    Compares the forecast the energy dashboard showed for each day, kept
+    as it was taken, with the production of the day.  Days without it,
+    without the production of every hour with sun, and the excluded days
+    (snow on the modules, see snow_days) are left out.
+    """
+    first = today - timedelta(days=days)
+    count = 0
+    forecast_sum = produced_sum = error_sum = 0.0
+    for record in records:
+        if (
+            not first <= record.day < today
+            or record.day in excluded
+            or record.dashboard is None
+        ):
+            continue
+        produced = produced_total(record)
+        if produced is None:
+            continue
+        forecast = sum(record.dashboard.energy.values())
+        count += 1
+        forecast_sum += forecast
+        produced_sum += produced
+        error_sum += abs(forecast - produced)
+    if produced_sum <= 0:
+        return DashboardAccuracy(count, forecast_sum, produced_sum, None, None)
+    return DashboardAccuracy(
+        days=count,
+        forecast=forecast_sum,
+        produced=produced_sum,
+        bias=round(100 * (forecast_sum - produced_sum) / produced_sum, 1),
+        error=round(100 * error_sum / produced_sum, 1),
+    )
+
+
 def learning_samples(
     records: Iterable[DayRecord], zone: tzinfo, plant: Plant | None = None
 ) -> list[Sample]:

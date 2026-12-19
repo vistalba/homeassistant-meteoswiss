@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.json import prepare_save_json
@@ -1162,6 +1163,15 @@ async def test_plant_factor(
         # The run of 05 UTC forecast twice the energy produced.
         run = datetime(day.year, day.month, day.day, 5, tzinfo=UTC)
         forecast = DayForecast(1500.0, None, None, "mixed")
+        # The dashboard showed 1.5 times the production, on the last three
+        # days only.
+        dashboard = (
+            DashboardForecast(
+                run, run, {h: round(1.5 * e) for h, e in produced.items()}
+            )
+            if back <= 3
+            else None
+        )
         records.append(
             DayRecord(
                 day,
@@ -1170,6 +1180,7 @@ async def test_plant_factor(
                 sunny=set(hours),
                 measured={h: [1800.0, 6.0] for h in hours},
                 production=produced,
+                dashboard=dashboard,
             )
         )
     stored(hass_storage, entry.entry_id, records)
@@ -1189,6 +1200,22 @@ async def test_plant_factor(
     assert error.attributes["uncorrected_error"] == pytest.approx(100.0)
     assert error.attributes["days"] == 5
     assert error.attributes["corrected_forecast_reached"] == 0.0
+    for days in (7, 30):
+        bias = state(
+            hass, f"sensor.solothurn_solar_dashboard_forecast_bias_{days}_days"
+        )
+        assert float(bias.state) == pytest.approx(50.0, abs=0.1)
+        assert bias.attributes["days"] == 3
+        assert bias.attributes["forecast_energy"] == pytest.approx(
+            1.5 * bias.attributes["produced_energy"], rel=0.01
+        )
+        mean = state(
+            hass, f"sensor.solothurn_solar_dashboard_forecast_error_{days}_days"
+        )
+        assert float(mean.state) == pytest.approx(50.0, abs=0.1)
+        entity = er.async_get(hass).async_get(bias.entity_id)
+        assert entity is not None
+        assert entity.entity_category is EntityCategory.DIAGNOSTIC
 
 
 async def test_no_plant_factor_without_production_sensor(
@@ -1209,6 +1236,9 @@ async def test_no_plant_factor_without_production_sensor(
     # No records yet: no factor and no error.
     assert state(hass, entity_id).state == "unknown"
     assert state(hass, error_id).state == "unknown"
+    accuracy_id = "sensor.solothurn_solar_dashboard_forecast_bias_7_days"
+    assert state(hass, accuracy_id).state == "unknown"
+    assert state(hass, accuracy_id).attributes["days"] == 0
     # The production sensor is removed from the settings: so is the factor.
     (subentry,) = [
         s for s in entry.subentries.values() if s.subentry_type == "solar_forecast"
@@ -1219,6 +1249,7 @@ async def test_no_plant_factor_without_production_sensor(
     await hass.async_block_till_done()
     assert registry.async_get(entity_id) is None
     assert registry.async_get(error_id) is None
+    assert registry.async_get(accuracy_id) is None
 
 
 def dashboard_records(days: int, first: int = 1) -> list[DayRecord]:

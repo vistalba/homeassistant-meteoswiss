@@ -39,7 +39,14 @@ from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .calibration import PlantComparison, energy_error, plant_comparison
+from .calibration import (
+    ACCURACY_DAYS,
+    DashboardAccuracy,
+    PlantComparison,
+    dashboard_accuracy,
+    energy_error,
+    plant_comparison,
+)
 from .const import DOMAIN
 from .correction import (
     CLASSES,
@@ -295,7 +302,29 @@ ENERGY_ERROR_SENSOR = SensorEntityDescription(
     native_unit_of_measurement=PERCENTAGE,
     suggested_display_precision=0,
 )
-PRODUCTION_SENSORS = (PLANT_FACTOR_SENSOR, ENERGY_ERROR_SENSOR)
+# The dashboard forecast against the production: (description, days,
+# value: "bias" or "error").
+ACCURACY_SENSORS = tuple(
+    (
+        SensorEntityDescription(
+            key=f"dashboard_forecast_{value}_{days}_days",
+            translation_key=f"dashboard_forecast_{value}_{days}_days",
+            entity_category=EntityCategory.DIAGNOSTIC,
+            native_unit_of_measurement=PERCENTAGE,
+            state_class=SensorStateClass.MEASUREMENT,
+            suggested_display_precision=0,
+        ),
+        days,
+        value,
+    )
+    for value in ("bias", "error")
+    for days in ACCURACY_DAYS
+)
+PRODUCTION_SENSORS = (
+    PLANT_FACTOR_SENSOR,
+    ENERGY_ERROR_SENSOR,
+    *(description for description, _, _ in ACCURACY_SENSORS),
+)
 
 RUN_SENSOR = SensorEntityDescription(
     key="forecast_run",
@@ -333,6 +362,12 @@ def async_add_solar_entities(
         if solar.records and solar.production_sensor and solar.planes:
             entities.append(PlantFactorSensor(solar, device, f"{entry_id}-solar"))
             entities.append(EnergyErrorSensor(solar, device, f"{entry_id}-solar"))
+            entities.extend(
+                DashboardAccuracySensor(
+                    solar, device, description, f"{entry_id}-solar", days, value
+                )
+                for description, days, value in ACCURACY_SENSORS
+            )
         else:
             _remove_entities(hass, entry_id, PRODUCTION_SENSORS)
         if solar.planes:
@@ -751,4 +786,52 @@ class EnergyErrorSensor(_SolarEntity):
             "days": error.days,
             "uncorrected_error": error.raw_error,
             "corrected_forecast_reached": error.reached,
+        }
+
+
+class DashboardAccuracySensor(_SolarEntity):
+    """The dashboard forecast of the last days against the production."""
+
+    def __init__(
+        self,
+        coordinator: SolarForecastCoordinator,
+        device: DeviceInfo,
+        description: SensorEntityDescription,
+        unique_prefix: str,
+        days: int,
+        value: str,
+    ) -> None:
+        super().__init__(coordinator, device, description, unique_prefix)
+        self._days = days
+        self._value = value
+
+    @property
+    def suggested_object_id(self) -> str | None:
+        return f"dashboard forecast {self._value} {self._days} days"
+
+    @property
+    def available(self) -> bool:
+        """Records do not depend on the forecast shown."""
+        return True
+
+    def _accuracy(self) -> DashboardAccuracy:
+        return dashboard_accuracy(
+            self.coordinator.history.records.values(),
+            dt_util.now().date(),
+            self._days,
+            self.coordinator.snow_days(),
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        accuracy = self._accuracy()
+        return accuracy.bias if self._value == "bias" else accuracy.error
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        accuracy = self._accuracy()
+        return {
+            "days": accuracy.days,
+            "forecast_energy": round(accuracy.forecast / 1000, 2),
+            "produced_energy": round(accuracy.produced / 1000, 2),
         }

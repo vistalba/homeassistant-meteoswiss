@@ -239,6 +239,18 @@
             },
             "pollen_grasses": {
                 "name": "Graminées"
+            },
+            "dashboard_forecast_bias_7_days": {
+                "name": "Biais de la prévision du tableau de bord 7 jours"
+            },
+            "dashboard_forecast_bias_30_days": {
+                "name": "Biais de la prévision du tableau de bord 30 jours"
+            },
+            "dashboard_forecast_error_7_days": {
+                "name": "Erreur de la prévision du tableau de bord 7 jours"
+            },
+            "dashboard_forecast_error_30_days": {
+                "name": "Erreur de la prévision du tableau de bord 30 jours"
             }
         }
     },
