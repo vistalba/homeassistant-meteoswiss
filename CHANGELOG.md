@@ -78,6 +78,9 @@ forecast or a PV plane is added.
   downloaded when an hourly forecast is shown, and kept for 30 minutes.
 
 ### Changed
+- The manifest names the quality scale tier the integration reaches,
+  platinum, instead of silver: every rule up to platinum is done or
+  exempt with a reason.
 - Only the rows of the forecast point are read from the files of the
   local forecasts (range requests), and only when MeteoSwiss published
   a run with new files.

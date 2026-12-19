@@ -92,7 +92,8 @@ waits until that library version is on PyPI.
    download extra data only when it is shown.
 8. **Quality scale.**  `quality_scale.yaml` lists every rule; a rule that
    is `todo` or `exempt` needs a comment with the reason
-   (`tests/test_quality_scale.py`).  Keep it true when you change things.
+   (`tests/test_quality_scale.py`).  Keep it true when you change things;
+   the manifest names the highest tier with no rule `todo`.
 9. **Documentation follows the code** in the same change: README
    (settings, defaults and limits, which `tests/test_docs.py` compares
    with the code), CHANGELOG.md, and this file when a rule or a piece of

@@ -57,3 +57,23 @@ def test_statuses_are_valid() -> None:
                 assert value.get("comment"), f"{rule}: no reason given"
         else:
             assert value == "done", f"{rule}: give a reason why it is not done"
+
+
+def test_manifest_names_the_tier_reached() -> None:
+    """The manifest claims the highest tier whose rules are all done or exempt."""
+    import json
+
+    rules = _rules()
+    reached = None
+    for tier, names in RULES.items():
+        statuses = [
+            value["status"] if isinstance(value, dict) else value
+            for value in (rules[name] for name in names)
+        ]
+        if any(status == "todo" for status in statuses):
+            break
+        reached = tier
+    manifest = json.loads(
+        (QUALITY_SCALE.parent / "manifest.json").read_text(encoding="utf-8")
+    )
+    assert manifest["quality_scale"] == reached
