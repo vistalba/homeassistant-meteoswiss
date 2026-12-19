@@ -44,7 +44,7 @@ built-in Marketplace, which replaced HACS; use HACS on 2026.7 to 2026.10.
 
 ### With the Marketplace (Home Assistant 2026.11 and newer)
 
-[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Rudd-O&repository=homeassistant-meteoswiss&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vistalba&repository=homeassistant-meteoswiss&category=integration)
 
 The button above does steps 1 to 3 for you.
 
@@ -52,7 +52,7 @@ The button above does steps 1 to 3 for you.
    connection to GitHub; if the Marketplace asks for it, follow its
    prompt to sign in to GitHub.
 2. Select *Add from link* (upper right).  Under *GitHub link*, enter
-   `Rudd-O/homeassistant-meteoswiss` and select *Add*.  If you are asked
+   `vistalba/homeassistant-meteoswiss` and select *Add*.  If you are asked
    for the type, choose *Integration* and select *Add* again.
 3. Open the repository and select *Install*, then *Install* again in the
    dialog.  The Marketplace tells you that the repository was not
@@ -786,7 +786,7 @@ That one is very useful to retract awnings and other smart home activities.
 ## Troubleshooting
   
 In case of problem with the integration, please open an issue on
-[this repository](https://github.com/Rudd-O/homeassistant-meteoswiss)
+[this repository](https://github.com/vistalba/homeassistant-meteoswiss/issues)
 explaining the issue and attaching the logs in debug mode.
 
 Please attach the diagnostics of the entry: in *Settings → Devices &

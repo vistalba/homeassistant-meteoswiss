@@ -234,3 +234,21 @@ def test_changelog_names_the_installed_library() -> None:
     changelog = (Path(__file__).parent.parent / "CHANGELOG.md").read_text()
     newest = changelog.split("\n## ")[1]
     assert f"Requires hamsclientfork {__version__}," in newest
+
+
+def test_links_open_the_repository_of_the_release() -> None:
+    """Users get help where they got the integration from."""
+    import json
+    import os
+
+    manifest = json.loads(
+        (
+            Path(__file__).parent.parent / "custom_components/meteoswiss/manifest.json"
+        ).read_text()
+    )
+    documentation = manifest["documentation"]
+    assert manifest["issue_tracker"] == f"{documentation}/issues"
+    assert f"[this repository]({documentation}/issues)" in README
+    # In GitHub Actions: the repository that builds is the one released.
+    if repository := os.environ.get("GITHUB_REPOSITORY"):
+        assert documentation == f"https://github.com/{repository}"

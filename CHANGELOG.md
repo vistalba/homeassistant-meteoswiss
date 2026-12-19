@@ -3,6 +3,8 @@
 ## Unreleased
 
 Requires hamsclientfork 0.4.0, with the local forecasts of MeteoSwiss.
+Released from the fork `vistalba/homeassistant-meteoswiss`: add that
+repository in the Marketplace or HACS to get it.
 Existing entries are unchanged and download nothing more until a solar
 forecast or a PV plane is added.
 

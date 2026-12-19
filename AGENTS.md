@@ -13,7 +13,8 @@ with the measurements of up to two real-time stations.  The MeteoSwiss
 services are free; treat them with care.
 
 The data comes from the library
-[hamsclientfork](https://github.com/Rudd-O/hamsclientfork).  Change the
+[hamsclientfork](https://github.com/vistalba/hamsclientfork), a fork of
+[Rudd-O/hamsclientfork](https://github.com/Rudd-O/hamsclientfork).  Change the
 library when the problem is in fetching or parsing MeteoSwiss data, the
 integration when it is in Home Assistant.  The manifest pins the library
 with `==` to a version on PyPI, or, while the library version is not on

@@ -18,7 +18,7 @@ pre-commit install                  # runs ruff and mypy before each commit
 
 To work on the library at the same time, or while the version the
 manifest requires is not on PyPI yet, install your checkout of
-[hamsclientfork](https://github.com/Rudd-O/hamsclientfork) instead:
+[hamsclientfork](https://github.com/vistalba/hamsclientfork) instead:
 `pip install ../hamsclientfork` (`-e` for an editable install; mypy
 finds the types of a non-editable one more reliably).
 

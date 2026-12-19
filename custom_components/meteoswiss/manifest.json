@@ -2,14 +2,14 @@
     "domain": "meteoswiss",
     "name": "MeteoSwiss",
     "codeowners": [
-        "@Rudd-O"
+        "@vistalba"
     ],
     "config_flow": true,
     "dependencies": [],
-    "documentation": "https://github.com/Rudd-O/homeassistant-meteoswiss",
+    "documentation": "https://github.com/vistalba/homeassistant-meteoswiss",
     "integration_type": "service",
     "iot_class": "cloud_polling",
-    "issue_tracker": "https://github.com/Rudd-O/homeassistant-meteoswiss/issues",
+    "issue_tracker": "https://github.com/vistalba/homeassistant-meteoswiss/issues",
     "loggers": [
         "hamsclientfork"
     ],
