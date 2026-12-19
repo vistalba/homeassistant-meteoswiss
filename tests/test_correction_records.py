@@ -1369,6 +1369,14 @@ async def test_dashboard_forecast_is_taken_the_evening_before(
     shown = coordinator.data.total_energy()
     day = [datetime(2026, 12, 5, 23, tzinfo=UTC) + h * HOUR for h in range(24)]
     assert taken.energy == {start: round(shown[start]) for start in day}
+    # From then on the dashboard shows it for tomorrow: no change at midnight.
+    dashboard = await async_get_solar_forecast(hass, entry.entry_id)
+    assert dashboard is not None
+    wh_hours = {datetime.fromisoformat(h): v for h, v in dashboard["wh_hours"].items()}
+    assert {h: v for h, v in wh_hours.items() if h in taken.energy} == taken.energy
+    # The day after tomorrow is still the current forecast.
+    later = datetime(2026, 12, 7, 11, tzinfo=UTC)
+    assert wh_hours[later] == round(coordinator.data.total_energy()[later], 1)
     # Taken once: later updates keep it.
     freezer.move_to("2026-12-05T18:30:00+00:00")
     async_fire_time_changed(hass)

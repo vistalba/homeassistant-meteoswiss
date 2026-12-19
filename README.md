@@ -252,9 +252,10 @@ with.  So today and the days before show how well it matched the
 production; the last forecast of a day would match nearly by itself,
 since it already knows most of the day.  The energy is stored as the
 sensors showed it then, temperature and correction included, and never
-computed again.  Until the forecast of today is taken (with *Dashboard
-forecast taken on* the day itself), and for the days ahead, the
-dashboard shows the current forecast.  *Days in the energy dashboard*
+computed again.  A day shows it from the time it is taken on, so
+tomorrow is fixed from 18:00 on and does not change at midnight.
+Before, and for the days further ahead, the dashboard shows the current
+forecast.  *Days in the energy dashboard*
 sets how many days before today are shown (7 by default, up to 30).
 The forecasts are stored in the records of the correction, so they need
 a weather station; days before they were stored show none.

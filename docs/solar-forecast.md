@@ -129,10 +129,11 @@ it, corrected, in whole Wh, taken by `_record_forecasts` at the set time
 (`dashboard_forecast_day`: the day before or the day itself;
 `dashboard_forecast_time`, HH:MM, default 18:00 of the day before; at
 the first update from then on that date, within 15 minutes; only with
-planes and records).  Nothing is computed again.  Today and the days
-before, up to *Days in the energy dashboard* (`dashboard_days`, 0 to 30,
-default 7), show it; today without it, and the days ahead, show the
-current forecast from local midnight on (FR-3.5.4).  The dashboard
+planes and records).  Nothing is computed again.  Every day that has it
+shows it, from the time it is taken on (tomorrow from 18:00, so nothing
+changes at midnight), back to *Days in the energy dashboard*
+(`dashboard_days`, 0 to 30, default 7) before today; days without it
+show the current forecast from local midnight on (FR-3.5.4).  The dashboard
 shows forecast hours of any period, so it compares past days too.  An
 outdated forecast leaves only the days taken.  It gives nothing for an
 entry without planes, without data, or not loaded.  The test build
