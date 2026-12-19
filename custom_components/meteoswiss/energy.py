@@ -17,11 +17,12 @@ async def async_get_solar_forecast(
     """Return the energy in Wh of all PV planes of an entry, by hour.
 
     A day shows the forecast taken for it at the set time (by default 18:00
-    of the day before), unchanged, as the sensors showed it then: today
-    and the days before, as many as the solar forecast is set to, so the
-    dashboard compares the production with the forecast the day was
-    planned with.  Today without it, and the days ahead, show the current
-    forecast, from local midnight on; an outdated one is left out.
+    of the day before), unchanged, as the sensors showed it then, from
+    that time on: tomorrow already in the evening, then today and the days
+    before, as many as the solar forecast is set to.  So the dashboard
+    compares the production with the forecast the day was planned with,
+    and a day does not change at midnight.  Days without it show the
+    current forecast, from local midnight on; an outdated one is left out.
     """
     entry = hass.config_entries.async_get_entry(config_entry_id)
     if (
@@ -39,7 +40,7 @@ async def async_get_solar_forecast(
     hours: dict[datetime, float] = {}
     taken = set()
     for day, record in solar.history.records.items():
-        if first <= day <= today and record.dashboard is not None:
+        if day >= first and record.dashboard is not None:
             hours |= record.dashboard.energy
             taken.add(day)
     if solar.data.is_current(now):
