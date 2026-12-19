@@ -8,7 +8,12 @@ from typing import Any
 
 import aiohttp
 import voluptuous as vol
-from hamsclientfork import ForecastPoint, MeteoSwissFormatError, StationType
+from hamsclientfork import (
+    ForecastPoint,
+    MeteoSwissFormatError,
+    PollenStation,
+    StationType,
+)
 from hamsclientfork.client import Station
 from hamsclientfork.local_forecast import point_for_postcode, points_by_distance
 from homeassistant import config_entries
@@ -45,6 +50,7 @@ from .const import (
     CONF_MAX_AGE,
     CONF_PEAK_POWER,
     CONF_PERFORMANCE_RATIO,
+    CONF_POLLEN_STATION,
     CONF_POSTCODE,
     CONF_PRECIPITATION_NAME,
     CONF_PRECIPITATION_STATION,
@@ -88,6 +94,7 @@ from .const import (
     POINT_CHOICES,
     POINT_CHOICES_RADIUS_KM,
     STATION_URL,
+    SUBENTRY_POLLEN,
     SUBENTRY_PV_PLANE,
     SUBENTRY_SOLAR,
     USER_AGENT,
@@ -194,10 +201,11 @@ class MeteoSwissFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     def async_get_supported_subentry_types(
         cls, config_entry: config_entries.ConfigEntry
     ) -> dict[str, type[config_entries.ConfigSubentryFlow]]:
-        """Return the solar forecast and the PV planes an entry may have."""
+        """Return the solar forecast, PV planes and pollen an entry may have."""
         return {
             SUBENTRY_SOLAR: SolarForecastSubentryFlow,
             SUBENTRY_PV_PLANE: PVPlaneSubentryFlow,
+            SUBENTRY_POLLEN: PollenSubentryFlow,
         }
 
     @staticmethod
@@ -1171,4 +1179,111 @@ class PVPlaneSubentryFlow(config_entries.ConfigSubentryFlow):
                 "min_performance_ratio": f"{MIN_PERFORMANCE_RATIO:g}",
                 "max_performance_ratio": f"{MAX_PERFORMANCE_RATIO:g}",
             },
+        )
+
+
+def _pollen_station_options(
+    stations: list[PollenStation], home: tuple[float, float]
+) -> list[SelectOptionDict]:
+    """Return the pollen stations, the closest to the home first."""
+
+    def distance(station: PollenStation) -> float:
+        meters = location.distance(
+            home[0], home[1], station["latitude"], station["longitude"]
+        )
+        return meters if meters is not None else math.inf
+
+    return [
+        SelectOptionDict(
+            value=station["code"],
+            label=f"{station['name']} ({station['canton']}), "
+            f"{distance(station) / 1000:.0f} km",
+        )
+        for station in sorted(stations, key=distance)
+    ]
+
+
+class PollenSubentryFlow(config_entries.ConfigSubentryFlow):
+    """Add or change the pollen station of an entry."""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.SubentryFlowResult:
+        entry = self._get_entry()
+        if any(s.subentry_type == SUBENTRY_POLLEN for s in entry.subentries.values()):
+            return self.async_abort(reason="already_configured")
+        return await self._form("user", user_input, None)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.SubentryFlowResult:
+        subentry = self._get_reconfigure_subentry()
+        return await self._form(
+            "reconfigure",
+            user_input,
+            {
+                CONF_NAME: subentry.title,
+                CONF_POLLEN_STATION: subentry.data[CONF_POLLEN_STATION],
+            },
+        )
+
+    async def _form(
+        self,
+        step_id: str,
+        user_input: dict[str, Any] | None,
+        suggested: dict[str, Any] | None,
+    ) -> config_entries.SubentryFlowResult:
+        try:
+            stations = await async_get_downloads(self.hass).pollen_stations()
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            _LOGGER.warning("Cannot download the MeteoSwiss pollen stations: %s", exc)
+            return self.async_abort(reason="cannot_connect")
+        except MeteoSwissFormatError:
+            _LOGGER.exception("Cannot read the MeteoSwiss pollen stations")
+            return self.async_abort(reason="invalid_data")
+        if not stations:
+            return self.async_abort(reason="invalid_data")
+        options = _pollen_station_options(
+            stations, (self.hass.config.latitude, self.hass.config.longitude)
+        )
+        names = {s["code"]: s["name"] for s in stations}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            name = str(user_input[CONF_NAME]).strip()
+            station = str(user_input[CONF_POLLEN_STATION])
+            if not name:
+                errors[CONF_NAME] = "empty_name"
+            if station not in names:
+                errors[CONF_POLLEN_STATION] = "unknown_station"
+            if not errors:
+                data = {CONF_POLLEN_STATION: station}
+                if step_id == "user":
+                    return self.async_create_entry(title=name, data=data)
+                return self.async_update_and_abort(
+                    self._get_entry(),
+                    self._get_reconfigure_subentry(),
+                    title=name,
+                    data=data,
+                )
+            suggested = user_input
+        if suggested is None:
+            closest = options[0]["value"]
+            suggested = {
+                CONF_NAME: f"Pollen {names[closest]}",
+                CONF_POLLEN_STATION: closest,
+            }
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME): TextSelector(),
+                vol.Required(CONF_POLLEN_STATION): SelectSelector(
+                    SelectSelectorConfig(
+                        options=options, mode=SelectSelectorMode.DROPDOWN
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
+            errors=errors,
         )

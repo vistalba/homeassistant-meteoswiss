@@ -38,6 +38,7 @@ from .downloads import async_get_downloads
 from .weather_warnings import ShownWarning, warnings_of
 
 if TYPE_CHECKING:
+    from .pollen_coordinator import PollenCoordinator
     from .solar_coordinator import SolarForecastCoordinator
 
 _LOGGER = logging.getLogger(__package__)
@@ -139,6 +140,8 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[MeteoSwissClientResu
         self._downloads = async_get_downloads(hass)
         # The solar forecast, if the entry has a solar or PV plane subentry.
         self.solar: SolarForecastCoordinator | None = None
+        # The pollen of a station, if the entry has a pollen subentry.
+        self.pollen: PollenCoordinator | None = None
         _LOGGER.debug("Client obtained")
 
         super().__init__(

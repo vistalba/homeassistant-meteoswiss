@@ -82,6 +82,17 @@ async def async_get_config_entry_diagnostics(
     }
     if coordinator.solar is not None:
         diagnostics["solar"] = _solar_diagnostics(coordinator.solar)
+    if (pollen := coordinator.pollen) is not None:
+        diagnostics["pollen"] = {
+            "station": pollen.station,
+            "last_update_success": pollen.last_update_success,
+            "last_exception": repr(pollen.last_exception)
+            if pollen.last_exception
+            else None,
+            "data": None
+            if pollen.data is None
+            else {**pollen.data, "time": pollen.data["time"].isoformat()},
+        }
     return diagnostics
 
 

@@ -36,6 +36,7 @@ from .coordinator import (
     MeteoSwissDataUpdateCoordinator,
 )
 from .entity import current_identifiers
+from .pollen_coordinator import PollenCoordinator, pollen_subentry
 from .solar_coordinator import (
     STORAGE_VERSION,
     SolarForecastCoordinator,
@@ -150,6 +151,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
         coordinator.solar = solar
         entry.async_create_background_task(
             hass, solar.async_refresh(), f"{DOMAIN} first solar forecast"
+        )
+
+    if (subentry := pollen_subentry(entry)) is not None:
+        # Like the solar forecast, the pollen do not delay the setup.
+        pollen = PollenCoordinator(hass, entry, subentry)
+        coordinator.pollen = pollen
+        entry.async_create_background_task(
+            hass, pollen.async_refresh(), f"{DOMAIN} first pollen"
         )
 
     entry.async_on_unload(entry.add_update_listener(update_listener))

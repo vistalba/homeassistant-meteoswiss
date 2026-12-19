@@ -7,6 +7,10 @@ Existing entries are unchanged and download nothing more until a solar
 forecast or a PV plane is added.
 
 ### New
+- Pollen, added to an entry with *Add pollen station*: the pollen of
+  hazel, alder, birch, ash, beech, oak and grasses per m³ of air,
+  measured by the hour at a station of the MeteoSwiss pollen network,
+  the closest one suggested.  Entries without it download nothing more.
 - Warnings of MeteoSwiss for the postal code: the sensors *Warning
   level* (highest level, 0 without warning) and *Warning* (type of the
   most severe one) on the forecast device, with every warning, its

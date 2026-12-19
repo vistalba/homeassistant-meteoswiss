@@ -104,6 +104,9 @@
         },
         "solar_point_without_data": {
             "message": "MeteoSwiss has no forecast for the point {point}"
+        },
+        "pollen_update_failed": {
+            "message": "Error fetching the pollen of the station {station} from MeteoSwiss"
         }
     },
     "entity": {
@@ -215,6 +218,27 @@
                     "flood": "Flood",
                     "unknown": "Unknown"
                 }
+            },
+            "pollen_hazel": {
+                "name": "Hazel"
+            },
+            "pollen_alder": {
+                "name": "Alder"
+            },
+            "pollen_birch": {
+                "name": "Birch"
+            },
+            "pollen_ash": {
+                "name": "Ash"
+            },
+            "pollen_beech": {
+                "name": "Beech"
+            },
+            "pollen_oak": {
+                "name": "Oak"
+            },
+            "pollen_grasses": {
+                "name": "Grasses"
             }
         }
     },
@@ -354,6 +378,40 @@
             },
             "abort": {
                 "too_many_planes": "An entry can have at most {max_planes} PV planes",
+                "reconfigure_successful": "The settings were changed"
+            }
+        },
+        "pollen": {
+            "entry_type": "Pollen station",
+            "initiate_flow": {
+                "user": "Add pollen station"
+            },
+            "step": {
+                "user": {
+                    "title": "Pollen station",
+                    "description": "MeteoSwiss measures the pollen of seven plants by the hour, per m³ of air, and publishes each hour about 40 minutes after its end. The stations are listed by their distance from the home. There is no pollen forecast.",
+                    "data": {
+                        "name": "Name",
+                        "station": "Station"
+                    }
+                },
+                "reconfigure": {
+                    "title": "Change the pollen station",
+                    "description": "MeteoSwiss measures the pollen of seven plants by the hour, per m³ of air, and publishes each hour about 40 minutes after its end. The stations are listed by their distance from the home. There is no pollen forecast.",
+                    "data": {
+                        "name": "Name",
+                        "station": "Station"
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "The name is empty",
+                "unknown_station": "MeteoSwiss has no pollen station with this code"
+            },
+            "abort": {
+                "already_configured": "This entry already has a pollen station",
+                "cannot_connect": "Failed to connect to MeteoSwiss; please try again later",
+                "invalid_data": "MeteoSwiss changed the format of its data, and this version of the integration cannot read it; please look for an update of the integration",
                 "reconfigure_successful": "The settings were changed"
             }
         }

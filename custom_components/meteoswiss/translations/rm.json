@@ -104,6 +104,9 @@
         },
         "solar_point_without_data": {
             "message": "MeteoSvizra n'ha nagina prognosa per il punct {point}"
+        },
+        "pollen_update_failed": {
+            "message": "Errur cun retschaiver il pollen da la staziun {station} da MeteoSvizra"
         }
     },
     "entity": {
@@ -215,6 +218,27 @@
                     "flood": "Auazun",
                     "unknown": "Nunenconuschent"
                 }
+            },
+            "pollen_hazel": {
+                "name": "Avellaner"
+            },
+            "pollen_alder": {
+                "name": "Ogna"
+            },
+            "pollen_birch": {
+                "name": "Badugn"
+            },
+            "pollen_ash": {
+                "name": "Fraissen"
+            },
+            "pollen_beech": {
+                "name": "Fau"
+            },
+            "pollen_oak": {
+                "name": "Ruver"
+            },
+            "pollen_grasses": {
+                "name": "Gramineas"
             }
         }
     },
@@ -355,6 +379,40 @@
             "abort": {
                 "too_many_planes": "Ina endataziun po avair maximalmain {max_planes} surfatschas FV",
                 "reconfigure_successful": "Las configuraziuns èn vegnidas midadas"
+            }
+        },
+        "pollen": {
+            "entry_type": "Staziun da pollen",
+            "initiate_flow": {
+                "user": "Agiuntar ina staziun da pollen"
+            },
+            "step": {
+                "user": {
+                    "title": "Staziun da pollen",
+                    "description": "MeteoSvizra mesira il pollen da set plantas mintga ura, per m³ aria, e publitgescha mintga ura var 40 minutas suenter sia fin. Las staziuns èn ordinadas tenor lur distanza da chasa. I na dat nagina prognosa da pollen.",
+                    "data": {
+                        "name": "Num",
+                        "station": "Staziun"
+                    }
+                },
+                "reconfigure": {
+                    "title": "Midar la staziun da pollen",
+                    "description": "MeteoSvizra mesira il pollen da set plantas mintga ura, per m³ aria, e publitgescha mintga ura var 40 minutas suenter sia fin. Las staziuns èn ordinadas tenor lur distanza da chasa. I na dat nagina prognosa da pollen.",
+                    "data": {
+                        "name": "Num",
+                        "station": "Staziun"
+                    }
+                }
+            },
+            "error": {
+                "empty_name": "Il num è vid",
+                "unknown_station": "MeteoSvizra n'ha nagina staziun da pollen cun quest code"
+            },
+            "abort": {
+                "already_configured": "Questa endataziun ha gia ina staziun da pollen",
+                "cannot_connect": "La connexiun cun MeteoSvizra n'è betg reussida; empruvai pli tard anc ina giada",
+                "invalid_data": "MeteoSvizra ha midà il format da sias datas, e questa versiun da l'integraziun na las po betg leger; tschertgai p.pl. in update da l'integraziun",
+                "reconfigure_successful": "Ils parameters èn vegnids midads"
             }
         }
     },

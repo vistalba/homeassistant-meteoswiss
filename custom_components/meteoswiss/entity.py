@@ -106,12 +106,31 @@ def pv_plane_device(entry_id: str, subentry_id: str, name: str) -> DeviceInfo:
     )
 
 
+def pollen_identifier(entry_id: str, station: str) -> tuple[str, str]:
+    """Return the identifier of the device of a pollen station of an entry."""
+    return (DOMAIN, f"{entry_id}_pollen_{station}")
+
+
+def pollen_device(entry_id: str, station: str, name: str) -> DeviceInfo:
+    """Return the device of a pollen station."""
+    return DeviceInfo(
+        identifiers={pollen_identifier(entry_id, station)},
+        name=name,
+        manufacturer=MANUFACTURER,
+        model="Pollen station",
+        serial_number=station,
+        entry_type=DeviceEntryType.SERVICE,
+        configuration_url=WEBSITE,
+    )
+
+
 def current_identifiers(
     entry_id: str, coordinator: MeteoSwissDataUpdateCoordinator
 ) -> set[tuple[str, str]]:
     """Return the identifiers of the forecast and the configured stations.
 
-    Also those of the solar forecast and the PV planes the entry has.
+    Also those of the solar forecast, the PV planes and the pollen station
+    the entry has.
     Built directly rather than read from DeviceInfo, which Home Assistant
     2026.12 turned from a dict into a dataclass.
     """
@@ -122,6 +141,8 @@ def current_identifiers(
         identifiers.update(
             pv_plane_identifier(entry_id, subentry_id) for subentry_id in solar.planes
         )
+    if (pollen := coordinator.pollen) is not None:
+        identifiers.add(pollen_identifier(entry_id, pollen.station))
     if coordinator.weather_station:
         identifiers.add(station_identifier(entry_id, coordinator, StationType.WEATHER))
     if coordinator.precipitation_station:

@@ -35,6 +35,7 @@ waits until that library version is on PyPI.
 | `energy.py` | forecast production of the energy dashboard |
 | `sensor.py`, `weather.py`, `entity.py` | entities, their devices and identifiers |
 | `weather_warnings.py` | types of the warnings, warnings with their details, language of the texts; pure functions |
+| `pollen_coordinator.py`, `pollen_sensor.py` | pollen of the station of the pollen subentry and their sensors |
 | `diagnostics.py` | diagnostics with the postal code and names redacted |
 | `quality_scale.yaml` | the status of every rule of the integration quality scale |
 | `translations/*.json` | `en.json` is the source; see rule 6 for the languages |
@@ -125,6 +126,11 @@ waits until that library version is on PyPI.
   from users (upstream #57: 1 thunderstorm, 4 slippery roads, 5 frost,
   7 heat, 9 earthquake, 10 forest fire, 11 flood); 6 is unknown.  The
   overview includes warnings that start later.
+- **Pollen** (`ch.meteoschweiz.ogd-pollen`): 15 stations, a small file
+  per station with the hours of the current UTC day (empty just after
+  midnight UTC), each hour published some 40 minutes after its end, UTC
+  at the end of the hour.  Download it only for entries with a pollen
+  subentry.  No pollen forecast in the open data.
 - **Measurements** (`data.geo.admin.ch`, `VQHA80.csv` weather network,
   `VQHA98.csv` precipitation network): one file for all stations, updated
   every ten minutes.  Each row carries the time of the measurement (UTC).

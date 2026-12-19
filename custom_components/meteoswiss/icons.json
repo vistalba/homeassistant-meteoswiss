@@ -110,6 +110,27 @@
           "forest_fire": "mdi:fire-alert",
           "flood": "mdi:home-flood"
         }
+      },
+      "pollen_hazel": {
+        "default": "mdi:tree"
+      },
+      "pollen_alder": {
+        "default": "mdi:tree"
+      },
+      "pollen_birch": {
+        "default": "mdi:tree"
+      },
+      "pollen_ash": {
+        "default": "mdi:tree"
+      },
+      "pollen_beech": {
+        "default": "mdi:tree"
+      },
+      "pollen_oak": {
+        "default": "mdi:tree"
+      },
+      "pollen_grasses": {
+        "default": "mdi:grass"
       }
     }
   }

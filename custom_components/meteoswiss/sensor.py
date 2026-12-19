@@ -53,6 +53,7 @@ from .const import DOMAIN
 from .coordinator import MeteoSwissConfigEntry, MeteoSwissDataUpdateCoordinator
 from .downloads import async_get_downloads
 from .entity import MeteoSwissEntity, forecast_device, station_device
+from .pollen_sensor import async_add_pollen_entities
 from .solar_sensor import async_add_solar_entities
 from .weather_warnings import NO_WARNING, WARNING_STATES, most_severe
 
@@ -184,7 +185,7 @@ async def async_setup_entry(
     entry: MeteoSwissConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the sensors of the stations, the solar forecast and PV planes."""
+    """Set up the sensors of the stations, solar forecast, PV planes, pollen."""
     coordinator = entry.runtime_data
     async_add_entities(
         [
@@ -194,6 +195,8 @@ async def async_setup_entry(
     )
     if coordinator.solar is not None:
         async_add_solar_entities(hass, entry, coordinator.solar, async_add_entities)
+    if coordinator.pollen is not None:
+        async_add_pollen_entities(entry, coordinator.pollen, async_add_entities)
     for station_type, station in (
         (StationType.WEATHER, coordinator.weather_station),
         (StationType.PRECIPITATION, coordinator.precipitation_station),
