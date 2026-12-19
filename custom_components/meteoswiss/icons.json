@@ -131,6 +131,18 @@
       },
       "pollen_grasses": {
         "default": "mdi:grass"
+      },
+      "dashboard_forecast_bias_7_days": {
+        "default": "mdi:plus-minus-variant"
+      },
+      "dashboard_forecast_bias_30_days": {
+        "default": "mdi:plus-minus-variant"
+      },
+      "dashboard_forecast_error_7_days": {
+        "default": "mdi:target"
+      },
+      "dashboard_forecast_error_30_days": {
+        "default": "mdi:target"
       }
     }
   }

@@ -479,6 +479,18 @@ diagnostic sensors show how it does:
   of every sunny hour; corrected (state) and uncorrected
   (`uncorrected_error`), and `corrected_forecast_reached`.  It includes
   the errors of the weather forecast and of your system.
+* *Dashboard forecast bias* and *Dashboard forecast error*, of the last
+  7 and of the last 30 days (with a sensor of the produced energy and a
+  PV plane): the forecast the energy dashboard showed for each day, as
+  it was taken (see *Dashboard forecast taken at*), against the energy
+  produced that day.  The bias is the sum of the forecasts minus the
+  production, in percent of the production: above 0 the forecast was too
+  high.  The error is the sum of the daily differences, without sign, in
+  percent of the production.  Days without the production of every
+  sunny hour, without a dashboard forecast, and days of snow on the
+  modules are left out.  Attributes: `days`, `forecast_energy` and
+  `produced_energy` (kWh).  They keep long-term statistics, so their
+  history shows whether the forecast gets better.
 
 The downloaded diagnostics of the entry contain all records and the
 factors, for you to check and for bug reports.  They contain the
@@ -496,11 +508,13 @@ weather forecast, not of your system.
 
 | Device | Sensors |
 |---|---|
-| Solar forecast | global radiation (W/m², the hour in progress, with the hours ahead in the attribute `forecast`), irradiation today and tomorrow (kWh/m²), forecast run (diagnostic: when MeteoSwiss computed the forecast and for which point), diffuse radiation and sunshine duration (disabled by default); with a weather station, forecast correction today and tomorrow, recorded days and forecast error (diagnostic, beta), and with a sensor of the produced energy the plant factor and the energy forecast error (diagnostic, beta); with PV planes, the energy of all planes as below |
+| Solar forecast | global radiation (W/m², the hour in progress, with the hours ahead in the attribute `forecast`), irradiation today and tomorrow (kWh/m²), forecast run (diagnostic: when MeteoSwiss computed the forecast and for which point), diffuse radiation and sunshine duration (disabled by default); with a weather station, forecast correction today and tomorrow, recorded days and forecast error (diagnostic, beta), and with a sensor of the produced energy the plant factor, the energy forecast error and the bias and error of the dashboard forecast of 7 and 30 days (diagnostic, beta); with PV planes, the energy of all planes as below |
 | PV plane | energy production today, tomorrow and remaining today (kWh), this hour (Wh, with the hours ahead in the attribute `forecast`) and next hour (Wh) |
 
 Forecasts are not measurements: these sensors keep no long-term
 statistics, and the attribute `forecast` is not recorded in the history.
+Only the bias and error of the dashboard forecast, which compare past
+days with the production, keep them.
 
 ## Configuration reference
 

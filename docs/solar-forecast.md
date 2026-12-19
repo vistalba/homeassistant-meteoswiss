@@ -143,7 +143,7 @@ and raises a repair issue (FR-3.1.1, FR-3.1.2).
 
 | Device | Sensors | Notes |
 |---|---|---|
-| Solar forecast | global radiation, diffuse radiation, sunshine duration, irradiation today and tomorrow, forecast run; with planes the energy sensors of all planes; with a weather station forecast correction today and tomorrow, recorded days, forecast error; with a sensor of the production plant factor and energy forecast error | diffuse radiation and sunshine disabled by default; forecast run and the sensors of the correction are diagnostic |
+| Solar forecast | global radiation, diffuse radiation, sunshine duration, irradiation today and tomorrow, forecast run; with planes the energy sensors of all planes; with a weather station forecast correction today and tomorrow, recorded days, forecast error; with a sensor of the production plant factor, energy forecast error, and bias and error of the dashboard forecast of 7 and 30 days | diffuse radiation and sunshine disabled by default; forecast run and the sensors of the correction are diagnostic |
 | PV plane | energy production today, tomorrow, remaining today, this hour, next hour | |
 
 * *Remaining today* counts from the start of the hour in progress.

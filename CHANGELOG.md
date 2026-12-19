@@ -54,7 +54,10 @@ forecast or a PV plane is added.
   factor (diagnostic, beta) compares the production of the last 30 days
   with the energy the planes should give with the radiation measured at
   the weather station; the energy forecast error compares the energy of
-  the morning forecasts with the production.
+  the morning forecasts with the production.  The bias and the error of the
+  dashboard forecast of the last 7 and 30 days (diagnostic) compare the
+  forecast the energy dashboard showed for each day with the production,
+  leaving out days of snow on the modules.
 - With a sensor of the production, the correction learns from it: the
   energy produced against the energy forecast, per weather class and
   lead, instead of the radiation measured at the weather station.  Days

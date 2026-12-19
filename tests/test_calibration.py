@@ -12,8 +12,10 @@ from custom_components.meteoswiss.calibration import (
     MIN_EXPECTED,
     SNOW_CLEAR_SHARE,
     SNOW_MAX_DAYS,
+    DashboardAccuracy,
     Plant,
     PlantComparison,
+    dashboard_accuracy,
     day_factor,
     energy_error,
     expected_energy,
@@ -30,6 +32,7 @@ from custom_components.meteoswiss.correction import (
     MORNING,
     PRODUCTION,
     STATION,
+    DashboardForecast,
     DayForecast,
     DayRecord,
     RunRecord,
@@ -443,3 +446,79 @@ def test_snow_days_learn_from_the_station() -> None:
     (sample,) = learning_samples([record], ZURICH, PLANT)
     assert sample.source == PRODUCTION
     assert sample.ratio == 0.0
+
+
+def accuracy_record(
+    day: date, forecast: float, produced: float | None, hours: int = 4
+) -> DayRecord:
+    """A day with the dashboard forecast and the production split over hours."""
+    starts = [
+        datetime(day.year, day.month, day.day, 9 + h, tzinfo=UTC) for h in range(hours)
+    ]
+    taken = datetime.combine(day - timedelta(days=1), datetime.min.time(), UTC)
+    return DayRecord(
+        day,
+        "GRE",
+        sunny=set(starts),
+        production={} if produced is None else dict.fromkeys(starts, produced / hours),
+        dashboard=DashboardForecast(
+            taken, taken, dict.fromkeys(starts, forecast / hours)
+        ),
+    )
+
+
+def test_dashboard_accuracy() -> None:
+    records = [
+        # Too high by 2 kWh, then too low by 1 kWh.
+        accuracy_record(TODAY - timedelta(days=1), 12000.0, 10000.0),
+        accuracy_record(TODAY - timedelta(days=2), 9000.0, 10000.0),
+    ]
+    accuracy = dashboard_accuracy(records, TODAY, 7, set())
+    assert accuracy == DashboardAccuracy(
+        days=2, forecast=21000.0, produced=20000.0, bias=5.0, error=15.0
+    )
+
+
+def test_dashboard_accuracy_leaves_out_what_is_not_known() -> None:
+    day = TODAY - timedelta(days=1)
+    complete = accuracy_record(day, 12000.0, 10000.0)
+    # Today is not over; the day 7 days ago is out of the window.
+    today = accuracy_record(TODAY, 1.0, 5000.0)
+    old = accuracy_record(TODAY - timedelta(days=8), 1.0, 5000.0)
+    in_window = accuracy_record(TODAY - timedelta(days=7), 10000.0, 10000.0)
+    # A day without its production, one missing an hour of sun, one
+    # without dashboard forecast and one with snow.
+    no_production = accuracy_record(TODAY - timedelta(days=2), 1.0, None)
+    missing_hour = accuracy_record(TODAY - timedelta(days=3), 1.0, 5000.0)
+    missing_hour.production.popitem()
+    no_dashboard = accuracy_record(TODAY - timedelta(days=4), 1.0, 5000.0)
+    no_dashboard.dashboard = None
+    snow = accuracy_record(TODAY - timedelta(days=5), 8000.0, 0.0)
+    records = [
+        complete,
+        today,
+        old,
+        in_window,
+        no_production,
+        missing_hour,
+        no_dashboard,
+        snow,
+    ]
+    accuracy = dashboard_accuracy(records, TODAY, 7, {snow.day})
+    assert accuracy.days == 2
+    assert accuracy.bias == 10.0
+    assert accuracy.error == 10.0
+    # Over 30 days the old day counts too.
+    assert dashboard_accuracy(records, TODAY, 30, {snow.day}).days == 3
+
+
+def test_no_dashboard_accuracy_without_production() -> None:
+    assert dashboard_accuracy([], TODAY, 7, set()) == DashboardAccuracy(
+        0, 0.0, 0.0, None, None
+    )
+    # Nothing produced, without snow: no percentage of nothing.
+    dark = accuracy_record(TODAY - timedelta(days=1), 500.0, 0.0)
+    accuracy = dashboard_accuracy([dark], TODAY, 7, set())
+    assert accuracy.days == 1
+    assert accuracy.bias is None
+    assert accuracy.error is None

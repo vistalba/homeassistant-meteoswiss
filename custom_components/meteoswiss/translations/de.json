@@ -239,6 +239,18 @@
             },
             "pollen_grasses": {
                 "name": "Gräser"
+            },
+            "dashboard_forecast_bias_7_days": {
+                "name": "Abweichung Dashboard-Prognose 7 Tage"
+            },
+            "dashboard_forecast_bias_30_days": {
+                "name": "Abweichung Dashboard-Prognose 30 Tage"
+            },
+            "dashboard_forecast_error_7_days": {
+                "name": "Fehler Dashboard-Prognose 7 Tage"
+            },
+            "dashboard_forecast_error_30_days": {
+                "name": "Fehler Dashboard-Prognose 30 Tage"
             }
         }
     },

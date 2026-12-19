@@ -239,6 +239,18 @@
             },
             "pollen_grasses": {
                 "name": "Graminacee"
+            },
+            "dashboard_forecast_bias_7_days": {
+                "name": "Scostamento della previsione del dashboard 7 giorni"
+            },
+            "dashboard_forecast_bias_30_days": {
+                "name": "Scostamento della previsione del dashboard 30 giorni"
+            },
+            "dashboard_forecast_error_7_days": {
+                "name": "Errore della previsione del dashboard 7 giorni"
+            },
+            "dashboard_forecast_error_30_days": {
+                "name": "Errore della previsione del dashboard 30 giorni"
             }
         }
     },
