@@ -225,3 +225,12 @@ def test_values_of_the_forecast_correction() -> None:
         if name == correction.DEFAULT_CORRECTION:
             label += " (default)"
         assert f"| {quantile * 100:g} %" in _row(label)
+
+
+def test_changelog_names_the_installed_library() -> None:
+    """The library the manifest installs is the one the changelog requires."""
+    from hamsclientfork import __version__
+
+    changelog = (Path(__file__).parent.parent / "CHANGELOG.md").read_text()
+    newest = changelog.split("\n## ")[1]
+    assert f"Requires hamsclientfork {__version__}," in newest

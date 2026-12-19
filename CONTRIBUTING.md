@@ -12,7 +12,7 @@ Python 3.14, as Home Assistant uses:
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements_test.txt mypy ruff pre-commit
-pip install hamsclientfork==0.4.0   # the requirement of manifest.json
+pip install "$(python -c "import json; print(json.load(open('custom_components/meteoswiss/manifest.json'))['requirements'][0])")"
 pre-commit install                  # runs ruff and mypy before each commit
 ```
 
@@ -81,8 +81,8 @@ To test a change in a real Home Assistant before it is merged:
    and install the version.  On older versions use HACS with *Show beta
    versions*.
 
-Never merge a test build: its requirement points to a commit, not to a
-release on PyPI.
+Never merge a test build: its version is a pre-release, and its
+requirement may point to a library commit that is not released.
 
 ## Pull requests
 
@@ -95,4 +95,6 @@ and which commits are new.
 Set `version` in `manifest.json`, move the changes in CHANGELOG.md under
 that version, and publish a GitHub release with the tag `vX.Y.Z`.  A
 version that needs a new hamsclientfork is released after that library
-version is on PyPI.
+version: pinned with `==` when it is on PyPI, else with the archive of
+the library's release commit, as for a test build.  That commit has to
+stay on the library's main branch (merge, do not squash or rebase).

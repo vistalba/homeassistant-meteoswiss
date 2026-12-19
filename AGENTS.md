@@ -16,8 +16,10 @@ The data comes from the library
 [hamsclientfork](https://github.com/Rudd-O/hamsclientfork).  Change the
 library when the problem is in fetching or parsing MeteoSwiss data, the
 integration when it is in Home Assistant.  The manifest pins the library
-with `==`; a release of the integration that needs new library code
-waits until that library version is on PyPI.
+with `==` to a version on PyPI, or, while the library version is not on
+PyPI, to the archive of its release commit (a full commit ID, never a
+branch or tag); a release of the integration that needs new library
+code waits until that library version is released.
 
 | File | Role |
 |---|---|

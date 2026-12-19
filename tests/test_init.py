@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -176,6 +177,12 @@ def test_requirements_are_pinned() -> None:
         ).read_text()
     )
     for requirement in map(Requirement, manifest["requirements"]):
+        if requirement.url:  # not on PyPI: the archive of a fixed commit
+            assert re.fullmatch(
+                r"https://github\.com/[\w.-]+/[\w.-]+/archive/[0-9a-f]{40}\.zip",
+                requirement.url,
+            ), requirement
+            continue
         (specifier,) = requirement.specifier
         assert specifier.operator == "==", requirement
 
