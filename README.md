@@ -810,14 +810,39 @@ logger:
 
 * Version 1.7.0 is released from the fork
   `vistalba/homeassistant-meteoswiss`; the repository of Rudd-O stays at
-  1.4.0.  To switch, keep your entries in *Devices & services*: remove
-  `Rudd-O/homeassistant-meteoswiss` from the Marketplace (or HACS), add
-  `vistalba/homeassistant-meteoswiss` as described under
-  [Installation](#installation), install it and restart Home Assistant.
-  Entity IDs, unique IDs and history stay; Home Assistant installs the
-  library hamsclientfork 0.4.0 from GitHub, as it is not on PyPI.
-  Solar forecast, PV planes, warnings and pollen are new; existing
-  entries download nothing more until you add them.
+  1.4.0.  The Marketplace does not uninstall an integration that is
+  still set up, nor install a second repository of the same integration,
+  so the entries have to be deleted and added again.  Entity IDs come
+  from the postal code, the stations and the names you give them: added
+  again with the same ones, the entities get their old entity IDs back,
+  and their history and long-term statistics continue.
+
+  1. Make a backup (*Settings → System → Backups*).
+  2. For each MeteoSwiss entry, write down the postal code, the forecast
+     name, the weather station and its name, the precipitation station
+     and its name, and under *Configure* the update interval and the
+     maximum age.  Also note entity IDs you changed, and the areas,
+     names and icons you gave entities.
+  3. *Settings → Devices & services → MeteoSwiss*: delete each entry.
+     History and statistics stay in the database.
+  4. *Settings → Marketplace*: open `Rudd-O/homeassistant-meteoswiss`,
+     select *Uninstall*, then remove the repository from the list.
+     Restart Home Assistant.
+  5. Add `vistalba/homeassistant-meteoswiss` and install it as described
+     under [Installation](#installation), then restart.  Home Assistant
+     installs the library hamsclientfork 0.4.0 from GitHub, as it is not
+     on PyPI.
+  6. Add each entry again with exactly the same postal code, stations
+     and names, then set *Configure* as before.
+  7. Rename the entity IDs you had changed back to yours; their history
+     continues.  New entries disable the sensors a precipitation station
+     does not measure: enable the ones you used.  Give entities their
+     areas, names and icons again.
+
+  With HACS (Home Assistant 2026.7 to 2026.10) the steps are the same:
+  remove the repository of Rudd-O in HACS, add the fork as a custom
+  repository.  Solar forecast, PV planes, warnings and pollen are new;
+  the entries download nothing more until you add them.
 
 * Version 1.5.0 groups the entities into devices (the forecast and each
   station) and translates their names, for instance "Grenchen
