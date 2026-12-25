@@ -214,5 +214,6 @@ code waits until that library version is released.
 - [Marketplace documentation](https://contributors.home-assistant.io/marketplace/)
   (repository structure, releases, validation)
 - The `ha-integration-dev` skill of
-  [aurora-smart-home](https://github.com/tonylofgren/aurora-smart-home)
-  as a checklist; the rules of this file take precedence.
+  [vistalba/aurora-smart-home](https://github.com/vistalba/aurora-smart-home),
+  a fork of tonylofgren/aurora-smart-home, as a checklist; the rules of
+  this file take precedence.
