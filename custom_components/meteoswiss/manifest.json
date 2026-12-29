@@ -13,7 +13,7 @@
     "loggers": [
         "hamsclientfork"
     ],
-    "quality_scale": "silver",
+    "quality_scale": "custom",
     "requirements": [
         "hamsclientfork==0.3.0"
     ],

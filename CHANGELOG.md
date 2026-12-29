@@ -29,6 +29,10 @@ history.  Requires hamsclientfork 0.3.0, which Home Assistant installs.
 - Repair issues point to *Reconfigure* and disappear once repaired.
 - The integration uses the asyncio client of hamsclientfork with Home
   Assistant's web session instead of blocking calls.
+- The manifest gives the quality scale as `custom`, as Home Assistant
+  shows it for every custom integration, instead of claiming a tier:
+  only core integrations are rated.  `quality_scale.yaml` lists every
+  rule; all up to platinum are done or exempt with a reason.
 
 ### Fixed
 - Weather cards showed the forecast of the first update until the entry
