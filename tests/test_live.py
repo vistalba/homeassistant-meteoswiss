@@ -20,7 +20,7 @@ from homeassistant.components.weather import (
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component import plugins
+from pytest_homeassistant import plugins
 
 from custom_components.meteoswiss.const import DOMAIN
 

@@ -68,3 +68,23 @@ def test_marketplace_link_opens_this_repository() -> None:
     )
     assert link in README
     assert f"`{owner}/{repository}`" in README
+
+
+def test_tests_use_the_test_package_of_home_assistant() -> None:
+    """Install the test package Home Assistant releases with each version.
+
+    pytest-homeassistant replaced pytest-homeassistant-custom-component in
+    Home Assistant 2026.11; both supply the same fixtures and must not be
+    installed together.  It no longer brings pytest-cov, which CI needs,
+    and Home Assistant has to alias httpx before the respx plugin loads.
+    """
+    root = Path(__file__).parent.parent
+    requirements = (root / "requirements_test.txt").read_text().split()
+    assert "pytest-homeassistant" in requirements
+    assert "pytest-cov" in requirements
+    assert "pytest-homeassistant-custom-component" not in requirements
+    assert '"-p no:respx"' in (root / "pyproject.toml").read_text()
+    assert "pytest-homeassistant]" in README
+    old = "pytest_homeassistant" + "_custom_component"
+    for path in (root / "tests").glob("*.py"):
+        assert old not in path.read_text(), path

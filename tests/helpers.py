@@ -6,8 +6,15 @@ import json
 from pathlib import Path
 from typing import Any
 
-from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import category_registry as cr
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import floor_registry as fr
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import label_registry as lr
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.meteoswiss.const import DOMAIN
 
@@ -43,3 +50,21 @@ async def setup_entry(
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+async def load_recorded_registries(hass: HomeAssistant) -> None:
+    """Load the registries from the test storage, as Home Assistant starts.
+
+    The ``hass`` fixture of pytest-homeassistant starts with empty
+    registries that do not read the storage, and Home Assistant 2026.12
+    refuses to load one a second time; tests of a recorded installation
+    start without registries and load them here.
+    """
+    # As the fixture does: set up while not running, so the cleanup of the
+    # device registry waits for the start and is cancelled at the stop.
+    state = hass.state
+    hass.set_state(CoreState.not_running)
+    dr.async_setup(hass)
+    for registry in (ar, cr, dr, er, fr, ir, lr):
+        await registry.async_load(hass)
+    hass.set_state(state)

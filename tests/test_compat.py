@@ -20,11 +20,12 @@ from homeassistant.util.unit_system import (
     US_CUSTOMARY_SYSTEM,
     UnitSystem,
 )
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.meteoswiss.const import DOMAIN
 
 from .conftest import FIXTURES, RECORDED_AT, SOLOTHURN_ENTRY_DATA, MeteoSwissAPI
+from .helpers import load_recorded_registries
 
 ENTRY_ID = "01KTESTENTRY"
 
@@ -154,6 +155,7 @@ async def test_existing_entity_ids_survive_reload(
     assert hass.states.get("sensor.grenchen_temperature") is None
 
 
+@pytest.mark.parametrize("load_registries", [False])
 @pytest.mark.parametrize(
     ("units", "release"),
     [
@@ -179,9 +181,7 @@ async def test_upgrade_keeps_entities_units_and_states(
     freezer.move_to(RECORDED_AT)  # type: ignore[attr-defined]
     recorded = json.loads((FIXTURES / release).read_text())
     hass_storage["core.entity_registry"] = recorded["entity_registry"]
-    # Replace the empty registry of the test instance with the recorded one.
-    del hass.data[er.DATA_REGISTRY]
-    await er.async_load(hass)
+    await load_recorded_registries(hass)
     hass.config.units = units
     entry = MockConfigEntry(
         domain=DOMAIN,

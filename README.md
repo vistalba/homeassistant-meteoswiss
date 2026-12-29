@@ -450,8 +450,10 @@ Marketplace (or HACS), and installing the integration from it.
 ## Development
 
 The tests use
-[pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component)
-and answers of the MeteoSwiss services recorded in `tests/fixtures`, so
+[pytest-homeassistant](https://pypi.org/project/pytest-homeassistant/),
+the test package Home Assistant releases with each version since
+2026.11 (it replaced `pytest-homeassistant-custom-component`; do not
+install both), and answers of the MeteoSwiss services recorded in `tests/fixtures`, so
 they run offline.  With Python 3.14:
 
 ```bash
