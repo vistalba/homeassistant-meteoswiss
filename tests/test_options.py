@@ -8,7 +8,7 @@ from datetime import timedelta
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 from .conftest import FORECAST_RE, RECORDED_AT, SOLOTHURN_ENTRY_DATA, MeteoSwissAPI
 from .helpers import TRANSLATIONS, setup_entry

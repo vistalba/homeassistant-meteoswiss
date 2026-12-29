@@ -200,9 +200,15 @@ code waits until that library version is released.
   the real services for five places.  Run it after changes to downloads
   or parsing.
 - `ruff check .`, `ruff format --check .` and `mypy` (strict) must pass.
-- `pytest-homeassistant-custom-component` may lag behind the newest Home
-  Assistant.  Then check changes that depend on the Home Assistant version
-  directly against the newest release, as described in CONTRIBUTING.md.
+- The tests use `pytest-homeassistant`, the test package of Home
+  Assistant (since 2026.11; it replaced
+  `pytest-homeassistant-custom-component`).  It is released with each
+  Home Assistant version and pins it; import its helpers from
+  `pytest_homeassistant`.  It needs `-p no:respx` (`pyproject.toml`), and
+  its `hass` fixture loads the registries without reading `hass_storage`:
+  a test of a recorded installation starts with `load_registries` False
+  and loads them itself (`tests/test_compat.py`).  Check other Home
+  Assistant versions as described in CONTRIBUTING.md.
 - Before a pull request, test a build in a real Home Assistant
   (CONTRIBUTING.md, "Test builds").
 

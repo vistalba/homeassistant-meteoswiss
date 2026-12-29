@@ -20,7 +20,7 @@ from homeassistant.components.weather import (
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component import plugins
+from pytest_homeassistant import plugins
 
 from custom_components.meteoswiss.const import DOMAIN
 
@@ -122,7 +122,7 @@ SOLAR_PLACES = {
 async def test_solar_forecast(hass: HomeAssistant, place: str) -> None:
     """The flows and the forecast of the postal code point, two days ahead."""
     from homeassistant.config_entries import ConfigSubentryData
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.meteoswiss.energy import async_get_solar_forecast
 

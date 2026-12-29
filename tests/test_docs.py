@@ -285,3 +285,25 @@ def test_upgrade_notes_name_the_version_and_repository() -> None:
     notes = README.split("## Upgrade notes")[1].split("\n## ")[0]
     assert f"Version {manifest['version']} is released" in notes
     assert f"`{repository}`" in notes
+
+
+def test_tests_use_the_test_package_of_home_assistant() -> None:
+    """Install the test package Home Assistant releases with each version.
+
+    pytest-homeassistant replaced pytest-homeassistant-custom-component in
+    Home Assistant 2026.11; both supply the same fixtures and must not be
+    installed together.  It no longer brings pytest-cov, which CI needs,
+    and Home Assistant has to alias httpx before the respx plugin loads.
+    """
+    root = Path(__file__).parent.parent
+    requirements = (root / "requirements_test.txt").read_text().split()
+    assert "pytest-homeassistant" in requirements
+    assert "pytest-cov" in requirements
+    assert "pytest-homeassistant-custom-component" not in requirements
+    assert '"-p no:respx"' in (root / "pyproject.toml").read_text()
+    for name in ("AGENTS.md", "CONTRIBUTING.md"):
+        text = (root / name).read_text()
+        assert "pytest-homeassistant" in text, name
+    old = "pytest_homeassistant" + "_custom_component"
+    for path in (root / "tests").glob("*.py"):
+        assert old not in path.read_text(), path

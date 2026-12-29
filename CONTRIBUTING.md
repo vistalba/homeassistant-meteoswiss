@@ -7,7 +7,12 @@ know about the MeteoSwiss services.  This file explains how to work.
 
 ## Set up
 
-Python 3.14, as Home Assistant uses:
+Python 3.14, as Home Assistant uses.  The tests use
+[pytest-homeassistant](https://pypi.org/project/pytest-homeassistant/),
+the test package of Home Assistant itself (released with each Home
+Assistant version since 2026.11, before that
+`pytest-homeassistant-custom-component`); it installs the newest Home
+Assistant:
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
@@ -52,15 +57,16 @@ pytest -m live --live tests/test_live.py
    and Romansh preferred; see AGENTS.md), README, CHANGELOG.md and
    `quality_scale.yaml` in the same change where they are affected.
 
-## Check against the newest Home Assistant
+## Check against another Home Assistant version
 
-`pytest-homeassistant-custom-component` supports a Home Assistant release
-some time after it is published.  Until then, check code that depends on
-the Home Assistant version against the newest release directly: install
-it into a separate virtual environment and run a small script that
-imports the integration and exercises the changed code; Home Assistant
-logs uses of deprecated APIs as "Detected code that ...".  Test builds in
-a real installation (below) cover the rest.
+pytest-homeassistant is released with Home Assistant and pins it, so the
+tests run against the newest release.  To check a release candidate or
+an older supported version, install `pytest-homeassistant==VERSION` into
+a separate virtual environment (it exists from 2026.11 on) and run the
+tests there; for older versions run a small script that imports the
+integration and exercises the changed code.  Home Assistant logs uses of
+deprecated APIs as "Detected code that ...".  Test builds in a real
+installation (below) cover the rest.
 
 ## Test builds
 
