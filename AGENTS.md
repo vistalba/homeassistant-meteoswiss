@@ -58,7 +58,9 @@ code waits until that library version is released.
    changed from a dict to a dataclass in 2026.12).
 3. **One change per commit**, with a message that says what was wrong
    and why the change is right.  Every bug fix and feature comes with a
-   test that fails without it; run that check before committing.
+   test that fails without it; run that check before committing.  No
+   attribution to AI tools in commits and pull requests: no
+   `Co-Authored-By` or session trailers, no "Generated with" lines.
 4. **Tests are quality assurance, not an obstacle.**  When a test fails,
    first find out whether the code or the test is wrong.  Change a test's
    expectation only when the expected behaviour changed on purpose, and
