@@ -13,14 +13,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from homeassistant.core import CoreState, HomeAssistant
-from homeassistant.helpers import area_registry as ar
-from homeassistant.helpers import category_registry as cr
-from homeassistant.helpers import device_registry as dr
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import floor_registry as fr
-from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers import label_registry as lr
 from homeassistant.util.unit_system import (
     METRIC_SYSTEM,
     US_CUSTOMARY_SYSTEM,
@@ -31,6 +25,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.meteoswiss.const import DOMAIN
 
 from .conftest import FIXTURES, RECORDED_AT, SOLOTHURN_ENTRY_DATA, MeteoSwissAPI
+from .helpers import load_recorded_registries
 
 ENTRY_ID = "01KTESTENTRY"
 
@@ -160,24 +155,6 @@ async def test_existing_entity_ids_survive_reload(
     assert hass.states.get("sensor.grenchen_temperature") is None
 
 
-async def _load_registries(hass: HomeAssistant) -> None:
-    """Load the registries from the test storage, as Home Assistant starts.
-
-    The ``hass`` fixture of pytest-homeassistant starts with empty
-    registries that do not read the storage, and Home Assistant 2026.12
-    refuses to load one a second time; tests of a recorded installation
-    start without registries and load them here.
-    """
-    # As the fixture does: set up while not running, so the cleanup of the
-    # device registry waits for the start and is cancelled at the stop.
-    state = hass.state
-    hass.set_state(CoreState.not_running)
-    dr.async_setup(hass)
-    for registry in (ar, cr, dr, er, fr, ir, lr):
-        await registry.async_load(hass)
-    hass.set_state(state)
-
-
 @pytest.mark.parametrize("load_registries", [False])
 @pytest.mark.parametrize(
     ("units", "release"),
@@ -204,7 +181,7 @@ async def test_upgrade_keeps_entities_units_and_states(
     freezer.move_to(RECORDED_AT)  # type: ignore[attr-defined]
     recorded = json.loads((FIXTURES / release).read_text())
     hass_storage["core.entity_registry"] = recorded["entity_registry"]
-    await _load_registries(hass)
+    await load_recorded_registries(hass)
     hass.config.units = units
     entry = MockConfigEntry(
         domain=DOMAIN,

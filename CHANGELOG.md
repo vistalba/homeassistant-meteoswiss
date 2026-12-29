@@ -3,8 +3,10 @@
 ## 1.7.0 (2026-12-19)
 
 Requires hamsclientfork 0.4.0, with the local forecasts of MeteoSwiss.
-Released from the fork `vistalba/homeassistant-meteoswiss`: add that
-repository in the Marketplace or HACS to get it.
+Released from the fork `vistalba/homeassistant-meteoswiss`.  To switch
+from the repository of Rudd-O, delete the entries and add them again
+with the same postal code, stations and names, which keeps entity IDs
+and history; the README's *Upgrade notes* have the steps.
 Existing entries are unchanged and download nothing more until a solar
 forecast or a PV plane is added.
 
