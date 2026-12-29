@@ -97,8 +97,11 @@ code waits until that library version is released.
    download extra data only when it is shown.
 8. **Quality scale.**  `quality_scale.yaml` lists every rule; a rule that
    is `todo` or `exempt` needs a comment with the reason
-   (`tests/test_quality_scale.py`).  Keep it true when you change things;
-   the manifest names the highest tier with no rule `todo`.
+   (`tests/test_quality_scale.py`).  Keep it true when you change things.
+   The manifest says `custom`: Home Assistant shows every custom
+   integration as `custom` whatever its manifest says, and only rates
+   core integrations; the tier the rules reach is in
+   `quality_scale.yaml` and in the README.
 9. **Documentation follows the code** in the same change: README
    (settings, defaults and limits, which `tests/test_docs.py` compares
    with the code), CHANGELOG.md, and this file when a rule or a piece of

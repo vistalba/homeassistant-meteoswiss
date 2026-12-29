@@ -59,10 +59,8 @@ def test_statuses_are_valid() -> None:
             assert value == "done", f"{rule}: give a reason why it is not done"
 
 
-def test_manifest_names_the_tier_reached() -> None:
-    """The manifest claims the highest tier whose rules are all done or exempt."""
-    import json
-
+def _tier_reached() -> str | None:
+    """Return the highest tier whose rules are all done or exempt."""
     rules = _rules()
     reached = None
     for tier, names in RULES.items():
@@ -73,7 +71,26 @@ def test_manifest_names_the_tier_reached() -> None:
         if any(status == "todo" for status in statuses):
             break
         reached = tier
+    return reached
+
+
+def test_manifest_says_custom() -> None:
+    """A custom integration claims no tier; only core integrations are rated.
+
+    Home Assistant reports every custom integration as ``custom``,
+    whatever its manifest says, and hassfest accepts the value.
+    """
+    import json
+
     manifest = json.loads(
         (QUALITY_SCALE.parent / "manifest.json").read_text(encoding="utf-8")
     )
-    assert manifest["quality_scale"] == reached
+    assert manifest["quality_scale"] == "custom"
+
+
+def test_readme_names_the_tier_reached() -> None:
+    """The README names the tier the rules of quality_scale.yaml reach."""
+    readme = (QUALITY_SCALE.parents[2] / "README.md").read_text()
+    reached = _tier_reached()
+    assert reached is not None
+    assert f"{reached} tier" in readme

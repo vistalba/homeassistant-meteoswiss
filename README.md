@@ -941,6 +941,13 @@ The tests run offline against recorded answers of MeteoSwiss
 (`pytest`), and against the real services with
 `pytest -m live --live tests/test_live.py`.
 
+The integration follows the rules of the
+[integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
+up to the platinum tier: `quality_scale.yaml` lists each rule with its
+status, and the reason where a rule does not apply.  Only core
+integrations are rated, so the manifest says `custom`, as Home
+Assistant shows it for every custom integration.
+
 Changes are listed in [CHANGELOG.md](CHANGELOG.md).  To release, set
 `version` in `custom_components/meteoswiss/manifest.json`, add the
 changes to the changelog and publish a GitHub release with the tag

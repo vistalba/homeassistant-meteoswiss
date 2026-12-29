@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Requires hamsclientfork 0.4.0, as 1.7.0 does.
+
+### Changed
+- The manifest gives the quality scale as `custom`, as Home Assistant
+  shows it for every custom integration, instead of claiming a tier:
+  only core integrations are rated.  `quality_scale.yaml` still lists
+  every rule; all up to platinum are done or exempt with a reason.
+
 ## 1.7.0 (2026-12-19)
 
 Requires hamsclientfork 0.4.0, with the local forecasts of MeteoSwiss.
